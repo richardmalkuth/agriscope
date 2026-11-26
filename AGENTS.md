@@ -201,11 +201,11 @@ Use Wayfinder to generate TypeScript functions for Laravel routes. Import from `
 </laravel-boost-guidelines>
 
 <project-guidelines>
-=== FarmScope planning rules ===
+=== AgriScope planning rules ===
 
 # Project Status
 
-- This repository is planning a public portfolio application with the working name FarmScope. The final product name is not confirmed.
+- This repository is planning a public portfolio application named AgriScope.
 - `docs/PROJECT_BRIEF.md` is the current product and architecture source of truth. `PLANS.md` is the phased delivery roadmap.
 - Do not scaffold or implement application features until the owner approves the project brief, roadmap, and open decisions.
 - Keep the product focused on banana and tropical-fruit operations for the initial demonstration. Preserve generic agricultural concepts so other agricultural configurations can be added later. Do not add manufacturing workflows.
@@ -213,9 +213,15 @@ Use Wayfinder to generate TypeScript functions for Laravel routes. Import from `
 # Security and Data Boundaries
 
 - Treat an organization as the tenant. Tenant-owned data must always be scoped on the backend; hidden UI is never an authorization control.
+- Use an authenticated server-side session to select the active organization for multi-organization users, and revalidate membership on every request.
+- Allow immediate read-only access only to the curated fictional demo. Verified public registrants may receive Demo Viewer access automatically.
+- Treat organization, relationship, role, customer, and operational-site selections from public registration/access-request forms as untrusted request metadata. Only authorized administrators may create non-demo memberships or grant permissions and resource scope.
 - Apply authorization and resource scoping to web requests, APIs, route binding, jobs, exports, downloads, dashboards, caches, and AI retrieval.
-- Add feature tests for cross-tenant and customer/site boundary failures whenever implementing a protected workflow.
-- Use only fictional organizations, customers, sites, people, and operational records in fixtures, screenshots, demos, and tests.
+- Use Operational Site consistently in the interface and domain model (`OperationalSite`, `operational_sites`, and `operational_site_id`). Classify each record through an Operational Site Type such as Farm or Packing Facility.
+- Model Commodity independently of Operational Site Type. An Operational Site can handle multiple Commodities, and each Production Cycle identifies one Commodity.
+- Model Customers and Operational Sites as many-to-many. An association establishes a business relationship but never grants customer access to all records from that Operational Site.
+- Add feature tests for cross-tenant and customer/operational-site boundary failures whenever implementing a protected workflow.
+- Use only fictional organizations, customers, operational sites, people, and operational records in fixtures, screenshots, demos, and tests.
 
 # Legacy Reference
 
@@ -227,5 +233,5 @@ Use Wayfinder to generate TypeScript functions for Laravel routes. Import from `
 
 - The AI assistant is read-only help and navigation. It must use approved sources, cite them, respect all access scopes, admit insufficient documentation, and never run unrestricted SQL or mutate application records.
 - Do not add cryptocurrency, wallet, USDT, commission, affiliate-payout, or account-crediting features.
-- Prefer a pragmatic modular monolith. New top-level application folders and new dependencies still require owner approval under the existing project rules.
+- Use `internachi/modular` for workflow packages under `app-modules/`. Keep shared organization and access data in the main app. Enforce organization workflow settings alongside permissions and resource scope.
 </project-guidelines>

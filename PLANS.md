@@ -1,11 +1,11 @@
-# FarmScope Delivery Plan
+# AgriScope Delivery Plan
 
 Status: Draft; implementation is blocked pending owner approval of `docs/PROJECT_BRIEF.md` and the foundation decisions below.
 
 ## Delivery Principles
 
 - Build a small number of complete vertical slices rather than many disconnected screens.
-- Treat tenant/customer/site isolation as a schema, query, policy, storage, queue, cache, export, and AI concern from the first migration.
+- Treat tenant/customer/operational-site isolation as a schema, query, policy, storage, queue, cache, export, and AI concern from the first migration.
 - Use fictional data only.
 - Keep the application a modular monolith until evidence supports another deployment boundary.
 - Add dependencies only after owner approval and installed-version/documentation review.
@@ -16,13 +16,8 @@ Status: Draft; implementation is blocked pending owner approval of `docs/PROJECT
 Before scaffolding features:
 
 - Approve the project brief and MVP/non-goals.
-- Confirm product naming approach.
-- Confirm organization selection and invitation model.
-- Confirm customer/site and customer-publication semantics.
-- Select RBAC approach and physical module layout.
-- Approve the Excel and queue-monitoring dependency evaluation.
-- Confirm the initial inspection score/task workflows.
-- Confirm infrastructure and AI provider constraints.
+- Approve the Excel dependency evaluation.
+- Confirm deployment constraints. Choose the public demo’s storage provider when selecting its host.
 
 Deliverable: an approved decision record or owner responses incorporated into the project brief.
 
@@ -32,9 +27,13 @@ Objective: establish the runtime and prove isolation before domain breadth.
 
 Planned work:
 
-- Configure PostgreSQL, Redis, private S3/R2-compatible storage, Docker services if approved, queue workers, and scheduler.
-- Preserve and harden Fortify email verification and two-factor authentication; switch to invitation-only onboarding if approved.
-- Add organization, membership, role/permission, tenant settings, and audit foundations.
+- Serve the local web app with Laravel Herd. Configure Docker Compose services for PostgreSQL and Redis, and connect the app to both.
+- Make the private S3-compatible storage provider configurable per deployment. Configure queue workers and the scheduler. Use Laravel Horizon for Redis queue monitoring and restrict access to authorized platform operators.
+- Preserve and harden Fortify registration, email verification, password recovery, and two-factor authentication.
+- Set up `internachi/modular` for local workflow packages, include module tests in CI, and add backend checks for each organization’s enabled workflows.
+- Add immediate anonymous read-only demo exploration, automatic verified Demo Viewer access, invitations, and auditable organization access requests.
+- Add administrator-managed discoverability and requestable relationship/role options without allowing selections to grant permissions.
+- Add organizations, memberships, tenant settings, and audit history. Retain audit events for one year from the event date. Configure Spatie Laravel Permission 8.x with teams enabled and `organization_id` as the team key before running the package migrations.
 - Establish active-organization resolution, tenant context propagation, scoped route binding, policy conventions, cache/object-key conventions, and platform-admin escape hatches.
 - Add fictional organization/user factories and a role/access matrix.
 - Add baseline denial tests for HTTP, policies, jobs, caches, downloads, and platform administration.
@@ -44,6 +43,7 @@ Exit criteria:
 
 - Two fictional organizations can coexist.
 - Internal and customer memberships resolve only authorized organizations.
+- Verify that a user who can edit production in Organization A receives a denial for that action immediately after switching to their viewer membership in Organization B.
 - Cross-tenant model, route, job, cache, and file probes fail in tests.
 - The security conventions are documented in code/tests rather than relying only on developer memory.
 
@@ -54,16 +54,17 @@ Objective: create the smallest useful agricultural hierarchy and customer portal
 Planned work:
 
 - Customers, contacts, customer portal memberships, and invitation workflow.
-- Sites, production units, production cycles, status/history, and tenant display labels.
-- Customer/site association and customer-site user allow-lists.
+- Organization access-request review and approval with final role/customer/operational-site assignment.
+- Classify Operational Sites by type and associate each with the Commodities it grows or handles. Track Production Units and the commodity, dates, and status of each Production Cycle.
+- Customer/operational-site association and customer operational-site user allow-lists.
 - Policy-scoped list/detail/create/update/archive workflows.
-- Fictional banana/tropical-fruit demo factories and seed scenario.
+- Give the fictional banana demo organization one cacao block and one Cacao Production Cycle.
 
 Exit criteria:
 
 - An organization administrator can manage the hierarchy.
-- Customer administrators and site users see only their approved scope.
-- Shared-site/customer-publication behavior matches the approved decision and has denial tests.
+- Customer administrators and operational-site users see only their approved scope.
+- Shared-operational-site/customer-publication behavior matches the approved decision and has denial tests.
 
 ## Phase 3 — Weekly Production and Governed Excel Imports
 
@@ -72,19 +73,30 @@ Objective: deliver the first complete operational data slice.
 Planned work:
 
 - Production metric definitions, production records, values, units, and stable natural keys.
-- Manual weekly entry for the three approved banana metrics.
-- One versioned Excel template and export.
+- Support manual entry and Excel import for estimated, ordered, and produced boxes at the same weekly block, cycle, specification, and grade.
+- Use the same production entry workflow to record one weekly cacao harvest in kilograms.
+- One versioned weekly workbook template and export with columns for Estimated Boxes, Ordered Boxes, and Produced Boxes on each row.
 - Private upload, schema validation, protected context, row normalization, preview, confirmation, and queued chunk processing.
 - `import_runs`, attempts, row results, checkpoints, checksums, idempotency keys, and source linkage.
-- Integration Monitor with queued/processing/completed/partial/failed states, progress, reasons, duration, and retry history.
+- Give authorized organization users an Integration Monitor scoped to their permitted imports, with queued/processing/completed/partial/failed states, progress, reasons, duration, and retry history. Retain processing history, including row counts, for 90 days.
+- Restrict access to original Excel uploads to authorized staff. Schedule deletion of each private workbook 30 days after processing finishes, preserving imported production records and the 90-day processing history.
 - Rejection workbook and authorized import artifact downloads.
 
 Exit criteria:
 
 - Re-uploading or retrying the same logical import does not duplicate production data.
+- Given a block with 400 boxes recorded, a workbook proposing 440 shows both values and any rejected rows with their reasons. Uploading, previewing, or cancelling leaves the record at 400. Confirming the valid change lets the worker update it to 440.
 - Invalid identifiers, changed protected context, cross-tenant references, malformed values, and duplicate business keys are rejected safely.
+- Start with 420 produced boxes recorded. Upload rows 8 and 23 for that same weekly record with 400 and 440 produced boxes. Verify the preview flags both rows and identifies the conflicting values. Confirming other valid rows leaves the disputed record at 420.
+- Upload identical rows 8 and 23 for one weekly record. Verify the preview warns and lists both row numbers, and the encoder can correct the workbook before confirming. No duplicate quantity is written.
+- Preview 100 new weekly rows with two unknown grades. Confirming applies 98 rows and the Integration Monitor reports a partially completed run with both rejection reasons. After the encoder corrects the grades in the same workbook, preview and confirm again: apply the two corrected rows, skip the 98 unchanged rows, and verify 100 production records in total.
+- For one banana block, cycle, and week, import three rows: specification X/grade A, X/B, and Y/A. Verify all three contribute once to the weekly total in boxes. A repeated X/A row in the workbook is flagged as a duplicate. A later confirmed correction to X/A updates only that row.
+- Give each specification-and-grade combination distinct estimates, orders, and actuals. Verify the confirmed imports preserve each quantity and that weekly estimates, orders, and actuals each reconcile separately.
+- Confirm a workbook containing an estimate, then fill in ordered and produced boxes in that workbook and upload it again. The preview identifies the existing weekly row, and confirmation updates that row exactly once.
+- Check blank and zero handling for each quantity. A blank on first import stays unset. After recording 40 boxes, a blank on re-upload preserves 40. Entering `0` previews a change from 40 to 0 and records zero only after confirmation.
 - An interrupted import resumes/retries from recorded state.
-- Import monitor and artifacts cannot be accessed across organization/customer/site boundaries.
+- Exercise preview, confirmation, and queued processing with a fictional weekly workbook containing 5,000 data rows. Record workbook size, peak worker memory, and elapsed time to inform upload limits.
+- Import monitor and artifacts cannot be accessed across organization/customer/operational-site boundaries.
 
 ## Phase 4 — Configurable Inspections, Findings, and Tasks
 
@@ -93,18 +105,30 @@ Objective: demonstrate field-quality workflow from template to verified correcti
 Planned work:
 
 - Versioned templates, sections, items, response types, weights, thresholds, and publish lifecycle.
+- Calculate a 0–100 weighted average from applicable scored questions, excluding “not applicable” answers and their weights. Pass at 80 or above unless any critical finding forces a fail; retain the numeric score.
 - Inspection execution for a farm/block/cycle with immutable template-version history.
+- Allow authorized staff to publish an inspection's date, score, and approved summary to a specific customer within its authorized Operational Sites.
 - Finding creation, severity/status, responsible party, due dates, and customer visibility.
-- Corrective task assignment, completion evidence, verification, reopening, and audit history.
+- Allow authorized staff to publish an individual finding's approved description, severity, and status to a specific customer within its authorized Operational Sites.
+- Track corrective tasks through Open, In Progress, Pending Verification, and Closed, with a Reopened path. Record each transition in the audit history.
+- Allow authorized staff to publish a corrective task's required action, due date, and status individually to a specific customer within its authorized Operational Sites; keep staff assignment and internal notes private.
 - Private fictional photographs/documents with authorized upload/download.
+- Allow authorized staff to publish each document or photograph separately to a specific customer; check customer and Operational Site scope for previews and downloads.
+- Customer Feedback for a banana delivery, from customer submission to staff review and a customer-visible response.
 - Notifications or queued reminders only where they add visible MVP value.
 
 Exit criteria:
 
 - A published template can be completed without later edits changing old inspections.
 - Scoring and critical-finding rules match the approved design.
-- Findings and tasks have a complete, attributable state history.
+- An inspection with a score of 80 and no critical finding passes; the same score with a critical finding fails. A “not applicable” answer does not dilute the weighted average.
+- The assignee submits completion evidence for Pending Verification. Only a Site Manager or Operations Manager within scope can verify and close the task. Reopening preserves the prior closure and evidence in the task history.
 - Customer users see only explicitly visible inspection/task/file material.
+- A published inspection does not reveal unpublished findings, files, or corrective tasks; customer-scoped requests for those records are denied.
+- Publishing one finding does not reveal other findings from the same inspection.
+- A published corrective task does not expose staff assignment or internal notes.
+- Publishing an inspection, finding, or task does not expose its attached files; an unpublished file cannot be previewed or downloaded by a customer.
+- With Production disabled, an authorized user can complete an inspection and an authorized customer can submit delivery feedback. A direct production-entry request is denied even for a user with production-entry permission. Only users within the approved customer and Operational Site scope can read the feedback and response.
 
 ## Phase 5 — Dashboards, Farm Report, and Customer Portal Polish
 
@@ -113,14 +137,17 @@ Objective: turn the operational slices into a coherent portfolio demonstration.
 Planned work:
 
 - Tenant dashboard with production plan-versus-actual, inspection trend, and open finding/task indicators.
-- One site/farm report with authorized filters and asynchronous export.
+- Generate the weekly report for one Operational Site on demand and return it as an immediate download using the authorized filters.
 - Customer-focused dashboard/report projection that excludes internal-only fields.
+- Allow authorized staff to publish a report to a specific customer only when every included record and file is already visible to that customer; enforce customer and Operational Site scope on the report screen and generated export.
 - Stable pagination/query objects, measured indexes, eager loading, and tenant-aware caching.
-- Empty, loading, partial-data, and stale-export states.
+- Empty, loading, and partial-data states for the report.
 
 Exit criteria:
 
 - Aggregate totals reconcile with source records.
+- For the two-commodity demo farm, verify that the report shows separate totals for banana boxes and cacao kilograms. Each total must reconcile with its own source records.
+- At a shared Operational Site producing 1,000 boxes, publishing 400 boxes to one customer yields 400 on that customer’s dashboard and export. Test the same views with a second customer and an internal-only balance.
 - Every filter and export applies identical policy/resource scope.
 - Cross-tenant and cross-customer data does not affect counts, charts, caches, or exported files.
 - Representative PostgreSQL query plans are reviewed for key dashboard/report queries.
@@ -131,16 +158,17 @@ Objective: answer how-to questions safely from approved evidence.
 
 Planned work:
 
-- Help article drafting, versioning, review, publication, and audience metadata.
+- Allow Operations Managers and Platform Administrators to draft versioned articles for one shared AgriScope help library. Reserve approval and publication for Platform Administrators. Record the audience for each publication.
 - Chunking/indexing pipeline with organization-aware source identifiers.
 - Safe current-page context contract and documented import-error source adapter.
+- Once approved articles, the import-error guide, and source permissions are ready, compare providers using the same fictional import rejection. Check explanation accuracy, citations, behavior for a user without access, and cost per answer before selecting a provider.
 - Retrieval authorization before ranking, citation construction, insufficient-evidence response, and allow-listed named-route navigation links.
-- Provider abstraction, latency/token accounting, interaction/source logs, feedback, rate limits, and retention controls.
-- Adversarial tests for prompt injection, unpublished sources, cross-tenant/customer/site retrieval, forged page context, unauthorized import errors, and unsafe links.
+- Provider abstraction, latency/token accounting, interaction/source logs, feedback, and rate limits. Retain each interaction log and its associated feedback for 90 days from the interaction date.
+- Adversarial tests for prompt injection, unpublished sources, cross-tenant/customer/operational-site retrieval, forged page context, unauthorized import errors, and unsafe links.
 
 Exit criteria:
 
-- The confirmed example questions are answerable with citations when documentation exists.
+- The confirmed example questions are answerable with citations when documentation exists. A draft revision stays out of retrieval and citations until a Platform Administrator approves and publishes it.
 - The assistant clearly declines unsupported questions.
 - It has no SQL or write capability.
 - Retrieval and logs pass the same boundary matrix as the main application.
@@ -152,7 +180,7 @@ Objective: make the demonstration credible, maintainable, and safe to publish.
 Planned work:
 
 - Accessibility, responsive behavior, performance budgets, error/empty states, and final visual consistency.
-- Queue/scheduler supervision, import alerts, log context, backup/restore rehearsal, object lifecycle rules, and export cleanup schedules.
+- Queue/scheduler supervision, import alerts, log context, backup/restore rehearsal, and object lifecycle rules.
 - Security review of authorization, upload handling, signed URLs, secrets, rate limits, dependency advisories, and demo account controls.
 - Production-like fictional dataset and role-based walkthrough.
 - Deployment configuration for the approved platform; no destructive database rebuilds on deploy.
@@ -173,9 +201,10 @@ Only reconsider after the MVP is complete:
 - Offline/mobile field capture
 - GIS, IoT, weather, or sensor integrations
 - External APIs and ERP/CRM integrations
+- Queued exports for workloads such as a detailed year-end report across multiple Operational Sites. Decide the download window when the first such workload is introduced.
 - Custom report builder and advanced analytics
 - PostgreSQL row-level security proof of concept
-- Multi-language help and tenant content
+- Organization-specific help articles and multilingual help content
 - More import definitions and automated scheduled integrations
 
 ## Cross-phase Test Matrix
@@ -187,7 +216,7 @@ Each protected resource should be exercised as applicable against:
 3. authenticated user without permission;
 4. correct permission in the wrong organization;
 5. correct organization but wrong customer;
-6. correct customer but unassigned site;
+6. correct customer but unassigned operational site;
 7. read-only role attempting mutation;
 8. authorized internal user;
 9. authorized customer administrator;
@@ -197,11 +226,11 @@ The matrix applies to normal pages, route binding, API endpoints, aggregate quer
 
 ## Principal Risks and Mitigations
 
-- **Scope expansion**: hold the MVP to one production import, one inspection workflow, and one farm report.
+- **Scope expansion**: hold the MVP to one production import, one inspection workflow, one delivery feedback workflow, and one farm report.
 - **Tenant leaks through indirect paths**: require organization keys, scoped queries, policies, database constraints, and denial tests across non-HTTP paths.
 - **Customer access ambiguity**: resolve publication semantics before schema work.
 - **Import duplication/partial writes**: combine run and row idempotency, database uniqueness, transactions, checkpoints, and retry history.
-- **Over-generic agricultural schema**: configure only demonstrated banana metrics and labels; defer other industries until real requirements exist.
+- **Agricultural scope** stays focused on the banana walkthrough and one cacao harvest using the shared production workflow.
 - **AI retrieval leakage or hallucination**: pre-filter sources, require citations, provide an insufficiency response, remove mutation/SQL tools, and retain auditable source logs.
 - **Legacy contamination**: use the legacy repository only for workflow understanding and review all demo fixtures for fictionalization.
 

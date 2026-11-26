@@ -1,12 +1,14 @@
-# FarmScope Project Brief
+# AgriScope Project Brief
 
 Status: Draft for owner approval
-Working name: FarmScope (final name not confirmed)
+Product name: AgriScope (confirmed 2026-11-19)
 Prepared: 2026-11-18
+
+Last updated: 2026-11-20
 
 ## 1. Purpose
 
-FarmScope is a public portfolio application demonstrating a credible multi-tenant agricultural operations and customer portal. The first demonstration will use fictional banana and tropical-fruit operations informed by the owner's professional background. The internal model must remain generic enough to support poultry, cattle, cacao, pineapple, and other agricultural configurations later, without pretending those industries are covered by the first release.
+AgriScope is a public portfolio application demonstrating a multi-tenant agricultural operations and customer portal. One fictional organization runs the full banana walkthrough and records a cacao harvest using the same production workflow. The internal model must also accommodate future poultry, cattle, and pineapple configurations.
 
 Manufacturing workflows are outside the product boundary.
 
@@ -22,7 +24,7 @@ The current repository is a lightly customized starter rather than an existing a
 - SQLite, database queues, database cache, and local private storage are the current development defaults
 - PostgreSQL, Redis, and S3-compatible configuration stubs exist, but the requested production infrastructure and Docker setup are not yet implemented
 - The database currently contains only framework/authentication, passkey, session, cache, and queue tables
-- The directory is not currently a Git working tree, so change history and branch state are unavailable
+- Git has been initialized; the initial repository commit has not yet been created
 
 No agricultural features have been implemented in this repository.
 
@@ -62,7 +64,7 @@ These are domain observations, not code or schema to copy.
 - Destructive presentation deployment practices such as rebuilding and reseeding the production database on each deploy
 - Placeholder or synthetic calculations presented as real operational rankings
 - Employee KPI/scorecard modules, which do not belong to the confirmed MVP
-- Broad report controllers/queries that do not enforce tenant, customer, and site visibility
+- Broad report controllers/queries that do not enforce tenant, customer, and operational-site visibility
 
 ## 4. Users and Access Model
 
@@ -71,63 +73,89 @@ Confirmed role vocabulary:
 - Platform Administrator
 - Organization Administrator
 - Operations Manager
-- Site Manager
+- Operational Site Manager
 - Inspector
 - Data Encoder
 - Customer Administrator
-- Customer Site User
+- Customer Operational Site User
 - Customer Viewer
 
-Roles grant permissions; they must not directly imply record visibility. Backend policies and resource scopes determine which organization, customer, site, production, inspection, finding, task, file, export, dashboard, report, and AI source a user may access.
+Roles grant permissions; they must not directly imply record visibility. Backend policies and resource scopes determine which organization, customer, operational site, production, inspection, finding, task, file, export, dashboard, report, and AI source a user may access.
 
 Proposed access model:
 
+- An unauthenticated visitor can explore a curated, fictional demo organization through a dedicated read-only experience without administrator approval.
+- Public registration is enabled. After email verification, a registrant receives automatic read-only Demo Viewer access to the fictional demo organization.
+- Registration and access-request selections never grant authority. Organization, relationship type, requested role, customer, and operational-site selections are untrusted request metadata until an authorized administrator approves and assigns the final scope.
+- Administrators manage which fictional or opted-in organizations, relationship types, and non-privileged roles appear in request dropdowns. Non-discoverable organizations and sensitive customer/operational-site lists must not be publicly enumerable.
 - A user can belong to one or more organizations through an organization membership.
+- Multi-organization users select one active organization through an authenticated server-side session; membership is revalidated on every request.
 - A platform administrator is a separately controlled platform-level capability; normal organization queries do not silently become cross-tenant.
 - Internal memberships receive organization-scoped roles and permissions.
 - A customer-facing membership is linked to one or more customers inside the organization.
-- A Customer Administrator can access approved customer-facing records for all sites associated with that customer.
-- A Customer Site User receives an explicit site allow-list in addition to the customer constraint.
-- A Customer Viewer receives read-only permissions and the same customer/site resource constraints.
-- Customer visibility never means all internal records at a shared site are visible. Customer-facing records or publications need an explicit customer audience.
+- A Customer Administrator can access approved customer-facing records for all operational sites associated with that customer.
+- A Customer Operational Site User receives an explicit operational-site allow-list in addition to the customer constraint.
+- A Customer Viewer receives read-only permissions and the same customer/operational-site resource constraints.
+- Customer visibility never means all internal records at a shared operational site are visible. Customer-facing records or publications need an explicit customer audience.
 
-Public self-registration is not assumed for the MVP. Invitation-based onboarding is the recommended default.
+Administrator approval is mandatory for any non-demo organization membership or elevated permission. An Organization Administrator approves requests for an existing organization; a Platform Administrator approves a new organization and its initial administrator. Invitations remain available as a pre-approved path, subject to invitation acceptance and email verification.
 
 ## 5. Functional Requirements
 
 ### Organization and customer administration
 
 - Organizations, organization memberships, and tenant-specific display labels
-- Customer accounts, contacts, portal users, status, and site associations
+- Customer accounts, contacts, portal users, status, and operational-site associations
+- Public registration, fictional demo access, invitations, and auditable organization access requests
+- Administrator-managed discoverability and requestable relationship/role options
 - Role and permission administration subject to delegation limits
 - Verified users and optional/required two-factor authentication policies
 
 ### Operational structure
 
-- Sites representing farms, facilities, and other operational locations
-- Production units within a site, such as a farm block
-- Production cycles with dates, status, crop/commodity context, and optional variety
-- Tenant-specific labels, such as Site = Farm and Production Unit = Farm Block
+- Operational site types, initially including Farm and Packing Facility
+- An Operational Site can grow or handle multiple Commodities. The banana demo uses Banana at both types of site.
+- Operational sites representing farms, facilities, and other operational locations
+- Production units within an operational site, such as a farm block
+- Each Production Cycle identifies one Commodity, with dates, status, and optional variety.
+- Consistent Operational Site terminology throughout the interface, code, routes, policies, and database; the operational site type supplies labels such as Farm or Packing Facility
 
 ### Production
 
 - Period-based production records associated with a production unit and optionally a production cycle
-- Configured metrics suitable for the banana demonstration, initially including estimated, ordered, and produced quantity
+- Each weekly banana production row identifies both a product specification and a grade. Within an organization, one row holds quantities for one block, Production Cycle, reporting week (including year), specification, and grade.
+- The encoder uses one weekly banana production workbook with an Estimated Boxes, Ordered Boxes, and Produced Boxes column on each row. As figures become available, the encoder updates the same workbook and uploads it again. Each upload goes through preview and confirmation.
+- For all three quantities, a blank cell leaves an unreported quantity unset and preserves any previously recorded value. An explicit numeric `0` records zero boxes after confirmation. The preview applies these same rules when showing changes.
 - Manual entry and a controlled Excel import workflow
 - Stable units of measure and reporting-period semantics
 
 ### Inspections and follow-up
 
 - Configurable, versioned inspection templates with sections, questions, response types, scoring, and finding rules
-- Inspections tied to a site/unit and optional production cycle/customer context
+- Score each applicable question on a 0–100 scale, then calculate a weighted average using only applicable scored questions; exclude “not applicable” answers and their weights. A final score of at least 80 passes unless any critical finding forces a fail. Keep the numeric score visible when a critical finding overrides the pass result.
+- Inspections tied to an operational site/unit and optional production cycle/customer context
 - Findings or operational issues with category, severity, status, evidence, and ownership
-- Corrective tasks with assignee, due date, status, verification, and history
+- Each corrective task has an assignee, due date, and status history. Tasks progress from Open to In Progress to Pending Verification to Closed. The assignee submits completion evidence for verification. A Site Manager or Operations Manager with access to the Operational Site verifies the evidence and closes the task. A closed task can be Reopened.
 - Documents and photographs attached through authorized application services
+- Inspections remain internal until an authorized staff member publishes an inspection to a specific customer. Within that customer's authorized Operational Sites, the published view includes the inspection date, score, and approved summary. Publishing an inspection does not automatically expose its findings, photographs, documents, or corrective tasks; each needs its own visibility rule.
+- Authorized staff may publish a finding individually to a specific customer. Within that customer's authorized Operational Sites, the published finding shows its approved description, severity, and status. Other findings from the same inspection remain internal unless separately published.
+- Authorized staff may publish a corrective task individually to a specific customer. Within that customer's authorized Operational Sites, the published task shows the action required, due date, and status. Staff assignment and internal notes remain internal.
+
+### Customer Feedback
+
+The banana MVP includes delivery feedback. An authorized customer user selects an associated Operational Site, describes a delivery issue, and submits it. Authorized staff review the feedback and respond. The customer can see the response within their existing customer and site scope. This workflow works with Production disabled. Staff may link an inspection when available, subject to its own visibility rules.
 
 ### Imports and integration monitoring
 
+Retain import processing history in the Integration Monitor for 90 days, including status, row counts, rejection reasons, and retry history. This window applies only to processing history.
+
+Keep the original Excel workbook in private storage for 30 days after processing finishes so authorized staff can investigate rejected rows. At expiry, delete the workbook and preserve the imported production records. Processing history follows its own 90-day window.
+
 - Downloadable, versioned templates
-- Upload validation, preview, explicit confirmation where appropriate, queued processing, checkpoints, and retries
+- For every MVP production workbook, show proposed additions, current and proposed values for changes, and rejection reasons. An authorized encoder must explicitly confirm the preview before any production records change.
+- When workbook-level validation succeeds, the encoder can confirm valid rows even if other rows fail validation. Reject each invalid row in full and show its row number and reason. On a corrected upload, preview the changes again and skip rows whose values already match.
+- If rows in one workbook identify the same block, Production Cycle, reporting week, specification, and grade but disagree on a quantity, flag every conflicting row in the preview. Show the row numbers and disputed quantity together. Exclude those rows from confirmation and allow the encoder to confirm other valid rows.
+- If rows have the same identifiers and identical quantities, show a duplicate warning with all row numbers and let the encoder correct the workbook before confirmation. Do not silently discard or double-count either row.
 - Idempotency and duplicate prevention at file, import-run, and business-record levels
 - Import statuses including queued, processing, completed, partially completed/rejected, failed, and cancelled
 - Progress, accepted/rejected row counts, per-row reasons, duration, attempt history, and safe retry actions
@@ -138,8 +166,9 @@ Public self-registration is not assumed for the MVP. Invitation-based onboarding
 - Tenant-scoped operational summary
 - Weekly production plan-versus-actual trend
 - Inspection score trend and open findings/tasks summary
-- Filters for period, customer, site, and production unit as authorized
-- A focused report for one farm/site with export subject to the same resource policy as the screen
+- Filters for period, customer, operational site, and production unit as authorized
+- Clicking Export on the weekly report for one Operational Site generates a fresh file and returns it in the same request. Each request applies the same visibility rules as the report screen.
+- Authorized staff may publish a report to a specific customer only when every record and file included is already visible to that customer. The report screen and export reapply customer and Operational Site scope, including to generated artifacts.
 
 ### Documents and photographs
 
@@ -147,6 +176,7 @@ Public self-registration is not assumed for the MVP. Invitation-based onboarding
 - Metadata in the database, tenant-prefixed object keys, MIME/size validation, and audit history
 - Policy-authorized streamed downloads or short-lived signed URLs
 - No public object enumeration and no authorization based only on knowledge of an object key
+- Authorized staff publish each document or photograph separately to a specific customer. Customer access to its preview and download requires that publication plus the customer's authorized Operational Site scope; publication of an attached inspection, finding, or task never exposes the file automatically.
 
 ## 6. Proposed Architecture
 
@@ -159,7 +189,7 @@ Logical modules:
 1. Identity and Access
 2. Organizations and Tenant Settings
 3. Customers and Portal Access
-4. Sites, Production Units, and Cycles
+4. Operational Sites, Production Units, and Cycles
 5. Production Records
 6. Inspection Templates and Inspections
 7. Findings and Corrective Tasks
@@ -168,14 +198,17 @@ Logical modules:
 10. Reporting and Dashboards
 11. Help Content and AI Assistance
 12. Audit and Activity History
+13. Customer Feedback
 
-The first implementation should use domain-oriented namespaces inside conventional Laravel folders. A new `app/Domain` or package-module structure should not be introduced without explicit approval.
+The main Laravel app owns organizations, memberships, customers, Operational Sites, and commodities. Workflow code belongs in local packages under `app-modules/` using `internachi/modular`. Production, Inspections, and Customer Feedback each get a package as their workflow is built. Imports follows when the Excel workflow is introduced.
+
+One application release supports different workflow combinations. The backend checks the active organization’s enabled workflows, the user’s permissions, and the records in their scope. Inspections and Customer Feedback can run independently of Production.
 
 Controllers should coordinate requests, Form Requests should validate and authorize inputs, policies should authorize model actions, query objects/scopes should constrain visible resources, and focused action classes should own reusable business operations. Queue jobs should carry immutable identifiers, restore tenant context explicitly, and re-authorize/re-scope their records rather than trusting serialized models.
 
 ### Tenant isolation strategy
 
-Recommended MVP strategy: a shared PostgreSQL schema with strict organization keys and application-enforced scoping, reinforced by database constraints.
+Confirmed MVP strategy: a shared PostgreSQL schema with strict organization keys and application-enforced scoping, reinforced by database constraints. The active organization is selected through an authenticated server-side session.
 
 - Every tenant-owned table carries a non-null `organization_id`, including child and join tables where this duplicates a parent relationship.
 - Requests resolve the active organization only from an authenticated membership, never directly from an untrusted organization identifier.
@@ -184,7 +217,7 @@ Recommended MVP strategy: a shared PostgreSQL schema with strict organization ke
 - Composite unique/foreign-key constraints should prevent a child in one organization from referencing a parent in another where PostgreSQL and the relationship design allow it.
 - Route model binding is scoped to the active organization and then checked by policy.
 - Cache keys, locks, idempotency keys, search indexes, export paths, object keys, and AI source identifiers include the organization boundary.
-- Customer-facing queries add customer and site/audience constraints after tenant scope.
+- Customer-facing queries add customer and operational-site/audience constraints after tenant scope.
 - Platform-wide operations use explicit, separately authorized query paths and are audited.
 - PostgreSQL row-level security is a possible later defense-in-depth layer, not assumed for the MVP until its operational cost for queues, migrations, tests, and platform administration is accepted.
 
@@ -193,17 +226,17 @@ Recommended MVP strategy: a shared PostgreSQL schema with strict organization ke
 Use a two-part decision for every protected operation:
 
 1. **Capability**: does the user's organization membership have the required permission?
-2. **Resource visibility**: is this exact record inside the active organization and the user's customer/site/audience scope?
+2. **Resource visibility**: is this exact record inside the active organization and the user's customer/operational-site/audience scope?
 
 Policies must perform both checks or call a shared visibility service that does. List endpoints must start from a visibility-scoped query; filtering an already loaded cross-tenant collection is prohibited. The same scoped query/policy must be reused for detail pages, exports, downloads, dashboards, API resources, and AI retrieval.
 
 High-value denial tests must cover:
 
 - Cross-organization IDs and route binding
-- Same-organization but unauthorized customer/site access
-- Shared-site records intended for a different customer
+- Same-organization but unauthorized customer/operational-site access
+- Shared-operational-site records intended for a different customer
 - File download and signed-link generation
-- Export creation and later export download
+- Every immediate export request, and any later download if queued exports are introduced
 - Dashboard aggregates and report filters
 - Import run/status/retry access
 - Queued jobs supplied with mismatched organization/resource IDs
@@ -220,20 +253,24 @@ The names below are conceptual and may be refined before migrations.
 - `organization_settings` (display labels, locale/timezone, feature settings)
 - `users`
 - `organization_memberships`
-- `roles`, `permissions`, and membership role/permission pivots
+- `organization_access_requests`
+- `organization_join_settings` or equivalent request-form configuration
+- Spatie role and permission tables, with user role assignments scoped by `organization_id`
 - `customers`, `customer_contacts`, `customer_users`
-- `sites`, `customer_site`
-- `site_user_access` for customer-site restrictions
+- `operational_site_types`, `operational_sites`
+- `commodities` and `operational_site_commodity` link each site to the commodities it grows or handles. Each Production Cycle references its specific commodity through `commodity_id`.
+- `customer_operational_site`
+- `operational_site_user_access` for customer operational-site restrictions
 
 #### Operations
 
 - `production_units`
 - `production_cycles`
 - `production_metric_definitions`
-- `production_records` (unit/cycle/reporting period/source/status)
+- `production_records` (unit, cycle, reporting period, source, status, and, for banana production, product specification and grade)
 - `production_record_values` (metric, numeric value, unit of measure)
 
-Metric definitions keep the record generic while the MVP seeds only the few banana production metrics it actually demonstrates.
+The demo uses estimated, ordered, and produced quantities for Banana and reuses produced quantity for the Cacao harvest.
 
 #### Inspections and work management
 
@@ -246,6 +283,7 @@ Metric definitions keep the record generic while the MVP seeds only the few bana
 - `findings`
 - `corrective_tasks`
 - `task_activity`
+- `customer_feedback` (organization, customer, operational site, submitting user, delivery feedback, review status, and staff response)
 
 An inspection always references the exact published template version used, so later template edits do not rewrite history.
 
@@ -258,7 +296,7 @@ An inspection always references the exact published template version used, so la
 - `import_attempts`
 - `import_rows` or `import_row_results`
 - `report_definitions`
-- `report_runs`/`exports` for asynchronous generated artifacts
+- Future queued exports may use `report_runs`/`exports` when a report workload warrants background processing. Decide file retention when introducing that workflow.
 - `audit_events`
 
 #### Help and AI
@@ -274,17 +312,18 @@ All tenant-owned rows include `organization_id`. Global help content uses an exp
 
 ### Import pipeline
 
-1. Authorize the import type and requested site/unit scope.
+1. Authorize the import type and requested operational-site/unit scope.
 2. Store the original file privately and create an `import_run` with organization, uploader, definition/template version, checksum, byte size, and idempotency key.
 3. Reject or link an exact replay according to a database uniqueness rule; a retry continues the same run instead of creating a second logical import.
 4. Queue workbook validation and parsing. Validate file signature, size, sheet/schema version, required columns, protected identifiers, row limits, and formulas/macros policy.
 5. Normalize each row into a stable canonical representation and compute a row fingerprint/business key.
-6. Resolve every referenced site, unit, cycle, metric, and customer through organization-scoped queries.
+   For banana imports, match on organization, block, cycle, reporting week, specification, and grade. A changed quantity for an existing combination appears in the preview as an update.
+6. Resolve every referenced operational site, unit, cycle, metric, and customer through organization-scoped queries.
 7. Persist row-level results and expose a preview/rejection report. Do not trust client-returned preview data during confirmation.
 8. On confirmation, queue bounded chunks. Each chunk uses database transactions and upserts guarded by natural-key/organization uniqueness constraints.
 9. Record checkpoints, attempts, accepted/rejected counts, failure class, duration, and created/updated record identifiers.
 10. Retry transient failures with backoff. Permanent validation failures remain rejected and are not retried blindly.
-11. Mark the run complete only after all chunks reconcile. Generate a downloadable rejection workbook if needed.
+11. After all chunks reconcile, mark a run with both applied and rejected rows as partially completed. Generate a downloadable rejection workbook if needed. Preserve the row outcomes for that run when the encoder uploads a corrected workbook.
 
 Laravel job batches can coordinate progress, but batch uniqueness is not an idempotency guarantee. Redis locks, database constraints, row fingerprints, and idempotent write actions remain necessary.
 
@@ -294,37 +333,38 @@ The assistant is a read-only, context-aware help system, not an analytics chatbo
 
 Approved source classes:
 
-- Published global help articles and guides
-- Published organization-specific help overrides
+- Approved, published articles and guides from the shared AgriScope help library, restricted to their intended audience
 - Safe, allow-listed current-page context such as page name, authorized route, and form/import definition
 - Documented validation messages and row errors from an import run the user is authorized to view
 
 Retrieval sequence:
 
-1. Resolve the active organization, membership, permissions, customer scope, and site allow-list.
-2. Build an allow-list of eligible source IDs before semantic or keyword ranking.
+1. Resolve the active organization, membership, permissions, customer scope, and operational-site allow-list.
+2. Build an allow-list of eligible source IDs before semantic or keyword ranking. For help articles, include only approved, published versions within the viewer’s audience.
 3. Retrieve only from that allow-list; never retrieve broadly and filter after generation.
 4. Treat retrieved content as untrusted text and separate it from system instructions.
 5. Generate a concise answer with source links and only allow-listed named-route navigation actions.
 6. If evidence is weak or missing, say that documentation is insufficient and provide a safe escalation path.
 7. Log the question, answer, source IDs/versions, model/provider, latency, token usage, authorization context identifiers, and feedback without copying secrets or unnecessary record content.
 
-The assistant receives no general SQL tool, no write tools, and no ability to dispatch record-mutating actions. Operational charts and broad record retrieval are outside its purpose. AI retrieval and logs must have the same tenant/customer/site denial tests as normal application endpoints.
+The assistant receives no general SQL tool, no write tools, and no ability to dispatch record-mutating actions. Operational charts and broad record retrieval are outside its purpose. AI retrieval and logs must have the same tenant/customer/operational-site denial tests as normal application endpoints.
 
 ## 7. Focused MVP
 
 The portfolio MVP should demonstrate one complete banana/tropical-fruit operating loop:
 
-1. An organization administrator invites internal and customer users and assigns constrained roles.
-2. The organization configures customers, farms (sites), farm blocks (production units), and one production cycle.
-3. A data encoder downloads and uploads one versioned weekly-production workbook.
-4. The Integration Monitor shows validation, preview, confirmation, progress, rejected rows, completion, and safe retry history.
-5. An inspector performs one configurable quality/operations inspection, records findings, and attaches fictional photos.
-6. A manager assigns and closes a corrective task with an audit trail.
-7. Internal users view a tenant dashboard and one farm report.
-8. A customer administrator sees only explicitly customer-visible records for associated farms; a site user sees only assigned farms.
-9. The help assistant answers documented how-to and import-error questions with citations and safe navigation links.
-10. Feature tests prove the critical cross-tenant, customer, site, file, export, dashboard, import, and AI boundaries.
+1. A visitor explores the fictional demo immediately, or registers and verifies an email to receive persistent read-only Demo Viewer access.
+2. A registered user submits an organization access request from administrator-managed dropdown options; approval assigns the actual role and resource scope.
+3. The organization configures customers, Operational Sites of type Farm, farm blocks, and commodity-specific Production Cycles. It records one weekly harvest in kilograms for its cacao block.
+4. A data encoder downloads and uploads one versioned weekly-production workbook.
+5. The Integration Monitor shows validation, preview, confirmation, progress, rejected rows, completion, and safe retry history.
+6. An inspector performs one configurable quality/operations inspection, records findings, and attaches fictional photos.
+7. A manager assigns and closes a corrective task with an audit trail.
+8. Internal users view a tenant dashboard and a farm report that groups quantities by commodity and unit, showing banana boxes and cacao kilograms separately.
+9. A customer administrator sees only explicitly customer-visible records for associated operational sites; an operational-site user sees only assigned operational sites.
+10. A customer reports bruising on a fictional banana delivery and reads the staff response. Another customer served by the same Operational Site can see only their own customer’s feedback.
+11. The help assistant answers documented how-to and import-error questions with citations and safe navigation links.
+12. Feature tests prove the critical cross-tenant, customer, operational-site, file, export, dashboard, import, and AI boundaries.
 
 This is deliberately a narrow demonstration dataset and workflow, not a complete farm-management suite.
 
@@ -332,9 +372,9 @@ This is deliberately a narrow demonstration dataset and workflow, not a complete
 
 - Manufacturing, packhouse manufacturing execution, inventory valuation, procurement, payroll, HR, or accounting
 - Cryptocurrency, wallets, USDT, commissions, affiliate payouts, or account crediting
-- Poultry, cattle, cacao, pineapple, or other industry-specific workflows beyond proving that display labels and configuration are extensible
+- Dedicated cacao workflows such as fermentation tracking, and industry-specific workflows for poultry, cattle, or pineapple
 - Native mobile applications, offline-first field synchronization, IoT/telemetry, GIS mapping, or drone integrations
-- Public marketplace, public customer signup, subscriptions, billing, or complex organization provisioning
+- Public marketplace, subscriptions, billing, automatic organization activation, or self-granted tenant membership
 - Arbitrary tenant-defined database schemas or no-code workflow builders
 - A general-purpose report builder or enterprise BI replacement
 - Unrestricted spreadsheet formats; the MVP supports one governed weekly-production template
@@ -345,25 +385,56 @@ This is deliberately a narrow demonstration dataset and workflow, not a complete
 
 ## 9. Decisions Requiring Owner Confirmation
 
+Confirmed foundation decisions:
+
+- **Local development from Phase 1.** Laravel Herd serves the web app. Docker Compose runs PostgreSQL for operational data and Redis for queues, cache, and locks.
+
+- **Operational Site classification** uses two independent fields. Operational Site Type describes the location’s function. Commodity identifies what it grows or handles. The interface may combine the two for display, such as “Banana Farm.”
+
+- **Organization selection**: use a session-based organization switcher for multi-organization users. The session identifies the active organization but never grants access; membership and resource scope are revalidated on every request.
+- **Onboarding and portfolio access**: allow immediate anonymous read-only exploration of a curated fictional demo and public account registration. Verified registrants automatically receive read-only Demo Viewer access. Administrator-managed organization, relationship, and role dropdowns create access requests only; administrator approval is mandatory for non-demo membership or elevated permissions.
+- **Customer/Operational Site relationship**: use a many-to-many relationship. A customer may be associated with multiple Operational Sites, and an Operational Site may serve multiple customers. Association alone never grants access to all records from the Operational Site.
+
+- **Customer-visible production** stays internal until an authorized user publishes a record or report to a specific customer. Customer dashboards, totals, reports, and exports include only production published to that customer within the viewer’s authorized Operational Sites.
+
+- **Customer-visible inspections** stay internal until authorized staff publish an inspection to a specific customer. The published view includes its date, score, and approved summary within the customer's authorized Operational Sites. Related findings, files, and corrective tasks require separate visibility decisions.
+
+- **Customer-visible findings** require individual publication to a specific customer. A published finding shows its approved description, severity, and status within the customer's authorized Operational Sites. Its sibling findings remain internal unless separately published.
+
+- **Customer-visible corrective tasks** require individual publication to a specific customer. A published task shows the action required, due date, and status within the customer's authorized Operational Sites; staff assignment and internal notes remain internal.
+
+- **Customer-visible files** require individual publication to a specific customer. An attached inspection, finding, or task does not publish its documents or photographs. Preview and download enforce the customer publication and Operational Site scope.
+
+- **Customer-visible reports** require authorized staff to publish the report to a specific customer. Every included record and file must already be visible to that customer. Both the report screen and export enforce customer and Operational Site scope.
+
+- **Inspection scoring** uses a 0–100 weighted average of applicable scored questions. “Not applicable” answers and their weights are excluded. A score of at least 80 passes, but any critical finding makes the result fail while retaining the calculated score.
+
+- **Role-based access control** will use Spatie Laravel Permission 8.x (`spatie/laravel-permission`) in Phase 1. Its teams feature uses `organization_id` for the active, validated organization membership. AgriScope policies and queries enforce customer, Operational Site, and publication boundaries.
+
+- **Cacao demo scope.** The banana demo organization also manages one cacao block with one Production Cycle and one weekly harvest recorded in kilograms.
+
+- **Module layout.** Use `internachi/modular` for workflow packages and per-organization settings for feature access.
+
+- **Weekly production imports** require preview and explicit confirmation for every workbook in the MVP.
+
+- **AI interaction history.** Retain each help-assistant interaction log, including its source references and associated feedback, for 90 days from the interaction date.
+
+- **Audit retention.** Retain each audit event for one year from the event date in the portfolio MVP. Examples include access grants, report publication, and changes to production records.
+
+- **Queue monitoring.** Only authorized platform operators may access Laravel Horizon to monitor Redis queues and failed background jobs. Organization users track imports, rejected rows, and retry history through the Integration Monitor within their permitted organization, customer, and Operational Site scope.
+
+- **Private file storage.** Each deployment configures its own S3-compatible storage provider. Choose the public demo’s provider when selecting its host.
+
+- **Help article publishing.** The MVP uses one shared library for AgriScope workflows. Organization-specific procedures are deferred. Operations Managers and Platform Administrators can draft articles. Only Platform Administrators can approve and publish them.
+
+- **AI provider selection** takes place in Phase 6 once approved help articles, the import-error guide, and source-access rules are ready. Compare candidates on answer accuracy, citations, access boundaries, and cost using the same AgriScope questions.
+
+Decisions still requiring confirmation:
+
 Recommended defaults are shown first.
 
-1. **Product name**: keep FarmScope as a temporary working name, or choose the final public name now?
-2. **Organization selection**: session-based organization switcher for multi-organization users (recommended) or organization subdomains?
-3. **Onboarding**: invitation-only accounts (recommended) or retain public registration?
-4. **Customer/site relationship**: allow many-to-many customer/site associations with explicit per-record customer publication (recommended), or require each site to belong to one customer?
-5. **Customer-visible production**: should customers see only records/exports explicitly published to them (recommended), or all production at an associated site?
-6. **RBAC implementation**: approve adding a maintained permissions package after version review (recommended), or build a small first-party permission schema?
-7. **Module layout**: conventional Laravel folders with domain subfolders (recommended initially), or approve a new `app/Domain` structure?
-8. **Excel library**: approve adding a streaming-capable Excel dependency after a short package evaluation; what is the expected maximum file size and row count?
-9. **Import behavior**: require preview and confirmation for all writes (recommended for MVP), or permit pre-approved automatic imports?
-10. **Inspection scoring**: confirm the initial scoring scale, weighting rules, pass threshold, and whether critical findings force failure.
-11. **Corrective-task workflow**: confirm statuses and whether inspectors, managers, or both may verify closure.
-12. **Customer portal scope**: confirm which production, inspection, finding, task, file, and report details are customer-visible by default.
-13. **Infrastructure**: confirm local Docker is required from phase one and choose the initial S3/R2-compatible provider for deployment.
-14. **Queues**: approve Redis queue monitoring/Horizon as an operational dependency, separate from the user-facing Integration Monitor.
-15. **AI provider and embeddings**: choose provider, regional/data-retention requirements, monthly budget, and whether organization-specific help articles are included in the MVP.
-16. **Help publishing**: who can draft, approve, and publish help content?
-17. **Audit retention**: required retention period for audit, imports, AI interactions, and generated exports.
-18. **Portfolio deployment**: target platform, expected public demo access, and whether reviewers receive pre-created role-specific fictional accounts.
+1. **Excel library and upload limits.** Use 5,000 data rows per weekly production workbook as the provisional MVP test target. Evaluate candidate libraries with that workload before choosing the dependency and maximum file size and row count.
+2. **Phase 6 evaluation inputs.** Confirm provider region and provider-side data-retention requirements, monthly budget, and embedding needs.
+3. **Portfolio deployment**: target platform, private storage provider for the demo, expected public demo access, and whether reviewers receive pre-created role-specific fictional accounts.
 
 No application feature scaffolding should begin until this brief, `PLANS.md`, and the decisions that affect the foundation are approved.
