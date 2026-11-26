@@ -17,16 +17,19 @@ class OrganizationController extends Controller
         $active = $request->attributes->get('activeOrganization');
 
         return Inertia::render('dashboard', [
-            'organizations' => $request->user()->organizations()->orderBy('name')->get()
+            'organizations' => $request->user()->selectableOrganizations()->orderBy('name')->get()
                 ->map(fn (Organization $organization): array => $organization->only('id', 'name')),
+            'systemAccess' => $request->user()->isSystemAdministrator()
+                ? ($request->user()->hasEnabledTwoFactorAuthentication() ? 'ready' : 'enroll') : null,
             'activeOrganizationId' => $active?->getKey(),
+            'canReviewAccess' => $active && Gate::allows('reviewAccess', $active),
             'canViewAudit' => $active && Gate::allows('viewAudit', $active),
         ]);
     }
 
     public function activate(Request $request, int $organizationId): RedirectResponse
     {
-        $organization = $request->user()->organizations()->findOrFail($organizationId);
+        $organization = $request->user()->selectableOrganizations()->findOrFail($organizationId);
         if ($request->session()->get('active_organization_id') !== $organization->getKey()) {
             DB::table('audit_events')->insert([
                 'organization_id' => $organization->getKey(),
@@ -48,8 +51,15 @@ class OrganizationController extends Controller
 
         return Inertia::render('organization-audit', [
             'organizationName' => $active->name,
-            'events' => DB::table('audit_events')->where('organization_id', $organizationId)
-                ->orderByDesc('id')->limit(50)->get(['id', 'action', 'occurred_at']),
+            'events' => DB::table('audit_events as e')->leftJoin('users as u', 'u.id', '=', 'e.user_id')
+                ->where('e.organization_id', $organizationId)->orderByDesc('e.id')->limit(50)
+                ->get(['e.id', 'e.action', 'e.occurred_at', 'u.name as actor', 'e.details'])
+                ->map(static function (object $event): array {
+                    $details = json_decode($event->details ?? '{}', true, flags: JSON_THROW_ON_ERROR);
+
+                    return ['id' => $event->id, 'action' => $event->action, 'occurred_at' => $event->occurred_at,
+                        'actor' => $event->actor, 'granted_role' => $details['granted_role'] ?? null];
+                }),
         ]);
     }
 }

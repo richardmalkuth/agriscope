@@ -28,7 +28,7 @@ test('local seeding provides working credentials and scoped access across repeat
     expect($alex->fresh()->password)->toBe($alex->password)
         ->and($sam->fresh()->password)->toBe($sam->password);
     app()->detectEnvironment(fn () => 'testing');
-    $this->assertDatabaseCount('organization_memberships', 3);
+    $this->assertDatabaseCount('organization_memberships', 5);
     $this->actingAs($alex)->put(route('organizations.activate', $daybreak))->assertRedirect();
     $this->get(route('organizations.audit', $daybreak))->assertOk();
     $this->put(route('organizations.activate', $cloudbank))->assertRedirect();

@@ -1,0 +1,31 @@
+<?php
+
+namespace App\Actions;
+
+use App\Models\Organization;
+use App\Models\User;
+use Spatie\Permission\Models\Permission;
+use Spatie\Permission\Models\Role;
+
+class ConfigureOrganizationRoles
+{
+    public function handle(Organization $organization, ?User $firstAdministrator = null): void
+    {
+        $previousTeam = getPermissionsTeamId();
+        try {
+            setPermissionsTeamId($organization->id);
+            $audit = Permission::findOrCreate('audit.view', 'web');
+            $review = Permission::findOrCreate('access-requests.review', 'web');
+            Role::findOrCreate('Operations Manager', 'web')->givePermissionTo($audit);
+            Role::findOrCreate('Viewer', 'web');
+            $admin = Role::findOrCreate('Organization Administrator', 'web')->givePermissionTo($review, $audit);
+            if ($firstAdministrator) {
+                $firstAdministrator->organizations()->attach($organization);
+                $firstAdministrator->unsetRelation('roles')->assignRole($admin);
+            }
+        } finally {
+            $firstAdministrator?->unsetRelation('roles')->unsetRelation('permissions');
+            setPermissionsTeamId($previousTeam);
+        }
+    }
+}

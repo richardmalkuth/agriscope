@@ -1,11 +1,33 @@
 <?php
 
+use App\Http\Controllers\OrganizationAccessRequestController;
+use App\Http\Controllers\OrganizationAccessReviewController;
 use App\Http\Controllers\OrganizationController;
+use App\Http\Controllers\OrganizationInvitationController;
+use App\Http\Controllers\PlatformOrganizationController;
+use App\Http\Controllers\PlatformUserController;
+use App\Http\Middleware\RequireSystemAdministrator;
 use Illuminate\Support\Facades\Route;
 
 Route::inertia('/', 'welcome')->name('home');
+Route::inertia('demo', 'demo')->name('demo');
 
 Route::middleware(['auth', 'verified'])->group(function () {
+    Route::middleware(RequireSystemAdministrator::class)->group(function () {
+        Route::get('platform/users', [PlatformUserController::class, 'index'])->name('platform.users.index');
+        Route::get('platform/users/{userId}', [PlatformUserController::class, 'show'])->whereNumber('userId')->name('platform.users.show');
+        Route::get('platform/organizations', [PlatformOrganizationController::class, 'index'])->name('platform.organizations.index');
+        Route::post('platform/organizations', [PlatformOrganizationController::class, 'store'])->name('platform.organizations.store');
+    });
+    Route::get('access-requests', [OrganizationAccessRequestController::class, 'index'])->name('access-requests.index');
+    Route::post('invitations/{invitationId}/accept', [OrganizationInvitationController::class, 'accept'])->whereNumber('invitationId')->name('invitations.accept');
+    Route::post('organizations/{organizationId}/change-requests', [OrganizationAccessRequestController::class, 'store'])->whereNumber('organizationId')->middleware('throttle:20,1')->name('access-requests.store');
+    Route::prefix('organizations/{organizationId}/access-requests')->where(['organizationId' => '[0-9]+'])->group(function () {
+        Route::get('/', [OrganizationAccessReviewController::class, 'index'])->name('access-reviews.index');
+        Route::post('invitations', [OrganizationAccessReviewController::class, 'invite'])->middleware('throttle:20,1')->name('access-reviews.invite');
+        Route::delete('invitations/{invitationId}', [OrganizationAccessReviewController::class, 'revoke'])->whereNumber('invitationId')->name('access-reviews.revoke');
+        Route::patch('{requestId}', [OrganizationAccessReviewController::class, 'decide'])->whereNumber('requestId')->name('access-reviews.decide');
+    });
     Route::get('dashboard', [OrganizationController::class, 'index'])->name('dashboard');
     Route::put('active-organization/{organizationId}', [OrganizationController::class, 'activate'])
         ->whereNumber('organizationId')->name('organizations.activate');

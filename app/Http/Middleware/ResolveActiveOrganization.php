@@ -12,7 +12,7 @@ class ResolveActiveOrganization
     {
         $user = $request->user();
         $id = $request->session()->get('active_organization_id');
-        $organization = $user && is_int($id) ? $user->organizations()->find($id) : null;
+        $organization = $user && is_int($id) ? $user->selectableOrganizations()->find($id) : null;
         if (! $organization) {
             $request->session()->forget('active_organization_id');
         }

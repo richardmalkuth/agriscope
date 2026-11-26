@@ -1,0 +1,213 @@
+import { Form, Head, Link } from '@inertiajs/react';
+import Heading from '@/components/heading';
+import InputError from '@/components/input-error';
+import { Button } from '@/components/ui/button';
+import { dashboard } from '@/routes';
+import { decide, invite, revoke } from '@/routes/access-reviews';
+
+type Props = {
+    organization: {
+        id: number;
+        name: string;
+    };
+    members: {
+        data: { id: number; name: string; email: string; roles: string[] }[];
+        prev_page_url: string | null;
+        next_page_url: string | null;
+    };
+    roles: string[];
+    invitations: { id: number; email: string; role: string }[];
+    pending: {
+        id: number;
+        name: string;
+        email: string;
+        description: string;
+    }[];
+};
+
+export default function AccessReviews({
+    organization,
+    members,
+    roles,
+    pending,
+    invitations,
+}: Props) {
+    return (
+        <main className="max-w-2xl space-y-6 p-6">
+            <Head title="Manage users" />
+            <Heading title="Manage users" description={organization.name} />
+            <section aria-label="Organization members">
+                <Heading variant="small" title="Organization members" />
+                {members.data.length ? (
+                    <div className="overflow-x-auto">
+                        <table className="w-full text-left text-sm">
+                            <thead>
+                                <tr className="border-b">
+                                    <th className="p-3">Name</th>
+                                    <th className="p-3">Email</th>
+                                    <th className="p-3">Role</th>
+                                </tr>
+                            </thead>
+                            <tbody>
+                                {members.data.map((member) => (
+                                    <tr key={member.id} className="border-b">
+                                        <td className="p-3">{member.name}</td>
+                                        <td className="p-3">{member.email}</td>
+                                        <td className="p-3">
+                                            {member.roles.join(', ') ||
+                                                'No assigned role'}
+                                        </td>
+                                    </tr>
+                                ))}
+                            </tbody>
+                        </table>
+                    </div>
+                ) : (
+                    <p>No members on this page.</p>
+                )}
+                {(members.prev_page_url || members.next_page_url) && (
+                    <nav
+                        aria-label="Member list pages"
+                        className="flex gap-4 py-2"
+                    >
+                        {members.prev_page_url && (
+                            <Link
+                                className="underline"
+                                href={members.prev_page_url}
+                            >
+                                Previous
+                            </Link>
+                        )}
+                        {members.next_page_url && (
+                            <Link
+                                className="underline"
+                                href={members.next_page_url}
+                            >
+                                Next
+                            </Link>
+                        )}
+                    </nav>
+                )}
+            </section>
+            <section>
+                <Heading variant="small" title="Member change requests" />
+                {pending.length === 0 && (
+                    <p>No requests are waiting for review.</p>
+                )}
+                {pending.map((row) => (
+                    <article key={row.id} className="space-y-2 border-b py-4">
+                        <p>
+                            {row.name} ({row.email}): {row.description}
+                        </p>
+                        <div className="flex flex-wrap items-center gap-2">
+                            <Form
+                                {...decide.form([organization.id, row.id])}
+                                className="flex flex-wrap items-center gap-2"
+                            >
+                                {({ processing, errors }) => (
+                                    <>
+                                        <input
+                                            type="hidden"
+                                            name="decision"
+                                            value="approved"
+                                        />
+                                        <label>
+                                            Grant role{' '}
+                                            <select
+                                                className="rounded border p-2"
+                                                name="granted_role"
+                                                defaultValue="Viewer"
+                                            >
+                                                {roles.map((role) => (
+                                                    <option key={role}>
+                                                        {role}
+                                                    </option>
+                                                ))}
+                                            </select>
+                                        </label>
+                                        <InputError
+                                            message={errors.granted_role}
+                                        />
+                                        <Button disabled={processing}>
+                                            Approve
+                                        </Button>
+                                    </>
+                                )}
+                            </Form>
+                            <Form {...decide.form([organization.id, row.id])}>
+                                {({ processing }) => (
+                                    <>
+                                        <input
+                                            type="hidden"
+                                            name="decision"
+                                            value="declined"
+                                        />
+                                        <Button
+                                            variant="outline"
+                                            disabled={processing}
+                                        >
+                                            Decline
+                                        </Button>
+                                    </>
+                                )}
+                            </Form>
+                        </div>
+                    </article>
+                ))}
+            </section>
+            <details>
+                <summary className="cursor-pointer font-medium">
+                    Invite a member
+                </summary>
+                <Form
+                    {...invite.form(organization.id)}
+                    resetOnSuccess
+                    className="grid gap-3"
+                >
+                    {({ processing, errors }) => (
+                        <>
+                            <label>
+                                Email address{' '}
+                                <input
+                                    name="email"
+                                    type="email"
+                                    required
+                                    className="rounded border p-2"
+                                />
+                            </label>
+                            <InputError message={errors.email} />
+                            <label>
+                                Grant role{' '}
+                                <select
+                                    name="role"
+                                    className="rounded border p-2"
+                                >
+                                    {roles.map((role) => (
+                                        <option key={role}>{role}</option>
+                                    ))}
+                                </select>
+                            </label>
+                            <InputError message={errors.role} />
+                            <Button className="w-fit" disabled={processing}>
+                                Send invitation
+                            </Button>
+                        </>
+                    )}
+                </Form>
+                {invitations.map((row) => (
+                    <div key={row.id} className="flex items-center gap-3 py-2">
+                        <span>
+                            {row.email} · {row.role}
+                        </span>
+                        <Form {...revoke.form([organization.id, row.id])}>
+                            <Button variant="outline">Revoke invitation</Button>
+                        </Form>
+                    </div>
+                ))}
+            </details>
+            <Link href={dashboard()} className="underline">
+                Back to dashboard
+            </Link>
+        </main>
+    );
+}

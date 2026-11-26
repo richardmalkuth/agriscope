@@ -12,4 +12,6 @@ class Organization extends Model
 {
     /** @use HasFactory<OrganizationFactory> */
     use HasFactory;
+
+    public const INTERNAL_ACCESS_ROLES = ['Viewer', 'Operations Manager'];
 }

@@ -70,7 +70,7 @@ These are domain observations, not code or schema to copy.
 
 Confirmed role vocabulary:
 
-- Platform Administrator
+- System Administrator
 - Organization Administrator
 - Operations Manager
 - Operational Site Manager
@@ -86,11 +86,11 @@ Proposed access model:
 
 - An unauthenticated visitor can explore a curated, fictional demo organization through a dedicated read-only experience without administrator approval.
 - Public registration is enabled. After email verification, a registrant receives automatic read-only Demo Viewer access to the fictional demo organization.
-- Registration and access-request selections never grant authority. Organization, relationship type, requested role, customer, and operational-site selections are untrusted request metadata until an authorized administrator approves and assigns the final scope.
-- Administrators manage which fictional or opted-in organizations, relationship types, and non-privileged roles appear in request dropdowns. Non-discoverable organizations and sensitive customer/operational-site lists must not be publicly enumerable.
+- Public registration grants no operational membership. First-time entry to an existing organization requires accepting an administrator-issued invitation addressed to the user’s verified email.
+- A member can describe a needed change within their active organization. Only administrators see grantable roles and select the actual role and resource scope.
 - A user can belong to one or more organizations through an organization membership.
 - Multi-organization users select one active organization through an authenticated server-side session; membership is revalidated on every request.
-- A platform administrator is a separately controlled platform-level capability; normal organization queries do not silently become cross-tenant.
+- A verified System Administrator with confirmed two-factor authentication can select any organization in the deployment and perform administrative reads and writes within that organization. Revalidate that authority on each request, audit switches and changes, and enforce enabled workflows and customer publication rules.
 - Internal memberships receive organization-scoped roles and permissions.
 - A customer-facing membership is linked to one or more customers inside the organization.
 - A Customer Administrator can access approved customer-facing records for all operational sites associated with that customer.
@@ -98,7 +98,7 @@ Proposed access model:
 - A Customer Viewer receives read-only permissions and the same customer/operational-site resource constraints.
 - Customer visibility never means all internal records at a shared operational site are visible. Customer-facing records or publications need an explicit customer audience.
 
-Administrator approval is mandatory for any non-demo organization membership or elevated permission. An Organization Administrator approves requests for an existing organization; a Platform Administrator approves a new organization and its initial administrator. Invitations remain available as a pre-approved path, subject to invitation acceptance and email verification.
+A System Administrator provisions a new organization and appoints its first administrator. Authorized administrators invite subsequent members and review access changes within the selected organization.
 
 ## 5. Functional Requirements
 
@@ -107,9 +107,9 @@ Administrator approval is mandatory for any non-demo organization membership or 
 - Organizations, organization memberships, and tenant-specific display labels
 - Customer accounts, contacts, portal users, status, and operational-site associations
 - Public registration, fictional demo access, invitations, and auditable organization access requests
-- Administrator-managed discoverability and requestable relationship/role options
+- Email-bound invitations, revocation, and administrator review of member change requests
 - Role and permission administration subject to delegation limits
-- Verified users and optional/required two-factor authentication policies
+- All users sign in with a password. Require a separate two-factor check when implementing data downloads and confidential report views, in addition to the usual authorization and resource scoping.
 
 ### Operational structure
 
@@ -211,7 +211,7 @@ Controllers should coordinate requests, Form Requests should validate and author
 Confirmed MVP strategy: a shared PostgreSQL schema with strict organization keys and application-enforced scoping, reinforced by database constraints. The active organization is selected through an authenticated server-side session.
 
 - Every tenant-owned table carries a non-null `organization_id`, including child and join tables where this duplicates a parent relationship.
-- Requests resolve the active organization only from an authenticated membership, never directly from an untrusted organization identifier.
+- Requests resolve the active organization from a validated membership or verified System Administrator access with confirmed two-factor authentication.
 - A tenant context service is established by middleware and propagated into logs and queued jobs.
 - Organization-aware query builders are mandatory at repository/query boundaries. A global scope may provide defense in depth, but must not be the only protection because bypasses, joins, raw queries, and background work still require explicit constraints.
 - Composite unique/foreign-key constraints should prevent a child in one organization from referencing a parent in another where PostgreSQL and the relationship design allow it.
@@ -219,7 +219,7 @@ Confirmed MVP strategy: a shared PostgreSQL schema with strict organization keys
 - Cache keys, locks, idempotency keys, search indexes, export paths, object keys, and AI source identifiers include the organization boundary.
 - Customer-facing queries add customer and operational-site/audience constraints after tenant scope.
 - Platform-wide operations use explicit, separately authorized query paths and are audited.
-- PostgreSQL row-level security is a possible later defense-in-depth layer, not assumed for the MVP until its operational cost for queues, migrations, tests, and platform administration is accepted.
+- PostgreSQL row-level security is a possible later defense-in-depth layer, not assumed for the MVP until its operational cost for queues, migrations, tests, and system administration is accepted.
 
 ### Authorization model
 
@@ -354,7 +354,7 @@ The assistant receives no general SQL tool, no write tools, and no ability to di
 The portfolio MVP should demonstrate one complete banana/tropical-fruit operating loop:
 
 1. A visitor explores the fictional demo immediately, or registers and verifies an email to receive persistent read-only Demo Viewer access.
-2. A registered user submits an organization access request from administrator-managed dropdown options; approval assigns the actual role and resource scope.
+2. A verified user accepts their invitation. As a member, they describe the work they need to do and an administrator reviews the change within that organization.
 3. The organization configures customers, Operational Sites of type Farm, farm blocks, and commodity-specific Production Cycles. It records one weekly harvest in kilograms for its cacao block.
 4. A data encoder downloads and uploads one versioned weekly-production workbook.
 5. The Integration Monitor shows validation, preview, confirmation, progress, rejected rows, completion, and safe retry history.
@@ -391,8 +391,8 @@ Confirmed foundation decisions:
 
 - **Operational Site classification** uses two independent fields. Operational Site Type describes the location’s function. Commodity identifies what it grows or handles. The interface may combine the two for display, such as “Banana Farm.”
 
-- **Organization selection**: use a session-based organization switcher for multi-organization users. The session identifies the active organization but never grants access; membership and resource scope are revalidated on every request.
-- **Onboarding and portfolio access**: allow immediate anonymous read-only exploration of a curated fictional demo and public account registration. Verified registrants automatically receive read-only Demo Viewer access. Administrator-managed organization, relationship, and role dropdowns create access requests only; administrator approval is mandatory for non-demo membership or elevated permissions.
+- **Organization selection**: use a session-based organization switcher for multi-organization users. The session identifies the active organization but never grants access; membership or System Administrator eligibility and resource scope are revalidated on every request.
+- **Onboarding and portfolio access.** Visitors may explore the curated read-only fictional demo immediately. Users may register publicly. Real organizations admit new members by verified-email invitation. Existing members request changes in plain language within their active organization.
 - **Customer/Operational Site relationship**: use a many-to-many relationship. A customer may be associated with multiple Operational Sites, and an Operational Site may serve multiple customers. Association alone never grants access to all records from the Operational Site.
 
 - **Customer-visible production** stays internal until an authorized user publishes a record or report to a specific customer. Customer dashboards, totals, reports, and exports include only production published to that customer within the viewer’s authorized Operational Sites.
@@ -425,7 +425,7 @@ Confirmed foundation decisions:
 
 - **Private file storage.** Each deployment configures its own S3-compatible storage provider. Choose the public demo’s provider when selecting its host.
 
-- **Help article publishing.** The MVP uses one shared library for AgriScope workflows. Organization-specific procedures are deferred. Operations Managers and Platform Administrators can draft articles. Only Platform Administrators can approve and publish them.
+- **Help article publishing.** The MVP uses one shared library for AgriScope workflows. Organization-specific procedures are deferred. Operations Managers and System Administrators can draft articles. Only System Administrators can approve and publish them.
 
 - **AI provider selection** takes place in Phase 6 once approved help articles, the import-error guide, and source-access rules are ready. Compare candidates on answer accuracy, citations, access boundaries, and cost using the same AgriScope questions.
 

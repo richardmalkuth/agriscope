@@ -32,11 +32,11 @@ Planned work:
 - Preserve and harden Fortify registration, email verification, password recovery, and two-factor authentication.
 - Set up `internachi/modular` for local workflow packages, include module tests in CI, and add backend checks for each organization’s enabled workflows.
 - Add immediate anonymous read-only demo exploration, automatic verified Demo Viewer access, invitations, and auditable organization access requests.
-- Add administrator-managed discoverability and requestable relationship/role options without allowing selections to grant permissions.
+- Restrict initial entry to administrator-issued invitations addressed to verified recipients. Members describe needed access changes inside their active organization.
 - Add organizations, memberships, tenant settings, and audit history. Retain audit events for one year from the event date. Configure Spatie Laravel Permission 8.x with teams enabled and `organization_id` as the team key before running the package migrations.
-- Establish active-organization resolution, tenant context propagation, scoped route binding, policy conventions, cache/object-key conventions, and platform-admin escape hatches.
+- Establish active-organization resolution, tenant context propagation, scoped route binding, policy conventions, cache/object-key conventions, and explicit system administration permissions.
 - Add fictional organization/user factories and a role/access matrix.
-- Add baseline denial tests for HTTP, policies, jobs, caches, downloads, and platform administration.
+- Add baseline denial tests for HTTP, policies, jobs, caches, downloads, and system administration.
 - Configure CI checks for Pest, Larastan, Pint, frontend checks, and dependency audits.
 
 Exit criteria:
@@ -54,7 +54,7 @@ Objective: create the smallest useful agricultural hierarchy and customer portal
 Planned work:
 
 - Customers, contacts, customer portal memberships, and invitation workflow.
-- Organization access-request review and approval with final role/customer/operational-site assignment.
+- Extend invitations and member change review to customer and Operational Site assignments as those resources become available.
 - Classify Operational Sites by type and associate each with the Commodities it grows or handles. Track Production Units and the commodity, dates, and status of each Production Cycle.
 - Customer/operational-site association and customer operational-site user allow-lists.
 - Policy-scoped list/detail/create/update/archive workflows.
@@ -158,7 +158,7 @@ Objective: answer how-to questions safely from approved evidence.
 
 Planned work:
 
-- Allow Operations Managers and Platform Administrators to draft versioned articles for one shared AgriScope help library. Reserve approval and publication for Platform Administrators. Record the audience for each publication.
+- Allow Operations Managers and System Administrators to draft versioned articles for one shared AgriScope help library. Reserve approval and publication for System Administrators. Record the audience for each publication.
 - Chunking/indexing pipeline with organization-aware source identifiers.
 - Safe current-page context contract and documented import-error source adapter.
 - Once approved articles, the import-error guide, and source permissions are ready, compare providers using the same fictional import rejection. Check explanation accuracy, citations, behavior for a user without access, and cost per answer before selecting a provider.
@@ -168,7 +168,7 @@ Planned work:
 
 Exit criteria:
 
-- The confirmed example questions are answerable with citations when documentation exists. A draft revision stays out of retrieval and citations until a Platform Administrator approves and publishes it.
+- The confirmed example questions are answerable with citations when documentation exists. A draft revision stays out of retrieval and citations until a System Administrator approves and publishes it.
 - The assistant clearly declines unsupported questions.
 - It has no SQL or write capability.
 - Retrieval and logs pass the same boundary matrix as the main application.
@@ -220,7 +220,7 @@ Each protected resource should be exercised as applicable against:
 7. read-only role attempting mutation;
 8. authorized internal user;
 9. authorized customer administrator;
-10. explicitly authorized platform administrator.
+10. explicitly authorized system administrator.
 
 The matrix applies to normal pages, route binding, API endpoints, aggregate queries, imports, jobs, cached results, exports, file downloads, signed URLs, help retrieval, and AI logs/sources.
 

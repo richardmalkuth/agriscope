@@ -1,0 +1,48 @@
+<?php
+
+namespace App\Http\Controllers;
+
+use Illuminate\Http\RedirectResponse;
+use Illuminate\Http\Request;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Validation\ValidationException;
+use Inertia\Inertia;
+use Inertia\Response;
+
+class OrganizationAccessRequestController extends Controller
+{
+    public function index(Request $request): Response
+    {
+        $user = $request->user();
+        $active = $request->attributes->get('activeOrganization');
+        $member = $active && $user->organizations()->whereKey($active->id)->exists();
+
+        return Inertia::render('access-requests', [
+            'organization' => $member ? $active->only('id', 'name') : null,
+            'history' => $member ? DB::table('organization_access_requests')->where('user_id', $user->id)
+                ->where('organization_id', $active->id)->orderByDesc('id')->get(['id', 'description', 'status', 'granted_role']) : [],
+            'invitations' => DB::table('organization_invitations as i')->join('organizations as o', 'o.id', '=', 'i.organization_id')
+                ->where('i.email', $user->email)->whereNull('i.accepted_at')->whereNull('i.revoked_at')->where('i.expires_at', '>', now())
+                ->orderByDesc('i.id')->get(['i.id', 'o.name', 'i.role', 'i.expires_at']),
+        ]);
+    }
+
+    public function store(Request $request, int $organizationId): RedirectResponse
+    {
+        abort_unless($request->attributes->get('activeOrganization')?->getKey() === $organizationId, 404);
+        $data = $request->validate(['description' => ['required', 'string', 'max:255'], 'requested_role' => ['prohibited'], 'organization_id' => ['prohibited']]);
+        $user = $request->user();
+        DB::transaction(function () use ($user, $organizationId, $data): void {
+            $membership = DB::table('organization_memberships')->where('organization_id', $organizationId)->where('user_id', $user->id)->lockForUpdate()->first();
+            abort_if($membership === null, 404);
+            $requests = DB::table('organization_access_requests')->where('organization_id', $organizationId)->where('user_id', $user->id);
+            if ($requests->where('status', 'pending')->exists()) {
+                throw ValidationException::withMessages(['description' => 'Your previous request is still pending.']);
+            }
+            DB::table('organization_access_requests')->insert(['organization_id' => $organizationId, 'user_id' => $user->id,
+                'description' => $data['description'], 'created_at' => now(), 'updated_at' => now()]);
+        });
+
+        return to_route('access-requests.index');
+    }
+}

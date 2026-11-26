@@ -4,7 +4,13 @@ import { dashboard } from '@/routes';
 
 type Props = {
     organizationName: string;
-    events: { id: number; action: string; occurred_at: string }[];
+    events: {
+        id: number;
+        action: string;
+        actor: string | null;
+        granted_role: string | null;
+        occurred_at: string;
+    }[];
 };
 
 export default function OrganizationAudit({ organizationName, events }: Props) {
@@ -19,7 +25,15 @@ export default function OrganizationAudit({ organizationName, events }: Props) {
                         {event.occurred_at} ·{' '}
                         {event.action === 'organization.selected'
                             ? 'Organization selected'
-                            : event.action}
+                            : event.action === 'access_request.approved'
+                              ? 'Access request approved'
+                              : event.action === 'access_request.declined'
+                                ? 'Access request declined'
+                                : event.action}
+                        {event.actor && <> · {event.actor}</>}
+                        {event.granted_role && (
+                            <> · Granted {event.granted_role}</>
+                        )}
                     </li>
                 ))}
             </ul>

@@ -214,9 +214,9 @@ Use Wayfinder to generate TypeScript functions for Laravel routes. Import from `
 # Security and Data Boundaries
 
 - Treat an organization as the tenant. Tenant-owned data must always be scoped on the backend; hidden UI is never an authorization control.
-- Use an authenticated server-side session to select the active organization for multi-organization users, and revalidate membership on every request.
+- Use an authenticated server-side session to select the active organization for multi-organization users, and revalidate membership or System Administrator authority on every request. A verified System Administrator with confirmed 2FA can select any organization in the deployment. Administrative reads and writes use that selected organization and respect enabled workflows and customer publication rules.
 - Allow immediate read-only access only to the curated fictional demo. Verified public registrants may receive Demo Viewer access automatically.
-- Treat organization, relationship, role, customer, and operational-site selections from public registration/access-request forms as untrusted request metadata. Only authorized administrators may create non-demo memberships or grant permissions and resource scope.
+- Require a verified-email invitation for first-time membership in an existing real organization. Members can describe needed changes inside their active organization. Grantable roles and resource scope are administrator-only choices.
 - Apply authorization and resource scoping to web requests, APIs, route binding, jobs, exports, downloads, dashboards, caches, and AI retrieval.
 - Use Operational Site consistently in the interface and domain model (`OperationalSite`, `operational_sites`, and `operational_site_id`). Classify each record through an Operational Site Type such as Farm or Packing Facility.
 - Model Commodity independently of Operational Site Type. An Operational Site can handle multiple Commodities, and each Production Cycle identifies one Commodity.

@@ -22,6 +22,9 @@ class LocalDemoUserSeeder extends Seeder
         $previousTeam = getPermissionsTeamId();
 
         try {
+            $this->createUser('sysadmin', 'sysadmin@example.test', [], systemAdministrator: true);
+            $this->createUser('Mira Vale', 'mira.vale@example.test', ['Daybreak Fruit Cooperative' => 'Organization Administrator']);
+            $this->createUser('Noel Reed', 'noel.reed@example.test', ['Cloudbank Growers' => 'Organization Administrator']);
             $this->createUser('Alex Rivera', 'alex.rivera@example.test', [
                 'Daybreak Fruit Cooperative' => 'Operations Manager',
                 'Cloudbank Growers' => 'Viewer',
@@ -35,9 +38,9 @@ class LocalDemoUserSeeder extends Seeder
     }
 
     /** @param array<string, string> $rolesByOrganization */
-    private function createUser(string $name, string $email, array $rolesByOrganization): void
+    private function createUser(string $name, string $email, array $rolesByOrganization, bool $systemAdministrator = false): void
     {
-        DB::transaction(function () use ($name, $email, $rolesByOrganization): void {
+        DB::transaction(function () use ($name, $email, $rolesByOrganization, $systemAdministrator): void {
             if (User::query()->where('email', $email)->exists()) {
                 return;
             }
@@ -46,6 +49,10 @@ class LocalDemoUserSeeder extends Seeder
             $user = new User(['name' => $name, 'email' => $email, 'password' => $password]);
             $user->email_verified_at = now();
             $user->save();
+
+            if ($systemAdministrator) {
+                DB::table('system_administrators')->insert(['user_id' => $user->id, 'created_at' => now(), 'updated_at' => now()]);
+            }
 
             foreach ($rolesByOrganization as $organizationName => $role) {
                 $organization = Organization::query()->where('name', $organizationName)->sole();
