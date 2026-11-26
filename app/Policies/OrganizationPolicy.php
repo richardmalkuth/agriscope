@@ -7,6 +7,14 @@ use App\Models\User;
 
 class OrganizationPolicy
 {
+    public function viewWorkflow(User $user, Organization $organization, string $workflow): bool
+    {
+        return getPermissionsTeamId() === $organization->getKey()
+            && isset(Organization::WORKFLOWS[$workflow])
+            && in_array($workflow, $organization->enabled_workflows, true)
+            && ($user->hasSystemAccess() || $user->can($workflow.'.view'));
+    }
+
     public function reviewAccess(User $user, Organization $organization): bool
     {
         return getPermissionsTeamId() === $organization->getKey()

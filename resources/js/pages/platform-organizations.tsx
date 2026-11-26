@@ -5,15 +5,17 @@ import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { dashboard } from '@/routes';
-import { store } from '@/routes/platform/organizations';
+import { store, updateWorkflow } from '@/routes/platform/organizations';
 
 type Props = {
-    organizations: { id: number; name: string }[];
+    organizations: { id: number; name: string; enabled_workflows: string[] }[];
+    workflows: Record<string, string>;
     created: string | null;
 };
 
 export default function PlatformOrganizations({
     organizations,
+    workflows,
     created,
 }: Props) {
     return (
@@ -56,7 +58,65 @@ export default function PlatformOrganizations({
                 <ul>
                     {organizations.map((organization) => (
                         <li className="border-b py-2" key={organization.id}>
-                            {organization.name}
+                            <h3 className="font-medium">{organization.name}</h3>
+                            <ul className="divide-y">
+                                {Object.entries(workflows).map(
+                                    ([key, label]) => {
+                                        const enabled =
+                                            organization.enabled_workflows.includes(
+                                                key,
+                                            );
+                                        return (
+                                            <li
+                                                key={key}
+                                                className="flex items-center justify-between gap-4 py-2"
+                                            >
+                                                <span>
+                                                    {label} ·{' '}
+                                                    {enabled
+                                                        ? 'Enabled'
+                                                        : 'Disabled'}
+                                                </span>
+                                                <Form
+                                                    {...updateWorkflow.form([
+                                                        organization.id,
+                                                        key,
+                                                    ])}
+                                                    options={{
+                                                        preserveScroll: true,
+                                                    }}
+                                                >
+                                                    {({ processing }) => (
+                                                        <>
+                                                            <input
+                                                                type="hidden"
+                                                                name="enabled"
+                                                                value={
+                                                                    enabled
+                                                                        ? '0'
+                                                                        : '1'
+                                                                }
+                                                            />
+                                                            <Button
+                                                                size="sm"
+                                                                variant="outline"
+                                                                disabled={
+                                                                    processing
+                                                                }
+                                                                aria-label={`${enabled ? 'Disable' : 'Enable'} ${label} for ${organization.name}`}
+                                                            >
+                                                                {enabled
+                                                                    ? 'Disable'
+                                                                    : 'Enable'}
+                                                            </Button>
+                                                        </>
+                                                    )}
+                                                </Form>
+                                            </li>
+                                        );
+                                    },
+                                )}
+                            </ul>
                         </li>
                     ))}
                 </ul>

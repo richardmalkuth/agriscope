@@ -17,6 +17,8 @@ Route::middleware(['auth', 'verified'])->group(function () {
         Route::get('platform/users', [PlatformUserController::class, 'index'])->name('platform.users.index');
         Route::get('platform/users/{userId}', [PlatformUserController::class, 'show'])->whereNumber('userId')->name('platform.users.show');
         Route::get('platform/organizations', [PlatformOrganizationController::class, 'index'])->name('platform.organizations.index');
+        Route::put('platform/organizations/{organizationId}/workflows/{workflow}', [PlatformOrganizationController::class, 'updateWorkflow'])
+            ->whereNumber('organizationId')->name('platform.organizations.updateWorkflow');
         Route::post('platform/organizations', [PlatformOrganizationController::class, 'store'])->name('platform.organizations.store');
     });
     Route::get('access-requests', [OrganizationAccessRequestController::class, 'index'])->name('access-requests.index');

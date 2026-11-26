@@ -17,9 +17,37 @@ class PlatformOrganizationController extends Controller
     public function index(Request $request): Response
     {
         return Inertia::render('platform-organizations', [
-            'organizations' => Organization::orderBy('name')->get(['id', 'name']),
+            'organizations' => Organization::orderBy('name')->get(['id', 'name', 'enabled_workflows']),
+            'workflows' => Organization::WORKFLOWS,
             'created' => $request->session()->get('organizationCreated'),
         ]);
+    }
+
+    public function updateWorkflow(Request $request, int $organizationId, string $workflow): RedirectResponse
+    {
+        abort_unless(isset(Organization::WORKFLOWS[$workflow]), 404);
+        $request->validate(['enabled' => ['required', 'boolean']]);
+        $enabled = $request->boolean('enabled');
+
+        DB::transaction(function () use ($request, $organizationId, $workflow, $enabled): void {
+            $organization = Organization::lockForUpdate()->findOrFail($organizationId);
+            $workflows = $organization->enabled_workflows;
+            if (in_array($workflow, $workflows, true) === $enabled) {
+                return;
+            }
+
+            $organization->enabled_workflows = $enabled
+                ? [...$workflows, $workflow]
+                : array_values(array_diff($workflows, [$workflow]));
+            $organization->save();
+            DB::table('audit_events')->insert([
+                'organization_id' => $organizationId, 'user_id' => $request->user()->id,
+                'action' => $enabled ? 'workflow.enabled' : 'workflow.disabled', 'occurred_at' => now(),
+                'details' => json_encode(['workflow' => $workflow], JSON_THROW_ON_ERROR),
+            ]);
+        });
+
+        return to_route('platform.organizations.index');
     }
 
     public function store(Request $request, ConfigureOrganizationRoles $configureRoles): RedirectResponse

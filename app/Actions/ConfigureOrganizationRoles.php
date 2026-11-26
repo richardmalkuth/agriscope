@@ -16,9 +16,13 @@ class ConfigureOrganizationRoles
             setPermissionsTeamId($organization->id);
             $audit = Permission::findOrCreate('audit.view', 'web');
             $review = Permission::findOrCreate('access-requests.review', 'web');
-            Role::findOrCreate('Operations Manager', 'web')->givePermissionTo($audit);
+            $workflowPermissions = [];
+            foreach (array_keys(Organization::WORKFLOWS) as $workflow) {
+                $workflowPermissions[] = Permission::findOrCreate($workflow.'.view', 'web');
+            }
+            Role::findOrCreate('Operations Manager', 'web')->givePermissionTo($audit, ...$workflowPermissions);
             Role::findOrCreate('Viewer', 'web');
-            $admin = Role::findOrCreate('Organization Administrator', 'web')->givePermissionTo($review, $audit);
+            $admin = Role::findOrCreate('Organization Administrator', 'web')->givePermissionTo($review, $audit, ...$workflowPermissions);
             if ($firstAdministrator) {
                 $firstAdministrator->organizations()->attach($organization);
                 $firstAdministrator->unsetRelation('roles')->assignRole($admin);

@@ -16,6 +16,7 @@ type Props = {
     activeOrganizationId: number | null;
     canReviewAccess: boolean;
     canViewAudit: boolean;
+    availableWorkflows: string[];
 };
 
 export default function Dashboard({
@@ -24,6 +25,7 @@ export default function Dashboard({
     activeOrganizationId,
     canReviewAccess,
     canViewAudit,
+    availableWorkflows,
 }: Props) {
     return (
         <main className="space-y-4 p-6">
@@ -98,6 +100,23 @@ export default function Dashboard({
                     </Button>
                 )}
             </div>
+            {activeOrganizationId && (
+                <section>
+                    <Heading variant="small" title="Available workflows" />
+                    {availableWorkflows.length ? (
+                        <ul>
+                            {availableWorkflows.map((name) => (
+                                <li key={name}>{name}</li>
+                            ))}
+                        </ul>
+                    ) : (
+                        <p>
+                            No workflows are available for your account in this
+                            organization.
+                        </p>
+                    )}
+                </section>
+            )}
             {canViewAudit && activeOrganizationId && (
                 <Button asChild>
                     <Link href={audit(activeOrganizationId)}>

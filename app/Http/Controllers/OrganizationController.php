@@ -22,6 +22,9 @@ class OrganizationController extends Controller
             'systemAccess' => $request->user()->isSystemAdministrator()
                 ? ($request->user()->hasEnabledTwoFactorAuthentication() ? 'ready' : 'enroll') : null,
             'activeOrganizationId' => $active?->getKey(),
+            'availableWorkflows' => $active ? collect(Organization::WORKFLOWS)
+                ->filter(fn (string $label, string $workflow): bool => Gate::allows('viewWorkflow', [$active, $workflow]))
+                ->values() : [],
             'canReviewAccess' => $active && Gate::allows('reviewAccess', $active),
             'canViewAudit' => $active && Gate::allows('viewAudit', $active),
         ]);
