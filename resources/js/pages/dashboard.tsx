@@ -1,36 +1,51 @@
-import { Head } from '@inertiajs/react';
-import { PlaceholderPattern } from '@/components/ui/placeholder-pattern';
+import { Head, Link } from '@inertiajs/react';
+import Heading from '@/components/heading';
+import { Button } from '@/components/ui/button';
 import { dashboard } from '@/routes';
+import { activate, audit } from '@/routes/organizations';
 
-export default function Dashboard() {
+type Props = {
+    organizations: { id: number; name: string }[];
+    activeOrganizationId: number | null;
+    canViewAudit: boolean;
+};
+
+export default function Dashboard({
+    organizations,
+    activeOrganizationId,
+    canViewAudit,
+}: Props) {
     return (
-        <>
+        <main className="space-y-4 p-6">
             <Head title="Dashboard" />
-            <div className="flex h-full flex-1 flex-col gap-4 overflow-x-auto rounded-xl p-4">
-                <div className="grid auto-rows-min gap-4 md:grid-cols-3">
-                    <div className="relative aspect-video overflow-hidden rounded-xl border border-sidebar-border/70 dark:border-sidebar-border">
-                        <PlaceholderPattern className="absolute inset-0 size-full stroke-neutral-900/20 dark:stroke-neutral-100/20" />
-                    </div>
-                    <div className="relative aspect-video overflow-hidden rounded-xl border border-sidebar-border/70 dark:border-sidebar-border">
-                        <PlaceholderPattern className="absolute inset-0 size-full stroke-neutral-900/20 dark:stroke-neutral-100/20" />
-                    </div>
-                    <div className="relative aspect-video overflow-hidden rounded-xl border border-sidebar-border/70 dark:border-sidebar-border">
-                        <PlaceholderPattern className="absolute inset-0 size-full stroke-neutral-900/20 dark:stroke-neutral-100/20" />
-                    </div>
-                </div>
-                <div className="relative min-h-[100vh] flex-1 overflow-hidden rounded-xl border border-sidebar-border/70 md:min-h-min dark:border-sidebar-border">
-                    <PlaceholderPattern className="absolute inset-0 size-full stroke-neutral-900/20 dark:stroke-neutral-100/20" />
-                </div>
-            </div>
-        </>
+            <Heading title="Your organizations" />
+            {organizations.length === 0 && (
+                <p>You have no organization memberships yet.</p>
+            )}
+            <ul className="space-y-2">
+                {organizations.map(({ id, name }) => (
+                    <li key={id}>
+                        {id === activeOrganizationId ? (
+                            <span>{name} (active)</span>
+                        ) : (
+                            <Button asChild variant="outline">
+                                <Link href={activate(id)} as="button">
+                                    {name}
+                                </Link>
+                            </Button>
+                        )}
+                    </li>
+                ))}
+            </ul>
+            {canViewAudit && activeOrganizationId && (
+                <Button asChild>
+                    <Link href={audit(activeOrganizationId)}>
+                        View audit history
+                    </Link>
+                </Button>
+            )}
+        </main>
     );
 }
 
-Dashboard.layout = {
-    breadcrumbs: [
-        {
-            title: 'Dashboard',
-            href: dashboard(),
-        },
-    ],
-};
+Dashboard.layout = { breadcrumbs: [{ title: 'Dashboard', href: dashboard() }] };
