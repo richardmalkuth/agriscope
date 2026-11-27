@@ -50,5 +50,35 @@ test('a viewer cannot browse or create customers even with a known customer ID',
     $this->get(route('customers.index', $this->daybreak))->assertForbidden();
     $this->get(route('customers.show', [$this->daybreak, $customer]))->assertForbidden();
     $this->post(route('customers.store', $this->daybreak), ['name' => 'Forbidden customer'])->assertForbidden();
+    $this->post(route('customers.contacts.store', [$this->daybreak, $customer]), ['name' => 'River Vale', 'email' => 'river@example.test'])->assertForbidden();
+    $this->assertDatabaseCount('customer_contacts', 0);
     $this->assertDatabaseCount('customers', 1);
+});
+
+test('adding a contact records business details for one customer without creating portal access', function () {
+    $customer = Customer::factory()->for($this->daybreak)->create();
+    $sibling = Customer::factory()->for($this->daybreak)->create();
+    $url = route('customers.contacts.store', [$this->daybreak, $customer]);
+    $detail = route('customers.show', [$this->daybreak, $customer]);
+    $data = ['name' => 'River Vale', 'email' => 'river@example.test'];
+
+    $this->post($url, ['name' => '', 'email' => 'invalid'])->assertSessionHasErrors(['name', 'email']);
+    $this->post($url, $data + ['customer_id' => $sibling->id, 'organization_id' => $this->cloudbank->id])
+        ->assertSessionHasErrors(['customer_id', 'organization_id']);
+    $this->post($url, $data)->assertRedirect($detail);
+    $this->assertDatabaseHas('customer_contacts', $data + ['customer_id' => $customer->id, 'organization_id' => $this->daybreak->id]);
+    $this->assertDatabaseHas('audit_events', ['organization_id' => $this->daybreak->id, 'user_id' => $this->member->id, 'action' => 'customer_contact.created']);
+    $this->assertDatabaseMissing('users', ['email' => $data['email']]);
+    $this->assertDatabaseCount('organization_invitations', 0);
+    $this->get($detail)->assertInertia(fn (AssertableInertia $page) => $page->has('contacts', 1)
+        ->where('contacts.0.name', $data['name'])->where('contacts.0.email', $data['email']));
+    $this->get(route('customers.show', [$this->daybreak, $sibling]))
+        ->assertInertia(fn (AssertableInertia $page) => $page->has('contacts', 0));
+
+    $this->put(route('organizations.activate', $this->cloudbank))->assertRedirect();
+    foreach ([$this->daybreak, $this->cloudbank] as $org) {
+        $this->get(route('customers.show', [$org, $customer]))->assertNotFound();
+        $this->post(route('customers.contacts.store', [$org, $customer]), $data)->assertNotFound();
+    }
+    $this->assertDatabaseCount('customer_contacts', 1);
 });

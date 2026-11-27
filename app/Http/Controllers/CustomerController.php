@@ -50,6 +50,31 @@ class CustomerController extends Controller
         return to_route('customers.show', [$organization->id, $customer->id]);
     }
 
+    public function storeContact(Request $request, int $organizationId, int $customerId): RedirectResponse
+    {
+        $organization = $this->organization($request, $organizationId);
+        $customer = $organization->customers()->findOrFail($customerId);
+        $data = $request->validate([
+            'name' => ['required', 'string', 'max:255'],
+            'email' => ['required', 'email', 'max:255'],
+            'organization_id' => ['prohibited'],
+            'customer_id' => ['prohibited'],
+        ]);
+
+        DB::transaction(function () use ($request, $organization, $customer, $data): void {
+            $contact = $customer->contacts()->make(['name' => $data['name'], 'email' => $data['email']]);
+            $contact->organization_id = $organization->id;
+            $contact->save();
+            DB::table('audit_events')->insert([
+                'organization_id' => $organization->id, 'user_id' => $request->user()->id,
+                'action' => 'customer_contact.created', 'occurred_at' => now(),
+                'details' => json_encode(['customer_id' => $customer->id, 'contact_id' => $contact->id], JSON_THROW_ON_ERROR),
+            ]);
+        });
+
+        return to_route('customers.show', [$organization->id, $customer->id]);
+    }
+
     public function show(Request $request, int $organizationId, int $customerId): Response
     {
         $organization = $this->organization($request, $organizationId);
@@ -57,6 +82,8 @@ class CustomerController extends Controller
 
         return Inertia::render('customer', [
             'organization' => $organization->only('id', 'name'),
+            'contacts' => $customer->contacts()->where('organization_id', $organization->id)
+                ->orderBy('name')->orderBy('id')->get(['id', 'name', 'email']),
             'customer' => $customer->only('id', 'name', 'created_at'),
         ]);
     }
