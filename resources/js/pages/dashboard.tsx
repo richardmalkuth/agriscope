@@ -1,68 +1,53 @@
-import { Head, Link } from '@inertiajs/react';
+import { Head, Link, usePage } from '@inertiajs/react';
+import { ClipboardCheck, Layers, MessageSquare, Sprout } from 'lucide-react';
+import type { LucideIcon } from 'lucide-react';
 import Heading from '@/components/heading';
 import { Button } from '@/components/ui/button';
+import { Card, CardDescription } from '@/components/ui/card';
 import { dashboard } from '@/routes';
 import { index as requests } from '@/routes/access-requests';
-import { index as reviews } from '@/routes/access-reviews';
-import { index as customers } from '@/routes/customers';
-import { activate, audit } from '@/routes/organizations';
-
-import { index as platformOrganizations } from '@/routes/platform/organizations';
-import { index as platformUsers } from '@/routes/platform/users';
 import { edit as security } from '@/routes/security';
 
+const workflowDetails: Record<
+    string,
+    { icon: LucideIcon; description: string }
+> = {
+    Production: {
+        icon: Sprout,
+        description: 'Track weekly estimates, orders, and production.',
+    },
+    Inspection: {
+        icon: ClipboardCheck,
+        description: 'Record inspections, findings, and corrective tasks.',
+    },
+    'Customer Feedback': {
+        icon: MessageSquare,
+        description: 'Review delivery feedback and reported issues.',
+    },
+};
+
 type Props = {
-    systemAccess: 'enroll' | 'ready' | null;
-    organizations: { id: number; name: string }[];
-    activeOrganizationId: number | null;
-    canManageCustomers: boolean;
-    canReviewAccess: boolean;
-    canViewAudit: boolean;
     availableWorkflows: string[];
 };
 
-export default function Dashboard({
-    systemAccess,
-    organizations,
-    activeOrganizationId,
-    canManageCustomers,
-    canReviewAccess,
-    canViewAudit,
-    availableWorkflows,
-}: Props) {
+export default function Dashboard({ availableWorkflows }: Props) {
+    const { systemAccess } = usePage().props.administration;
+    const { options: organizations, activeId: activeOrganizationId } =
+        usePage().props.organizationSwitcher;
+    const activeOrganization = organizations.find(
+        ({ id }) => id === activeOrganizationId,
+    );
+
     return (
         <main className="space-y-4 p-6">
             <Head title="Dashboard" />
-            {systemAccess && (
-                <section className="space-y-2">
-                    <Heading title="System administration" />
-                    {systemAccess === 'ready' ? (
-                        <div className="flex flex-wrap gap-2">
-                            <Button asChild>
-                                <Link href={platformOrganizations()}>
-                                    Manage organizations
-                                </Link>
-                            </Button>
-                            <Button asChild variant="outline">
-                                <Link href={platformUsers()}>Manage users</Link>
-                            </Button>
-                        </div>
-                    ) : (
-                        <Button asChild>
-                            <Link href={security()}>
-                                Set up two-factor authentication
-                            </Link>
-                        </Button>
-                    )}
-                </section>
+            {systemAccess === 'enroll' && (
+                <Button asChild>
+                    <Link href={security()}>
+                        Set up two-factor authentication
+                    </Link>
+                </Button>
             )}
-            <Heading
-                title={
-                    systemAccess === 'ready'
-                        ? 'Select an organization'
-                        : 'Your organizations'
-                }
-            />
             {organizations.length === 0 && (
                 <p>
                     {systemAccess === 'ready'
@@ -70,21 +55,9 @@ export default function Dashboard({
                         : 'You have no organization memberships yet.'}
                 </p>
             )}
-            <ul className="space-y-2">
-                {organizations.map(({ id, name }) => (
-                    <li key={id}>
-                        {id === activeOrganizationId ? (
-                            <span>{name} (active)</span>
-                        ) : (
-                            <Button asChild variant="outline">
-                                <Link href={activate(id)} as="button">
-                                    {name}
-                                </Link>
-                            </Button>
-                        )}
-                    </li>
-                ))}
-            </ul>
+            {organizations.length > 0 && !activeOrganizationId && (
+                <p>Select an organization in the sidebar to continue.</p>
+            )}
             <div className="flex flex-wrap gap-2">
                 {systemAccess !== 'ready' && (
                     <Button asChild variant="outline">
@@ -93,46 +66,50 @@ export default function Dashboard({
                         </Link>
                     </Button>
                 )}
-                {canManageCustomers && activeOrganizationId && (
-                    <Button asChild variant="outline">
-                        <Link href={customers(activeOrganizationId)}>
-                            Customers
-                        </Link>
-                    </Button>
-                )}
-                {canReviewAccess && activeOrganizationId && (
-                    <Button asChild>
-                        <Link href={reviews(activeOrganizationId)}>
-                            {systemAccess === 'ready'
-                                ? 'Manage organization users'
-                                : 'Manage users'}
-                        </Link>
-                    </Button>
-                )}
             </div>
-            {activeOrganizationId && (
-                <section>
-                    <Heading variant="small" title="Available workflows" />
+            {activeOrganization && (
+                <section className="max-w-5xl space-y-3">
+                    <Heading
+                        variant="small"
+                        title="Available workflows"
+                        description={
+                            availableWorkflows.length
+                                ? activeOrganization.name
+                                : undefined
+                        }
+                    />
                     {availableWorkflows.length ? (
-                        <ul>
-                            {availableWorkflows.map((name) => (
-                                <li key={name}>{name}</li>
-                            ))}
+                        <ul className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
+                            {availableWorkflows.map((name) => {
+                                const details = workflowDetails[name];
+                                const Icon = details?.icon ?? Layers;
+                                return (
+                                    <li key={name}>
+                                        <Card className="h-full gap-2 p-4">
+                                            <h3 className="flex items-center gap-2 font-medium">
+                                                <Icon
+                                                    aria-hidden="true"
+                                                    className="size-5 shrink-0 text-primary"
+                                                />
+                                                {name}
+                                            </h3>
+                                            {details && (
+                                                <CardDescription>
+                                                    {details.description}
+                                                </CardDescription>
+                                            )}
+                                        </Card>
+                                    </li>
+                                );
+                            })}
                         </ul>
                     ) : (
-                        <p>
-                            No workflows are available for your account in this
-                            organization.
+                        <p className="text-sm text-muted-foreground">
+                            No workflows are available for your account in{' '}
+                            {activeOrganization.name}.
                         </p>
                     )}
                 </section>
-            )}
-            {canViewAudit && activeOrganizationId && (
-                <Button asChild>
-                    <Link href={audit(activeOrganizationId)}>
-                        View audit history
-                    </Link>
-                </Button>
             )}
         </main>
     );

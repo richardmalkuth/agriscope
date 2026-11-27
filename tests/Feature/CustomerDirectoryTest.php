@@ -28,7 +28,7 @@ test('customers belong to the selected organization across creates, directory pa
     $customer = $this->daybreak->customers()->sole();
     $detail = route('customers.show', [$this->daybreak, $customer]);
     $response->assertRedirect($detail);
-    $this->get($detail)->assertInertia(fn (AssertableInertia $page) => $page->component('customer')->where('customer.name', 'Cedar Fruit Traders'));
+    $this->get($detail)->assertInertia(fn (AssertableInertia $page) => $page->component('customer')->where('customerDirectoryOrganizationId', $this->daybreak->id)->where('administration.canManageMembers', true)->where('administration.systemAccess', null)->where('customer.name', 'Cedar Fruit Traders'));
     $this->get(route('customers.index', $this->daybreak))->assertInertia(fn (AssertableInertia $page) => $page->has('customers.data', 1)->where('customers.data.0.id', $customer->id));
     $this->assertDatabaseHas('audit_events', ['organization_id' => $this->daybreak->id, 'user_id' => $this->member->id, 'action' => 'customer.created']);
 
@@ -47,6 +47,7 @@ test('a viewer cannot browse or create customers even with a known customer ID',
     setPermissionsTeamId($this->daybreak->id);
     $viewer->assignRole('Viewer');
     $this->actingAs($viewer)->put(route('organizations.activate', $this->daybreak))->assertRedirect();
+    $this->get(route('dashboard'))->assertInertia(fn (AssertableInertia $page) => $page->where('customerDirectoryOrganizationId', null)->where('administration.canManageMembers', false)->where('administration.systemAccess', null));
     $this->get(route('customers.index', $this->daybreak))->assertForbidden();
     $this->get(route('customers.show', [$this->daybreak, $customer]))->assertForbidden();
     $this->post(route('customers.store', $this->daybreak), ['name' => 'Forbidden customer'])->assertForbidden();

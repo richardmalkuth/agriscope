@@ -17,17 +17,9 @@ class OrganizationController extends Controller
         $active = $request->attributes->get('activeOrganization');
 
         return Inertia::render('dashboard', [
-            'organizations' => $request->user()->selectableOrganizations()->orderBy('name')->get()
-                ->map(fn (Organization $organization): array => $organization->only('id', 'name')),
-            'systemAccess' => $request->user()->isSystemAdministrator()
-                ? ($request->user()->hasEnabledTwoFactorAuthentication() ? 'ready' : 'enroll') : null,
-            'activeOrganizationId' => $active?->getKey(),
             'availableWorkflows' => $active ? collect(Organization::WORKFLOWS)
                 ->filter(fn (string $label, string $workflow): bool => Gate::allows('viewWorkflow', [$active, $workflow]))
                 ->values() : [],
-            'canManageCustomers' => $active && Gate::allows('manageCustomers', $active),
-            'canReviewAccess' => $active && Gate::allows('reviewAccess', $active),
-            'canViewAudit' => $active && Gate::allows('viewAudit', $active),
         ]);
     }
 

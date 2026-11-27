@@ -77,8 +77,9 @@ test('system access follows the active organization and ends on revocation', fun
     $this->actingAs($admin)->put(route('organizations.activate', $first))->assertNotFound();
     $enrolled = User::factory()->withTwoFactor()->create();
     DB::table('system_administrators')->insert(['user_id' => $enrolled->id]);
-    $this->actingAs($enrolled)->get(route('dashboard'))->assertInertia(fn (AssertableInertia $page) => $page->has('organizations', 2));
+    $this->actingAs($enrolled)->get(route('dashboard'))->assertInertia(fn (AssertableInertia $page) => $page->has('organizationSwitcher.options', 2)->where('administration.systemAccess', 'ready')->where('administration.canManageMembers', false));
     $this->put(route('organizations.activate', $first))->assertRedirect();
+    $this->get(route('access-reviews.index', $first))->assertInertia(fn (AssertableInertia $page) => $page->where('administration.canManageMembers', true));
     $this->post(route('access-reviews.invite', $first), ['email' => 'guest@example.test', 'role' => 'Viewer'])->assertRedirect();
     $this->assertDatabaseHas('audit_events', ['organization_id' => $first->id, 'user_id' => $enrolled->id, 'action' => 'invitation.issued']);
     $this->put(route('organizations.activate', $second))->assertRedirect();

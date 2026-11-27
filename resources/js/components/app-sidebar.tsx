@@ -1,6 +1,16 @@
-import { Link } from '@inertiajs/react';
-import { BookOpen, FolderGit2, LayoutGrid } from 'lucide-react';
+import { Link, usePage } from '@inertiajs/react';
+import {
+    BookOpen,
+    Building2,
+    ContactRound,
+    FolderGit2,
+    History,
+    LayoutGrid,
+    Users,
+    UsersRound,
+} from 'lucide-react';
 import AppLogo from '@/components/app-logo';
+import { OrganizationSwitcher } from '@/components/organization-switcher';
 import { NavFooter } from '@/components/nav-footer';
 import { NavMain } from '@/components/nav-main';
 import { NavUser } from '@/components/nav-user';
@@ -14,15 +24,12 @@ import {
     SidebarMenuItem,
 } from '@/components/ui/sidebar';
 import { dashboard } from '@/routes';
+import { index as customers } from '@/routes/customers';
+import { index as members } from '@/routes/access-reviews';
+import { audit } from '@/routes/organizations';
+import { index as organizations } from '@/routes/platform/organizations';
+import { index as users } from '@/routes/platform/users';
 import type { NavItem } from '@/types';
-
-const mainNavItems: NavItem[] = [
-    {
-        title: 'Dashboard',
-        href: dashboard(),
-        icon: LayoutGrid,
-    },
-];
 
 const footerNavItems: NavItem[] = [
     {
@@ -38,6 +45,40 @@ const footerNavItems: NavItem[] = [
 ];
 
 export function AppSidebar() {
+    const {
+        customerDirectoryOrganizationId,
+        organizationSwitcher: { activeId },
+        administration,
+    } = usePage().props;
+    const mainNavItems: NavItem[] = [
+        { title: 'Dashboard', href: dashboard(), icon: LayoutGrid },
+    ];
+    if (customerDirectoryOrganizationId !== null) {
+        mainNavItems.push({
+            title: 'Customers',
+            href: customers(customerDirectoryOrganizationId),
+            icon: ContactRound,
+        });
+    }
+
+    const organizationNavItems: NavItem[] = [];
+    if (activeId !== null) {
+        if (administration.canManageMembers) {
+            organizationNavItems.push({
+                title: 'Manage members',
+                href: members(activeId),
+                icon: UsersRound,
+            });
+        }
+        if (administration.canViewAudit) {
+            organizationNavItems.push({
+                title: 'Audit history',
+                href: audit(activeId),
+                icon: History,
+            });
+        }
+    }
+
     return (
         <Sidebar collapsible="icon" variant="inset">
             <SidebarHeader>
@@ -50,10 +91,34 @@ export function AppSidebar() {
                         </SidebarMenuButton>
                     </SidebarMenuItem>
                 </SidebarMenu>
+                <OrganizationSwitcher />
             </SidebarHeader>
 
             <SidebarContent>
-                <NavMain items={mainNavItems} />
+                <NavMain label="Platform" items={mainNavItems} />
+                {organizationNavItems.length > 0 && (
+                    <NavMain
+                        label="Organization administration"
+                        items={organizationNavItems}
+                    />
+                )}
+                {administration.systemAccess === 'ready' && (
+                    <NavMain
+                        label="System administration"
+                        items={[
+                            {
+                                title: 'Manage organizations',
+                                href: organizations(),
+                                icon: Building2,
+                            },
+                            {
+                                title: 'Manage users',
+                                href: users(),
+                                icon: Users,
+                            },
+                        ]}
+                    />
+                )}
             </SidebarContent>
 
             <SidebarFooter>

@@ -11,6 +11,16 @@ declare module '@inertiajs/core' {
         sharedPageProps: {
             name: string;
             auth: Auth;
+            administration: {
+                systemAccess: 'ready' | 'enroll' | null;
+                canViewAudit: boolean;
+                canManageMembers: boolean;
+            };
+            organizationSwitcher: {
+                options: { id: number; name: string }[];
+                activeId: number | null;
+            };
+            customerDirectoryOrganizationId: number | null;
             sidebarOpen: boolean;
             [key: string]: unknown;
         };

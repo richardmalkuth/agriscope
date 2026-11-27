@@ -34,8 +34,8 @@ export default function AccessReviews({
 }: Props) {
     return (
         <main className="max-w-2xl space-y-6 p-6">
-            <Head title="Manage users" />
-            <Heading title="Manage users" description={organization.name} />
+            <Head title="Manage members" />
+            <Heading title="Manage members" description={organization.name} />
             <section aria-label="Organization members">
                 <Heading variant="small" title="Organization members" />
                 {members.data.length ? (

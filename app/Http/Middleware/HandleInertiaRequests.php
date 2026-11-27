@@ -2,7 +2,10 @@
 
 namespace App\Http\Middleware;
 
+use App\Models\Organization;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Gate;
+use Inertia\Inertia;
 use Inertia\Middleware;
 
 class HandleInertiaRequests extends Middleware
@@ -41,6 +44,34 @@ class HandleInertiaRequests extends Middleware
             'auth' => [
                 'user' => $request->user(),
             ],
+            'administration' => Inertia::always(function () use ($request): array {
+                $user = $request->user();
+                $organization = $request->attributes->get('activeOrganization');
+                $verified = $user?->hasVerifiedEmail();
+
+                return [
+                    'systemAccess' => $verified && $user->isSystemAdministrator()
+                        ? ($user->hasEnabledTwoFactorAuthentication() ? 'ready' : 'enroll') : null,
+                    'canViewAudit' => $verified && $organization instanceof Organization && Gate::allows('viewAudit', $organization),
+                    'canManageMembers' => $verified && $organization instanceof Organization && Gate::allows('reviewAccess', $organization),
+                ];
+            }),
+            'organizationSwitcher' => Inertia::always(function () use ($request): array {
+                $user = $request->user();
+
+                return [
+                    'options' => $user?->hasVerifiedEmail()
+                        ? $user->selectableOrganizations()->orderBy('name')->orderBy('id')->get(['id', 'name'])
+                        : [],
+                    'activeId' => $user?->hasVerifiedEmail() ? $request->attributes->get('activeOrganization')?->getKey() : null,
+                ];
+            }),
+            'customerDirectoryOrganizationId' => Inertia::always(function () use ($request): ?int {
+                $organization = $request->attributes->get('activeOrganization');
+
+                return $organization instanceof Organization && $request->user()?->hasVerifiedEmail() && Gate::allows('manageCustomers', $organization)
+                    ? $organization->getKey() : null;
+            }),
             'sidebarOpen' => ! $request->hasCookie('sidebar_state') || $request->cookie('sidebar_state') === 'true',
         ];
     }
