@@ -6,6 +6,7 @@ use Database\Factories\OrganizationFactory;
 use Illuminate\Database\Eloquent\Attributes\Fillable;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
+use Illuminate\Database\Eloquent\Relations\HasMany;
 
 /** @property list<string> $enabled_workflows */
 #[Fillable(['name'])]
@@ -21,6 +22,12 @@ class Organization extends Model
         'inspection' => 'Inspection',
         'customer-feedback' => 'Customer Feedback',
     ];
+
+    /** @return HasMany<Customer, $this> */
+    public function customers(): HasMany
+    {
+        return $this->hasMany(Customer::class);
+    }
 
     protected function casts(): array
     {

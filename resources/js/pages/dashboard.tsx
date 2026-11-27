@@ -4,6 +4,7 @@ import { Button } from '@/components/ui/button';
 import { dashboard } from '@/routes';
 import { index as requests } from '@/routes/access-requests';
 import { index as reviews } from '@/routes/access-reviews';
+import { index as customers } from '@/routes/customers';
 import { activate, audit } from '@/routes/organizations';
 
 import { index as platformOrganizations } from '@/routes/platform/organizations';
@@ -14,6 +15,7 @@ type Props = {
     systemAccess: 'enroll' | 'ready' | null;
     organizations: { id: number; name: string }[];
     activeOrganizationId: number | null;
+    canManageCustomers: boolean;
     canReviewAccess: boolean;
     canViewAudit: boolean;
     availableWorkflows: string[];
@@ -23,6 +25,7 @@ export default function Dashboard({
     systemAccess,
     organizations,
     activeOrganizationId,
+    canManageCustomers,
     canReviewAccess,
     canViewAudit,
     availableWorkflows,
@@ -87,6 +90,13 @@ export default function Dashboard({
                     <Button asChild variant="outline">
                         <Link href={requests()}>
                             Invitations and access changes
+                        </Link>
+                    </Button>
+                )}
+                {canManageCustomers && activeOrganizationId && (
+                    <Button asChild variant="outline">
+                        <Link href={customers(activeOrganizationId)}>
+                            Customers
                         </Link>
                     </Button>
                 )}

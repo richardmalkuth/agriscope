@@ -22,7 +22,7 @@ class ConfigureOrganizationRoles
             }
             Role::findOrCreate('Operations Manager', 'web')->givePermissionTo($audit, ...$workflowPermissions);
             Role::findOrCreate('Viewer', 'web');
-            $admin = Role::findOrCreate('Organization Administrator', 'web')->givePermissionTo($review, $audit, ...$workflowPermissions);
+            $admin = Role::findOrCreate('Organization Administrator', 'web')->givePermissionTo($review, $audit, Permission::findOrCreate('customers.manage', 'web'), ...$workflowPermissions);
             if ($firstAdministrator) {
                 $firstAdministrator->organizations()->attach($organization);
                 $firstAdministrator->unsetRelation('roles')->assignRole($admin);

@@ -25,6 +25,7 @@ class OrganizationController extends Controller
             'availableWorkflows' => $active ? collect(Organization::WORKFLOWS)
                 ->filter(fn (string $label, string $workflow): bool => Gate::allows('viewWorkflow', [$active, $workflow]))
                 ->values() : [],
+            'canManageCustomers' => $active && Gate::allows('manageCustomers', $active),
             'canReviewAccess' => $active && Gate::allows('reviewAccess', $active),
             'canViewAudit' => $active && Gate::allows('viewAudit', $active),
         ]);

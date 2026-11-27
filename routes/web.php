@@ -1,5 +1,6 @@
 <?php
 
+use App\Http\Controllers\CustomerController;
 use App\Http\Controllers\OrganizationAccessRequestController;
 use App\Http\Controllers\OrganizationAccessReviewController;
 use App\Http\Controllers\OrganizationController;
@@ -29,6 +30,11 @@ Route::middleware(['auth', 'verified'])->group(function () {
         Route::post('invitations', [OrganizationAccessReviewController::class, 'invite'])->middleware('throttle:20,1')->name('access-reviews.invite');
         Route::delete('invitations/{invitationId}', [OrganizationAccessReviewController::class, 'revoke'])->whereNumber('invitationId')->name('access-reviews.revoke');
         Route::patch('{requestId}', [OrganizationAccessReviewController::class, 'decide'])->whereNumber('requestId')->name('access-reviews.decide');
+    });
+    Route::prefix('organizations/{organizationId}/customers')->where(['organizationId' => '[0-9]+'])->name('customers.')->group(function () {
+        Route::get('/', [CustomerController::class, 'index'])->name('index');
+        Route::post('/', [CustomerController::class, 'store'])->name('store');
+        Route::get('{customerId}', [CustomerController::class, 'show'])->whereNumber('customerId')->name('show');
     });
     Route::get('dashboard', [OrganizationController::class, 'index'])->name('dashboard');
     Route::put('active-organization/{organizationId}', [OrganizationController::class, 'activate'])
