@@ -113,12 +113,10 @@ A System Administrator provisions a new organization and appoints its first admi
 
 ### Operational structure
 
-- Operational site types, initially including Farm and Packing Facility
-- An Operational Site can grow or handle multiple Commodities. The banana demo uses Banana at both types of site.
-- Operational sites representing farms, facilities, and other operational locations
-- Production units within an operational site, such as a farm block
-- Each Production Cycle identifies one Commodity, with dates, status, and optional variety.
-- Consistent Operational Site terminology throughout the interface, code, routes, policies, and database; the operational site type supplies labels such as Farm or Packing Facility
+- Each Organization manages Growers. Each Operational Site belongs to one Grower within its Organization. Farm and Packing Facility are distinct Operational Site Types.
+- The MVP models one Farm paired with one Packing Facility. Both share a text site code within their Grower and Organization. A Grower may operate several such pairs. Within that scope, each site type has at most one record with a given code.
+- Keep the two site IDs distinct for inspections, tasks, and publication. Use an explicit ID-based link for the pairing. Shared and multiple packing facilities are deferred.
+- Store Production Units such as farm blocks under the Farm. Model Commodity independently. Each Production Cycle identifies one Commodity, with dates, status, and optional variety.
 
 ### Production
 
@@ -257,10 +255,9 @@ The names below are conceptual and may be refined before migrations.
 - `organization_join_settings` or equivalent request-form configuration
 - Spatie role and permission tables, with user role assignments scoped by `organization_id`
 - `customers`, `customer_contacts`, `customer_users`
-- `operational_site_types`, `operational_sites`
-- `commodities` and `operational_site_commodity` link each site to the commodities it grows or handles. Each Production Cycle references its specific commodity through `commodity_id`.
-- `customer_operational_site`
-- `operational_site_user_access` for customer operational-site restrictions
+- `growers`, `operational_site_types`, and `operational_sites`. Scope each site to its Organization and Grower. Constrain farm–facility pairing to the same Organization and Grower, with one site on each side.
+- `commodities` identifies what is grown or handled. Each Production Cycle references its specific commodity through `commodity_id`.
+- Customer business relationships and user location assignments remain separate from explicit publication of records.
 
 #### Operations
 
@@ -389,7 +386,7 @@ Confirmed foundation decisions:
 
 - **Local development from Phase 1.** Laravel Herd serves the web app. Docker Compose runs PostgreSQL for operational data and Redis for queues, cache, and locks.
 
-- **Operational Site classification** uses two independent fields. Operational Site Type describes the location’s function. Commodity identifies what it grows or handles. The interface may combine the two for display, such as “Banana Farm.”
+- **Grower structure.** Keep the Operational Site directory. Grower identifies the operator and Operational Site identifies the location. The MVP supports one-to-one farm–facility pairs with matching site codes.
 
 - **Organization selection**: use a session-based organization switcher for multi-organization users. The session identifies the active organization but never grants access; membership or System Administrator eligibility and resource scope are revalidated on every request.
 - **Onboarding and portfolio access.** Visitors may explore the curated read-only fictional demo immediately. Users may register publicly. Real organizations admit new members by verified-email invitation. Existing members request changes in plain language within their active organization.

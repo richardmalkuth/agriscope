@@ -1,0 +1,29 @@
+<?php
+
+namespace App\Models;
+
+use Database\Factories\GrowerFactory;
+use Illuminate\Database\Eloquent\Attributes\Fillable;
+use Illuminate\Database\Eloquent\Factories\HasFactory;
+use Illuminate\Database\Eloquent\Model;
+use Illuminate\Database\Eloquent\Relations\BelongsTo;
+use Illuminate\Database\Eloquent\Relations\HasMany;
+
+#[Fillable(['name', 'code'])]
+class Grower extends Model
+{
+    /** @use HasFactory<GrowerFactory> */
+    use HasFactory;
+
+    /** @return HasMany<OperationalSite, $this> */
+    public function sites(): HasMany
+    {
+        return $this->hasMany(OperationalSite::class);
+    }
+
+    /** @return BelongsTo<Organization, $this> */
+    public function organization(): BelongsTo
+    {
+        return $this->belongsTo(Organization::class);
+    }
+}

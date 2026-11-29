@@ -6,6 +6,7 @@ import {
     FolderGit2,
     History,
     LayoutGrid,
+    MapPin,
     Users,
     UsersRound,
 } from 'lucide-react';
@@ -26,6 +27,7 @@ import {
 import { dashboard } from '@/routes';
 import { index as customers } from '@/routes/customers';
 import { index as members } from '@/routes/access-reviews';
+import { index as sites } from '@/routes/operational-sites';
 import { audit } from '@/routes/organizations';
 import { index as organizations } from '@/routes/platform/organizations';
 import { index as users } from '@/routes/platform/users';
@@ -58,6 +60,14 @@ export function AppSidebar() {
             title: 'Customers',
             href: customers(customerDirectoryOrganizationId),
             icon: ContactRound,
+        });
+    }
+
+    if (activeId !== null && administration.canManageOperationalSites) {
+        mainNavItems.push({
+            title: 'Operational Sites',
+            href: sites(activeId),
+            icon: MapPin,
         });
     }
 

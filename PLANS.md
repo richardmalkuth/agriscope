@@ -54,9 +54,9 @@ Objective: create the smallest useful agricultural hierarchy and customer portal
 Planned work:
 
 - Customers, contacts, customer portal memberships, and invitation workflow.
-- Extend invitations and member change review to customer and Operational Site assignments as those resources become available.
-- Classify Operational Sites by type and associate each with the Commodities it grows or handles. Track Production Units and the commodity, dates, and status of each Production Cycle.
-- Customer/operational-site association and customer operational-site user allow-lists.
+- Extend the Operational Site directory with grower ownership and text codes. Classify each site as a Farm or Packing Facility.
+- Support one-to-one farm–facility pairs in the MVP. Test two distinct pairs under one grower, preservation of leading zeros, and rejection of duplicate, cross-grower, and cross-organization pairings.
+- Extend customer and user assignments at Operational Site scope. Track Production Units under Farms and identify the Commodity on each Production Cycle.
 - Policy-scoped list/detail/create/update/archive workflows.
 - Give the fictional banana demo organization one cacao block and one Cacao Production Cycle.
 

@@ -29,6 +29,18 @@ class Organization extends Model
         return $this->hasMany(Customer::class);
     }
 
+    /** @return HasMany<Grower, $this> */
+    public function growers(): HasMany
+    {
+        return $this->hasMany(Grower::class);
+    }
+
+    /** @return HasMany<OperationalSite, $this> */
+    public function operationalSites(): HasMany
+    {
+        return $this->hasMany(OperationalSite::class);
+    }
+
     protected function casts(): array
     {
         return ['enabled_workflows' => 'array'];

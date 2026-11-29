@@ -218,9 +218,10 @@ Use Wayfinder to generate TypeScript functions for Laravel routes. Import from `
 - Allow immediate read-only access only to the curated fictional demo. Verified public registrants may receive Demo Viewer access automatically.
 - Require a verified-email invitation for first-time membership in an existing real organization. Members can describe needed changes inside their active organization. Grantable roles and resource scope are administrator-only choices.
 - Apply authorization and resource scoping to web requests, APIs, route binding, jobs, exports, downloads, dashboards, caches, and AI retrieval.
-- Use Operational Site consistently in the interface and domain model (`OperationalSite`, `operational_sites`, and `operational_site_id`). Classify each record through an Operational Site Type such as Farm or Packing Facility.
-- Model Commodity independently of Operational Site Type. An Operational Site can handle multiple Commodities, and each Production Cycle identifies one Commodity.
-- Model Customers and Operational Sites as many-to-many. An association establishes a business relationship but never grants customer access to all records from that Operational Site.
+- Use Grower for the operator and Operational Site for the location. Farm and Packing Facility are Operational Site Types. Preserve grower and site codes as text.
+- For the MVP, pair one Farm with one Packing Facility within the same Grower and Organization. Use site IDs for the link. A shared site code identifies the pair to users.
+- Model Commodity independently. Each Production Cycle identifies one Commodity. Business relationships never grant publication or portal access.
+
 - Add feature tests for cross-tenant and customer/operational-site boundary failures whenever implementing a protected workflow.
 - Use only fictional organizations, customers, operational sites, people, and operational records in fixtures, screenshots, demos, and tests.
 

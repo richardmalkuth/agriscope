@@ -21,6 +21,12 @@ class OrganizationPolicy
             && ($user->hasSystemAccess() || $user->can('customers.manage'));
     }
 
+    public function manageOperationalSites(User $user, Organization $organization): bool
+    {
+        return getPermissionsTeamId() === $organization->getKey()
+            && ($user->hasSystemAccess() || $user->can('operational-sites.manage'));
+    }
+
     public function reviewAccess(User $user, Organization $organization): bool
     {
         return getPermissionsTeamId() === $organization->getKey()

@@ -1,6 +1,7 @@
 <?php
 
 use App\Http\Controllers\CustomerController;
+use App\Http\Controllers\OperationalSiteController;
 use App\Http\Controllers\OrganizationAccessRequestController;
 use App\Http\Controllers\OrganizationAccessReviewController;
 use App\Http\Controllers\OrganizationController;
@@ -36,6 +37,13 @@ Route::middleware(['auth', 'verified'])->group(function () {
         Route::post('/', [CustomerController::class, 'store'])->name('store');
         Route::post('{customerId}/contacts', [CustomerController::class, 'storeContact'])->whereNumber('customerId')->name('contacts.store');
         Route::get('{customerId}', [CustomerController::class, 'show'])->whereNumber('customerId')->name('show');
+    });
+    Route::prefix('organizations/{organizationId}/operational-sites')->where(['organizationId' => '[0-9]+'])->name('operational-sites.')->group(function () {
+        Route::get('/', [OperationalSiteController::class, 'index'])->name('index');
+        Route::post('/', [OperationalSiteController::class, 'store'])->name('store');
+        Route::post('growers', [OperationalSiteController::class, 'storeGrower'])->name('growers.store');
+        Route::patch('{operationalSiteId}/paired-farm', [OperationalSiteController::class, 'updatePair'])->whereNumber('operationalSiteId')->name('update-pair');
+        Route::get('{operationalSiteId}', [OperationalSiteController::class, 'show'])->whereNumber('operationalSiteId')->name('show');
     });
     Route::get('dashboard', [OrganizationController::class, 'index'])->name('dashboard');
     Route::put('active-organization/{organizationId}', [OrganizationController::class, 'activate'])
