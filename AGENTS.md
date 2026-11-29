@@ -220,6 +220,7 @@ Use Wayfinder to generate TypeScript functions for Laravel routes. Import from `
 - Apply authorization and resource scoping to web requests, APIs, route binding, jobs, exports, downloads, dashboards, caches, and AI retrieval.
 - Use Grower for the operator and Operational Site for the location. Farm and Packing Facility are Operational Site Types. Preserve grower and site codes as text.
 - For the MVP, pair one Farm with one Packing Facility within the same Grower and Organization. Use site IDs for the link. A shared site code identifies the pair to users.
+- Assign Customers to Growers within the same Organization. A box code identifies a source Farm within its Grower. Customer lookup requires customer-specific publication and any applicable user site scope.
 - Model Commodity independently. Each Production Cycle identifies one Commodity. Business relationships never grant publication or portal access.
 
 - Add feature tests for cross-tenant and customer/operational-site boundary failures whenever implementing a protected workflow.

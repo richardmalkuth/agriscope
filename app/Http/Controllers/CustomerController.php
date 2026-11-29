@@ -75,6 +75,44 @@ class CustomerController extends Controller
         return to_route('customers.show', [$organization->id, $customer->id]);
     }
 
+    public function assignGrower(Request $request, int $organizationId, int $customerId): RedirectResponse
+    {
+        $organization = $this->organization($request, $organizationId);
+        $data = $request->validate(['grower_id' => ['required', 'integer', 'min:1']]);
+
+        return $this->updateGrowerAssignment($request, $organization, $customerId, (int) $data['grower_id'], true);
+    }
+
+    public function removeGrower(Request $request, int $organizationId, int $customerId, int $growerId): RedirectResponse
+    {
+        return $this->updateGrowerAssignment($request, $this->organization($request, $organizationId), $customerId, $growerId, false);
+    }
+
+    private function updateGrowerAssignment(Request $request, Organization $organization, int $customerId, int $growerId, bool $assign): RedirectResponse
+    {
+        DB::transaction(function () use ($request, $organization, $customerId, $growerId, $assign): void {
+            $customer = $organization->customers()->lockForUpdate()->findOrFail($customerId);
+            $grower = $organization->growers()->findOrFail($growerId);
+            $assignment = $customer->growers()->withPivotValue('organization_id', $organization->id);
+
+            $changed = $assign
+                ? $assignment->syncWithoutDetaching([$grower->id])['attached'] !== []
+                : $assignment->detach($grower->id) > 0;
+
+            if ($changed) {
+                DB::table('audit_events')->insert([
+                    'organization_id' => $organization->id,
+                    'user_id' => $request->user()->id,
+                    'action' => $assign ? 'customer_grower.assigned' : 'customer_grower.removed',
+                    'occurred_at' => now(),
+                    'details' => json_encode(['customer_id' => $customerId, 'grower_id' => $growerId], JSON_THROW_ON_ERROR),
+                ]);
+            }
+        });
+
+        return to_route('customers.show', [$organization->id, $customerId]);
+    }
+
     public function show(Request $request, int $organizationId, int $customerId): Response
     {
         $organization = $this->organization($request, $organizationId);
@@ -82,6 +120,9 @@ class CustomerController extends Controller
 
         return Inertia::render('customer', [
             'organization' => $organization->only('id', 'name'),
+            'growers' => $organization->growers()->select(['id', 'name', 'code'])
+                ->withExists(['customers as assigned' => fn ($query) => $query->whereKey($customerId)])
+                ->orderBy('name')->orderBy('code')->get(),
             'contacts' => $customer->contacts()->where('organization_id', $organization->id)
                 ->orderBy('name')->orderBy('id')->get(['id', 'name', 'email']),
             'customer' => $customer->only('id', 'name', 'created_at'),

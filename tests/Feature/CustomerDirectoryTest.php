@@ -1,6 +1,7 @@
 <?php
 
 use App\Models\Customer;
+use App\Models\Grower;
 use App\Models\Organization;
 use App\Models\User;
 use Database\Seeders\OrganizationSeeder;
@@ -52,6 +53,9 @@ test('a viewer cannot browse or create customers even with a known customer ID',
     $this->get(route('customers.show', [$this->daybreak, $customer]))->assertForbidden();
     $this->post(route('customers.store', $this->daybreak), ['name' => 'Forbidden customer'])->assertForbidden();
     $this->post(route('customers.contacts.store', [$this->daybreak, $customer]), ['name' => 'River Vale', 'email' => 'river@example.test'])->assertForbidden();
+    $grower = Grower::factory()->for($this->daybreak)->create();
+    $this->post(route('customers.growers.store', [$this->daybreak, $customer]), ['grower_id' => $grower->id])->assertForbidden();
+    $this->delete(route('customers.growers.destroy', [$this->daybreak, $customer, $grower]))->assertForbidden();
     $this->assertDatabaseCount('customer_contacts', 0);
     $this->assertDatabaseCount('customers', 1);
 });
@@ -82,4 +86,39 @@ test('adding a contact records business details for one customer without creatin
         $this->post(route('customers.contacts.store', [$org, $customer]), $data)->assertNotFound();
     }
     $this->assertDatabaseCount('customer_contacts', 1);
+});
+
+test('customers can share growers and audit history records only assignment changes', function () {
+    [$first, $second] = Customer::factory()->count(2)->for($this->daybreak)->create();
+    [$shared, $other] = Grower::factory()->count(2)->for($this->daybreak)->create();
+    foreach ([[$first, $shared], [$first, $other], [$second, $shared], [$first, $shared]] as [$customer, $grower]) {
+        $this->post(route('customers.growers.store', [$this->daybreak, $customer]), ['grower_id' => $grower->id])
+            ->assertRedirect(route('customers.show', [$this->daybreak, $customer]));
+    }
+
+    $remove = route('customers.growers.destroy', [$this->daybreak, $first, $shared]);
+    $this->delete($remove)->assertRedirect();
+    $this->delete($remove)->assertRedirect();
+    $this->assertDatabaseCount('customer_grower', 2);
+    $this->assertDatabaseHas('customer_grower', ['customer_id' => $second->id, 'grower_id' => $shared->id]);
+    $this->get(route('customers.show', [$this->daybreak, $first]))->assertInertia(fn (AssertableInertia $page) => $page
+        ->where('growers', fn ($rows) => collect($rows)->pluck('assigned', 'id')->all() == [$shared->id => false, $other->id => true]));
+    $history = DB::table('audit_events')->where('organization_id', $this->daybreak->id)->where('user_id', $this->member->id);
+    expect((clone $history)->where('action', 'customer_grower.assigned')->count())->toBe(3);
+    $removed = $history->where('action', 'customer_grower.removed')->sole();
+    expect(json_decode($removed->details, true))->toBe(['customer_id' => $first->id, 'grower_id' => $shared->id]);
+});
+
+test('assignment options and mutations stay within the active organization', function () {
+    $customer = Customer::factory()->for($this->daybreak)->create();
+    $foreignCustomer = Customer::factory()->for($this->cloudbank)->create();
+    $foreignGrower = Grower::factory()->for($this->cloudbank)->create();
+    $localGrower = Grower::factory()->for($this->daybreak)->create();
+    $this->get(route('customers.show', [$this->daybreak, $customer]))->assertInertia(fn (AssertableInertia $page) => $page
+        ->has('growers', 1)->where('growers.0.id', $localGrower->id));
+    foreach ([[$this->daybreak, $customer, $foreignGrower], [$this->daybreak, $foreignCustomer, $localGrower], [$this->cloudbank, $foreignCustomer, $foreignGrower]] as [$organization, $target, $grower]) {
+        $this->post(route('customers.growers.store', [$organization, $target]), ['grower_id' => $grower->id])->assertNotFound();
+        $this->delete(route('customers.growers.destroy', [$organization, $target, $grower]))->assertNotFound();
+    }
+    $this->assertDatabaseCount('customer_grower', 0);
 });

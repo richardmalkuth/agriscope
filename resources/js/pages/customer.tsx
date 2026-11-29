@@ -7,13 +7,26 @@ import { Label } from '@/components/ui/label';
 import { store } from '@/routes/customers/contacts';
 import { index } from '@/routes/customers';
 
+import {
+    store as assignGrower,
+    destroy as removeGrower,
+} from '@/routes/customers/growers';
+
 type Props = {
+    growers: { id: number; name: string; code: string; assigned: boolean }[];
     organization: { id: number; name: string };
     contacts: { id: number; name: string; email: string }[];
     customer: { id: number; name: string; created_at: string };
 };
 
-export default function Customer({ organization, customer, contacts }: Props) {
+export default function Customer({
+    organization,
+    customer,
+    contacts,
+    growers,
+}: Props) {
+    const assigned = growers.filter((grower) => grower.assigned);
+    const available = growers.filter((grower) => !grower.assigned);
     return (
         <main className="max-w-2xl space-y-6 p-6">
             <Head title={customer.name} />
@@ -28,6 +41,87 @@ export default function Customer({ organization, customer, contacts }: Props) {
                     </time>
                 </dd>
             </dl>
+            <section className="space-y-4">
+                <Heading variant="small" title="Assigned growers" />
+                {assigned.length ? (
+                    <ul className="divide-y">
+                        {assigned.map((grower) => (
+                            <li
+                                key={grower.id}
+                                className="flex items-center justify-between gap-3 py-2"
+                            >
+                                <span>
+                                    {grower.name} ({grower.code})
+                                </span>
+                                <Form
+                                    {...removeGrower.form([
+                                        organization.id,
+                                        customer.id,
+                                        grower.id,
+                                    ])}
+                                    options={{ preserveScroll: true }}
+                                >
+                                    {({ processing }) => (
+                                        <Button
+                                            variant="outline"
+                                            size="sm"
+                                            disabled={processing}
+                                            aria-label={`Remove ${grower.name} (${grower.code})`}
+                                        >
+                                            Remove
+                                        </Button>
+                                    )}
+                                </Form>
+                            </li>
+                        ))}
+                    </ul>
+                ) : (
+                    <p>No growers assigned.</p>
+                )}
+                {available.length > 0 && (
+                    <Form
+                        {...assignGrower.form([organization.id, customer.id])}
+                        options={{ preserveScroll: true }}
+                        resetOnSuccess
+                        className="grid gap-2"
+                    >
+                        {({ errors, processing }) => (
+                            <>
+                                <Label htmlFor="grower-id">Grower</Label>
+                                <select
+                                    id="grower-id"
+                                    name="grower_id"
+                                    required
+                                    defaultValue=""
+                                    className="rounded-md border bg-background p-2"
+                                >
+                                    <option value="" disabled>
+                                        Select a grower
+                                    </option>
+                                    {available.map((grower) => (
+                                        <option
+                                            key={grower.id}
+                                            value={grower.id}
+                                        >
+                                            {grower.name} ({grower.code})
+                                        </option>
+                                    ))}
+                                </select>
+                                <InputError message={errors.grower_id} />
+                                <Button className="w-fit" disabled={processing}>
+                                    Assign grower
+                                </Button>
+                            </>
+                        )}
+                    </Form>
+                )}
+                {growers.length === 0 && (
+                    <p>
+                        Create a grower in this organization to make it
+                        available here.
+                    </p>
+                )}
+            </section>
             <section className="space-y-4">
                 <Heading variant="small" title="Contacts" />
                 {contacts.length ? (

@@ -56,7 +56,7 @@ Planned work:
 - Customers, contacts, customer portal memberships, and invitation workflow.
 - Extend the Operational Site directory with grower ownership and text codes. Classify each site as a Farm or Packing Facility.
 - Support one-to-one farm–facility pairs in the MVP. Test two distinct pairs under one grower, preservation of leading zeros, and rejection of duplicate, cross-grower, and cross-organization pairings.
-- Extend customer and user assignments at Operational Site scope. Track Production Units under Farms and identify the Commodity on each Production Cycle.
+- Manage many-to-many Customer–Grower assignments within each organization. Keep individual customer users’ Operational Site restrictions. Track Production Units under Farms and identify the Commodity on each Production Cycle.
 - Policy-scoped list/detail/create/update/archive workflows.
 - Give the fictional banana demo organization one cacao block and one Cacao Production Cycle.
 
@@ -64,7 +64,7 @@ Exit criteria:
 
 - An organization administrator can manage the hierarchy.
 - Customer administrators and operational-site users see only their approved scope.
-- Shared-operational-site/customer-publication behavior matches the approved decision and has denial tests.
+- Customer box-code lookup returns only published farm details for an assigned grower and authorized site. Cover shared growers, repeated codes across growers, leading zeros, unpublished details, and cross-organization lookups.
 
 ## Phase 3 — Weekly Production and Governed Excel Imports
 

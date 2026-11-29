@@ -35,6 +35,8 @@ Route::middleware(['auth', 'verified'])->group(function () {
     Route::prefix('organizations/{organizationId}/customers')->where(['organizationId' => '[0-9]+'])->name('customers.')->group(function () {
         Route::get('/', [CustomerController::class, 'index'])->name('index');
         Route::post('/', [CustomerController::class, 'store'])->name('store');
+        Route::post('{customerId}/growers', [CustomerController::class, 'assignGrower'])->whereNumber('customerId')->name('growers.store');
+        Route::delete('{customerId}/growers/{growerId}', [CustomerController::class, 'removeGrower'])->whereNumber(['customerId', 'growerId'])->name('growers.destroy');
         Route::post('{customerId}/contacts', [CustomerController::class, 'storeContact'])->whereNumber('customerId')->name('contacts.store');
         Route::get('{customerId}', [CustomerController::class, 'show'])->whereNumber('customerId')->name('show');
     });

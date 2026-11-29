@@ -93,7 +93,7 @@ Proposed access model:
 - A verified System Administrator with confirmed two-factor authentication can select any organization in the deployment and perform administrative reads and writes within that organization. Revalidate that authority on each request, audit switches and changes, and enforce enabled workflows and customer publication rules.
 - Internal memberships receive organization-scoped roles and permissions.
 - A customer-facing membership is linked to one or more customers inside the organization.
-- A Customer Administrator can access approved customer-facing records for all operational sites associated with that customer.
+- A Customer Administrator can access approved customer-facing records at sites operated by that customer’s assigned growers.
 - A Customer Operational Site User receives an explicit operational-site allow-list in addition to the customer constraint.
 - A Customer Viewer receives read-only permissions and the same customer/operational-site resource constraints.
 - Customer visibility never means all internal records at a shared operational site are visible. Customer-facing records or publications need an explicit customer audience.
@@ -105,7 +105,7 @@ A System Administrator provisions a new organization and appoints its first admi
 ### Organization and customer administration
 
 - Organizations, organization memberships, and tenant-specific display labels
-- Customer accounts, contacts, portal users, status, and operational-site associations
+- Customer accounts, contacts, portal users, status, and grower assignments
 - Public registration, fictional demo access, invitations, and auditable organization access requests
 - Email-bound invitations, revocation, and administrator review of member change requests
 - Role and permission administration subject to delegation limits
@@ -141,7 +141,7 @@ A System Administrator provisions a new organization and appoints its first admi
 
 ### Customer Feedback
 
-The banana MVP includes delivery feedback. An authorized customer user selects an associated Operational Site, describes a delivery issue, and submits it. Authorized staff review the feedback and respond. The customer can see the response within their existing customer and site scope. This workflow works with Production disabled. Staff may link an inspection when available, subject to its own visibility rules.
+The banana MVP includes delivery feedback. An authorized customer user selects an authorized Operational Site belonging to an assigned grower, describes a delivery issue, and submits it. Authorized staff review the feedback and respond. The customer can see the response within their existing customer and site scope. This workflow works with Production disabled. Staff may link an inspection when available, subject to its own visibility rules.
 
 ### Imports and integration monitoring
 
@@ -257,7 +257,7 @@ The names below are conceptual and may be refined before migrations.
 - `customers`, `customer_contacts`, `customer_users`
 - `growers`, `operational_site_types`, and `operational_sites`. Scope each site to its Organization and Grower. Constrain farm–facility pairing to the same Organization and Grower, with one site on each side.
 - `commodities` identifies what is grown or handled. Each Production Cycle references its specific commodity through `commodity_id`.
-- Customer business relationships and user location assignments remain separate from explicit publication of records.
+- `customer_grower` links customers and growers within one organization. A customer may source from multiple growers, and each grower may supply multiple customers. User site assignments and customer-specific publications remain separate.
 
 #### Operations
 
@@ -390,7 +390,8 @@ Confirmed foundation decisions:
 
 - **Organization selection**: use a session-based organization switcher for multi-organization users. The session identifies the active organization but never grants access; membership or System Administrator eligibility and resource scope are revalidated on every request.
 - **Onboarding and portfolio access.** Visitors may explore the curated read-only fictional demo immediately. Users may register publicly. Real organizations admit new members by verified-email invitation. Existing members request changes in plain language within their active organization.
-- **Customer/Operational Site relationship**: use a many-to-many relationship. A customer may be associated with multiple Operational Sites, and an Operational Site may serve multiple customers. Association alone never grants access to all records from the Operational Site.
+- **Customer–Grower assignments.** Assign each customer to its supplying growers. Farms and packing facilities remain Operational Sites under each grower.
+- **Box origin lookup.** A customer can enter the text code printed on a banana or cacao box to find published source-farm details. Resolve the code in the active organization, for an assigned grower, within the user’s site scope. If multiple authorized growers use the code, require the customer to select the grower. Preserve leading zeros. The shared site code identifies the farm and its paired packing facility. Shipment or lot identification would require a separate reference.
 
 - **Customer-visible production** stays internal until an authorized user publishes a record or report to a specific customer. Customer dashboards, totals, reports, and exports include only production published to that customer within the viewer’s authorized Operational Sites.
 
