@@ -221,7 +221,7 @@ Use Wayfinder to generate TypeScript functions for Laravel routes. Import from `
 - Use Grower for the operator and Operational Site for the location. Farm and Packing Facility are Operational Site Types. Preserve grower and site codes as text.
 - For the MVP, pair one Farm with one Packing Facility within the same Grower and Organization. Use site IDs for the link. A shared site code identifies the pair to users.
 - Assign Customers to Growers within the same Organization. A box code identifies a source Farm within its Grower. Customer lookup requires customer-specific publication and any applicable user site scope.
-- Model Commodity independently. Each Production Cycle identifies one Commodity. Business relationships never grant publication or portal access.
+- Model Commodity independently. MVP production is recorded per Farm, Commodity, and ISO reporting week. Group weeks 1–52 into 13 consecutive four-week periods. Reporting quarters group periods 1–3, 4–6, 7–9, and 10–13 respectively. Include ISO week 53 in Period 13 and Q4 of the same ISO week-year. Business relationships never grant publication or portal access.
 
 - Add feature tests for cross-tenant and customer/operational-site boundary failures whenever implementing a protected workflow.
 - Use only fictional organizations, customers, operational sites, people, and operational records in fixtures, screenshots, demos, and tests.

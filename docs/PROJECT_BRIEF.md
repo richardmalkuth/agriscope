@@ -116,12 +116,12 @@ A System Administrator provisions a new organization and appoints its first admi
 - Each Organization manages Growers. Each Operational Site belongs to one Grower within its Organization. Farm and Packing Facility are distinct Operational Site Types.
 - The MVP models one Farm paired with one Packing Facility. Both share a text site code within their Grower and Organization. A Grower may operate several such pairs. Within that scope, each site type has at most one record with a given code.
 - Keep the two site IDs distinct for inspections, tasks, and publication. Use an explicit ID-based link for the pairing. Shared and multiple packing facilities are deferred.
-- Store Production Units such as farm blocks under the Farm. Model Commodity independently. Each Production Cycle identifies one Commodity, with dates, status, and optional variety.
+- Record production for each Farm and Commodity.
 
 ### Production
 
-- Period-based production records associated with a production unit and optionally a production cycle
-- Each weekly banana production row identifies both a product specification and a grade. Within an organization, one row holds quantities for one block, Production Cycle, reporting week (including year), specification, and grade.
+- Record weekly quantities using the ISO week-year and week number. Weeks run Monday through Sunday. Within each ISO week-year, Period 1 covers weeks 1–4, Period 2 covers weeks 5–8, and Period 13 covers weeks 49–52 in a 52-week year and weeks 49–53 in a 53-week year. Group periods into reporting quarters within the same ISO week-year: Q1 covers P1–P3, Q2 covers P4–P6, Q3 covers P7–P9, and Q4 covers P10–P13. Derive period and quarter totals from weekly records.
+- Each weekly banana production row identifies both a product specification and a grade. Within an organization, one row holds quantities for one Farm, Commodity, ISO week-year and week number, specification, and grade.
 - The encoder uses one weekly banana production workbook with an Estimated Boxes, Ordered Boxes, and Produced Boxes column on each row. As figures become available, the encoder updates the same workbook and uploads it again. Each upload goes through preview and confirmation.
 - For all three quantities, a blank cell leaves an unreported quantity unset and preserves any previously recorded value. An explicit numeric `0` records zero boxes after confirmation. The preview applies these same rules when showing changes.
 - Manual entry and a controlled Excel import workflow
@@ -131,7 +131,7 @@ A System Administrator provisions a new organization and appoints its first admi
 
 - Configurable, versioned inspection templates with sections, questions, response types, scoring, and finding rules
 - Score each applicable question on a 0–100 scale, then calculate a weighted average using only applicable scored questions; exclude “not applicable” answers and their weights. A final score of at least 80 passes unless any critical finding forces a fail. Keep the numeric score visible when a critical finding overrides the pass result.
-- Inspections tied to an operational site/unit and optional production cycle/customer context
+- Inspections tied to an Operational Site and optional customer context
 - Findings or operational issues with category, severity, status, evidence, and ownership
 - Each corrective task has an assignee, due date, and status history. Tasks progress from Open to In Progress to Pending Verification to Closed. The assignee submits completion evidence for verification. A Site Manager or Operations Manager with access to the Operational Site verifies the evidence and closes the task. A closed task can be Reopened.
 - Documents and photographs attached through authorized application services
@@ -152,7 +152,7 @@ Keep the original Excel workbook in private storage for 30 days after processing
 - Downloadable, versioned templates
 - For every MVP production workbook, show proposed additions, current and proposed values for changes, and rejection reasons. An authorized encoder must explicitly confirm the preview before any production records change.
 - When workbook-level validation succeeds, the encoder can confirm valid rows even if other rows fail validation. Reject each invalid row in full and show its row number and reason. On a corrected upload, preview the changes again and skip rows whose values already match.
-- If rows in one workbook identify the same block, Production Cycle, reporting week, specification, and grade but disagree on a quantity, flag every conflicting row in the preview. Show the row numbers and disputed quantity together. Exclude those rows from confirmation and allow the encoder to confirm other valid rows.
+- If rows in one workbook identify the same Farm, Commodity, ISO reporting week, specification, and grade but disagree on a quantity, flag every conflicting row in the preview. Show the row numbers and disputed quantity together. Exclude those rows from confirmation and allow the encoder to confirm other valid rows.
 - If rows have the same identifiers and identical quantities, show a duplicate warning with all row numbers and let the encoder correct the workbook before confirmation. Do not silently discard or double-count either row.
 - Idempotency and duplicate prevention at file, import-run, and business-record levels
 - Import statuses including queued, processing, completed, partially completed/rejected, failed, and cancelled
@@ -164,7 +164,8 @@ Keep the original Excel workbook in private storage for 30 days after processing
 - Tenant-scoped operational summary
 - Weekly production plan-versus-actual trend
 - Inspection score trend and open findings/tasks summary
-- Filters for period, customer, operational site, and production unit as authorized
+- Use the same ISO week, reporting period, and reporting quarter filters on weekly data lists, dashboards, reports, and their exports. Within the selected ISO week-year, users can view a quarter total, a period total, or an individual week. A quarter selection scopes the available periods and a period selection scopes the available weeks. Display the week range on period options and the date range on week options.
+- Resolve the selection on the backend to a Monday-inclusive, next-Monday-exclusive date range. Apply it within the user’s authorized records. An export carries the same selection as its report and rechecks access when generated. Derive these ranges from the calendar rules without a calendar table.
 - Clicking Export on the weekly report for one Operational Site generates a fresh file and returns it in the same request. Each request applies the same visibility rules as the report screen.
 - Authorized staff may publish a report to a specific customer only when every record and file included is already visible to that customer. The report screen and export reapply customer and Operational Site scope, including to generated artifacts.
 
@@ -187,7 +188,7 @@ Logical modules:
 1. Identity and Access
 2. Organizations and Tenant Settings
 3. Customers and Portal Access
-4. Operational Sites, Production Units, and Cycles
+4. Operational Sites and Commodities
 5. Production Records
 6. Inspection Templates and Inspections
 7. Findings and Corrective Tasks
@@ -256,15 +257,13 @@ The names below are conceptual and may be refined before migrations.
 - Spatie role and permission tables, with user role assignments scoped by `organization_id`
 - `customers`, `customer_contacts`, `customer_users`
 - `growers`, `operational_site_types`, and `operational_sites`. Scope each site to its Organization and Grower. Constrain farm–facility pairing to the same Organization and Grower, with one site on each side.
-- `commodities` identifies what is grown or handled. Each Production Cycle references its specific commodity through `commodity_id`.
+- `commodities` identifies what is grown or handled. Each production record references its commodity through `commodity_id`.
 - `customer_grower` links customers and growers within one organization. A customer may source from multiple growers, and each grower may supply multiple customers. User site assignments and customer-specific publications remain separate.
 
 #### Operations
 
-- `production_units`
-- `production_cycles`
 - `production_metric_definitions`
-- `production_records` (unit, cycle, reporting period, source, status, and, for banana production, product specification and grade)
+- `production_records` (Farm Operational Site, Commodity, ISO week-year and week number, source, status, and, for banana production, product specification and grade)
 - `production_record_values` (metric, numeric value, unit of measure)
 
 The demo uses estimated, ordered, and produced quantities for Banana and reuses produced quantity for the Cacao harvest.
@@ -309,13 +308,13 @@ All tenant-owned rows include `organization_id`. Global help content uses an exp
 
 ### Import pipeline
 
-1. Authorize the import type and requested operational-site/unit scope.
+1. Authorize the import type and requested Operational Site scope.
 2. Store the original file privately and create an `import_run` with organization, uploader, definition/template version, checksum, byte size, and idempotency key.
 3. Reject or link an exact replay according to a database uniqueness rule; a retry continues the same run instead of creating a second logical import.
 4. Queue workbook validation and parsing. Validate file signature, size, sheet/schema version, required columns, protected identifiers, row limits, and formulas/macros policy.
 5. Normalize each row into a stable canonical representation and compute a row fingerprint/business key.
-   For banana imports, match on organization, block, cycle, reporting week, specification, and grade. A changed quantity for an existing combination appears in the preview as an update.
-6. Resolve every referenced operational site, unit, cycle, metric, and customer through organization-scoped queries.
+   For banana imports, match on organization, Farm, Commodity, ISO week-year, week number, specification, and grade. A changed quantity for an existing combination appears in the preview as an update.
+6. Resolve every referenced Operational Site, Commodity, metric, and customer through organization-scoped queries.
 7. Persist row-level results and expose a preview/rejection report. Do not trust client-returned preview data during confirmation.
 8. On confirmation, queue bounded chunks. Each chunk uses database transactions and upserts guarded by natural-key/organization uniqueness constraints.
 9. Record checkpoints, attempts, accepted/rejected counts, failure class, duration, and created/updated record identifiers.
@@ -352,7 +351,7 @@ The portfolio MVP should demonstrate one complete banana/tropical-fruit operatin
 
 1. A visitor explores the fictional demo immediately, or registers and verifies an email to receive persistent read-only Demo Viewer access.
 2. A verified user accepts their invitation. As a member, they describe the work they need to do and an administrator reviews the change within that organization.
-3. The organization configures customers, Operational Sites of type Farm, farm blocks, and commodity-specific Production Cycles. It records one weekly harvest in kilograms for its cacao block.
+3. The organization configures customers, Farms, and Commodities. It records one weekly cacao harvest in kilograms for a Farm.
 4. A data encoder downloads and uploads one versioned weekly-production workbook.
 5. The Integration Monitor shows validation, preview, confirmation, progress, rejected rows, completion, and safe retry history.
 6. An inspector performs one configurable quality/operations inspection, records findings, and attaches fictional photos.
@@ -367,6 +366,7 @@ This is deliberately a narrow demonstration dataset and workflow, not a complete
 
 ## 8. MVP Non-goals
 
+- Production Cycles, Production Units (Farm Blocks), and block-level entry, imports, and reports are deferred beyond the MVP.
 - Manufacturing, packhouse manufacturing execution, inventory valuation, procurement, payroll, HR, or accounting
 - Cryptocurrency, wallets, USDT, commissions, affiliate payouts, or account crediting
 - Dedicated cacao workflows such as fermentation tracking, and industry-specific workflows for poultry, cattle, or pineapple
@@ -409,7 +409,7 @@ Confirmed foundation decisions:
 
 - **Role-based access control** will use Spatie Laravel Permission 8.x (`spatie/laravel-permission`) in Phase 1. Its teams feature uses `organization_id` for the active, validated organization membership. AgriScope policies and queries enforce customer, Operational Site, and publication boundaries.
 
-- **Cacao demo scope.** The banana demo organization also manages one cacao block with one Production Cycle and one weekly harvest recorded in kilograms.
+- **Cacao demo scope.** The banana demo organization also records one farm-level weekly cacao harvest in kilograms.
 
 - **Module layout.** Use `internachi/modular` for workflow packages and per-organization settings for feature access.
 

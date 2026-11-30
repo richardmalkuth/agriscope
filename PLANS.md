@@ -56,9 +56,9 @@ Planned work:
 - Customers, contacts, customer portal memberships, and invitation workflow.
 - Extend the Operational Site directory with grower ownership and text codes. Classify each site as a Farm or Packing Facility.
 - Support one-to-one farm–facility pairs in the MVP. Test two distinct pairs under one grower, preservation of leading zeros, and rejection of duplicate, cross-grower, and cross-organization pairings.
-- Manage many-to-many Customer–Grower assignments within each organization. Keep individual customer users’ Operational Site restrictions. Track Production Units under Farms and identify the Commodity on each Production Cycle.
+- Manage many-to-many Customer–Grower assignments within each organization. Keep individual customer users’ Operational Site restrictions. Defer Production Units (Farm Blocks) and Production Cycles beyond the MVP.
 - Policy-scoped list/detail/create/update/archive workflows.
-- Give the fictional banana demo organization one cacao block and one Cacao Production Cycle.
+- Give the fictional banana demo organization a Farm that reports cacao harvests in kilograms.
 
 Exit criteria:
 
@@ -72,8 +72,9 @@ Objective: deliver the first complete operational data slice.
 
 Planned work:
 
+- Support week, period, and quarter filters within an ISO week-year. Aggregate weeks 1–52 into 13 consecutive four-week periods. Test the week 4/5 period boundary, the W12/13, W24/25, and W36/37 quarter boundaries, and ISO weeks that cross calendar years. Verify that a valid week 53 contributes once to Period 13 and Q4 of its ISO week-year and that the following week starts Period 1 and Q1 of the next ISO week-year.
 - Production metric definitions, production records, values, units, and stable natural keys.
-- Support manual entry and Excel import for estimated, ordered, and produced boxes at the same weekly block, cycle, specification, and grade.
+- Support manual entry and Excel import for estimated, ordered, and produced boxes per Farm, Commodity, ISO week-year and week number, specification, and grade.
 - Use the same production entry workflow to record one weekly cacao harvest in kilograms.
 - One versioned weekly workbook template and export with columns for Estimated Boxes, Ordered Boxes, and Produced Boxes on each row.
 - Private upload, schema validation, protected context, row normalization, preview, confirmation, and queued chunk processing.
@@ -85,12 +86,13 @@ Planned work:
 Exit criteria:
 
 - Re-uploading or retrying the same logical import does not duplicate production data.
-- Given a block with 400 boxes recorded, a workbook proposing 440 shows both values and any rejected rows with their reasons. Uploading, previewing, or cancelling leaves the record at 400. Confirming the valid change lets the worker update it to 440.
+- Verify the same authorized records contribute to a weekly data list, dashboard, report, and export for the same filter as each workflow is introduced. For 2026 Q4, include W37–W53. Narrow to Period 13 and include W49–W53. Narrow to W53 and include December 28 through January 3. Exclude January 4 from all three selections.
+- Given a weekly farm record with 400 boxes, a workbook proposing 440 shows both values and any rejected rows with their reasons. Uploading, previewing, or cancelling leaves the record at 400. Confirming the valid change lets the worker update it to 440.
 - Invalid identifiers, changed protected context, cross-tenant references, malformed values, and duplicate business keys are rejected safely.
 - Start with 420 produced boxes recorded. Upload rows 8 and 23 for that same weekly record with 400 and 440 produced boxes. Verify the preview flags both rows and identifies the conflicting values. Confirming other valid rows leaves the disputed record at 420.
 - Upload identical rows 8 and 23 for one weekly record. Verify the preview warns and lists both row numbers, and the encoder can correct the workbook before confirming. No duplicate quantity is written.
 - Preview 100 new weekly rows with two unknown grades. Confirming applies 98 rows and the Integration Monitor reports a partially completed run with both rejection reasons. After the encoder corrects the grades in the same workbook, preview and confirm again: apply the two corrected rows, skip the 98 unchanged rows, and verify 100 production records in total.
-- For one banana block, cycle, and week, import three rows: specification X/grade A, X/B, and Y/A. Verify all three contribute once to the weekly total in boxes. A repeated X/A row in the workbook is flagged as a duplicate. A later confirmed correction to X/A updates only that row.
+- For one Farm, Banana commodity, and ISO reporting week, import three rows: specification X/grade A, X/B, and Y/A. Verify all three contribute once to the weekly total in boxes. A repeated X/A row in the workbook is flagged as a duplicate. A later confirmed correction to X/A updates only that row.
 - Give each specification-and-grade combination distinct estimates, orders, and actuals. Verify the confirmed imports preserve each quantity and that weekly estimates, orders, and actuals each reconcile separately.
 - Confirm a workbook containing an estimate, then fill in ordered and produced boxes in that workbook and upload it again. The preview identifies the existing weekly row, and confirmation updates that row exactly once.
 - Check blank and zero handling for each quantity. A blank on first import stays unset. After recording 40 boxes, a blank on re-upload preserves 40. Entering `0` previews a change from 40 to 0 and records zero only after confirmation.
@@ -106,7 +108,7 @@ Planned work:
 
 - Versioned templates, sections, items, response types, weights, thresholds, and publish lifecycle.
 - Calculate a 0–100 weighted average from applicable scored questions, excluding “not applicable” answers and their weights. Pass at 80 or above unless any critical finding forces a fail; retain the numeric score.
-- Inspection execution for a farm/block/cycle with immutable template-version history.
+- Inspection execution at an Operational Site with immutable template-version history.
 - Allow authorized staff to publish an inspection's date, score, and approved summary to a specific customer within its authorized Operational Sites.
 - Finding creation, severity/status, responsible party, due dates, and customer visibility.
 - Allow authorized staff to publish an individual finding's approved description, severity, and status to a specific customer within its authorized Operational Sites.
