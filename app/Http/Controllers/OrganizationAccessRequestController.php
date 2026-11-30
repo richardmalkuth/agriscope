@@ -22,8 +22,9 @@ class OrganizationAccessRequestController extends Controller
             'history' => $member ? DB::table('organization_access_requests')->where('user_id', $user->id)
                 ->where('organization_id', $active->id)->orderByDesc('id')->get(['id', 'description', 'status', 'granted_role']) : [],
             'invitations' => DB::table('organization_invitations as i')->join('organizations as o', 'o.id', '=', 'i.organization_id')
+                ->leftJoin('customers as c', 'c.id', '=', 'i.customer_id')
                 ->where('i.email', $user->email)->whereNull('i.accepted_at')->whereNull('i.revoked_at')->where('i.expires_at', '>', now())
-                ->orderByDesc('i.id')->get(['i.id', 'o.name', 'i.role', 'i.expires_at']),
+                ->orderByDesc('i.id')->get(['i.id', 'o.name', 'c.name as customer', 'i.role', 'i.expires_at']),
         ]);
     }
 

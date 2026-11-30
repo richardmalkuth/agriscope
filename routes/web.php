@@ -1,6 +1,7 @@
 <?php
 
 use App\Http\Controllers\CustomerController;
+use App\Http\Controllers\CustomerPortalController;
 use App\Http\Controllers\OperationalSiteController;
 use App\Http\Controllers\OrganizationAccessRequestController;
 use App\Http\Controllers\OrganizationAccessReviewController;
@@ -38,6 +39,14 @@ Route::middleware(['auth', 'verified'])->group(function () {
         Route::post('{customerId}/growers', [CustomerController::class, 'assignGrower'])->whereNumber('customerId')->name('growers.store');
         Route::delete('{customerId}/growers/{growerId}', [CustomerController::class, 'removeGrower'])->whereNumber(['customerId', 'growerId'])->name('growers.destroy');
         Route::post('{customerId}/contacts', [CustomerController::class, 'storeContact'])->whereNumber('customerId')->name('contacts.store');
+        Route::prefix('{customerId}/portal')->whereNumber('customerId')->name('portal.')->controller(CustomerPortalController::class)->group(function () {
+            Route::get('/', 'show')->name('show');
+            Route::post('invitations', 'invite')->middleware('throttle:20,1')->name('invite');
+            Route::delete('invitations/{invitationId}', 'revoke')->whereNumber('invitationId')->name('revoke');
+            Route::delete('members/{userId}', 'removeMember')->whereNumber('userId')->name('remove-member');
+            Route::put('sites/{siteId}', 'publish')->whereNumber('siteId')->name('publish');
+            Route::delete('sites/{siteId}', 'withdraw')->whereNumber('siteId')->name('withdraw');
+        });
         Route::get('{customerId}', [CustomerController::class, 'show'])->whereNumber('customerId')->name('show');
     });
     Route::prefix('organizations/{organizationId}/operational-sites')->where(['organizationId' => '[0-9]+'])->name('operational-sites.')->group(function () {

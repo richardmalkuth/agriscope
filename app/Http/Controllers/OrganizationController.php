@@ -17,6 +17,8 @@ class OrganizationController extends Controller
         $active = $request->attributes->get('activeOrganization');
 
         return Inertia::render('dashboard', [
+            'portalCustomers' => $active ? $active->customers()->whereIn('id', DB::table('customer_users')->select('customer_id')
+                ->where('organization_id', $active->id)->where('user_id', $request->user()->id))->orderBy('name')->get(['id', 'name']) : [],
             'availableWorkflows' => $active ? collect(Organization::WORKFLOWS)
                 ->filter(fn (string $label, string $workflow): bool => Gate::allows('viewWorkflow', [$active, $workflow]))
                 ->values() : [],

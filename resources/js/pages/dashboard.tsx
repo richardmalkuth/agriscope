@@ -26,11 +26,17 @@ const workflowDetails: Record<
     },
 };
 
+import { show as showPortal } from '@/routes/customers/portal';
+
 type Props = {
+    portalCustomers: { id: number; name: string }[];
     availableWorkflows: string[];
 };
 
-export default function Dashboard({ availableWorkflows }: Props) {
+export default function Dashboard({
+    availableWorkflows,
+    portalCustomers,
+}: Props) {
     const { systemAccess } = usePage().props.administration;
     const { options: organizations, activeId: activeOrganizationId } =
         usePage().props.organizationSwitcher;
@@ -67,6 +73,26 @@ export default function Dashboard({ availableWorkflows }: Props) {
                     </Button>
                 )}
             </div>
+            {activeOrganization && portalCustomers.length > 0 && (
+                <section className="space-y-2">
+                    <Heading variant="small" title="Customer portals" />
+                    <ul>
+                        {portalCustomers.map((customer) => (
+                            <li key={customer.id}>
+                                <Link
+                                    className="underline"
+                                    href={showPortal([
+                                        activeOrganization.id,
+                                        customer.id,
+                                    ])}
+                                >
+                                    {customer.name}
+                                </Link>
+                            </li>
+                        ))}
+                    </ul>
+                </section>
+            )}
             {activeOrganization && (
                 <section className="max-w-5xl space-y-3">
                     <Heading

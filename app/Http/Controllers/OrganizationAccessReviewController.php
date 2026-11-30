@@ -42,7 +42,7 @@ class OrganizationAccessReviewController extends Controller
             'organization' => $organization->only('id', 'name'),
             'members' => $members,
             'roles' => Organization::INTERNAL_ACCESS_ROLES,
-            'invitations' => DB::table('organization_invitations')->where('organization_id', $organizationId)->whereNull('accepted_at')->whereNull('revoked_at')->where('expires_at', '>', now())->orderByDesc('id')->get(['id', 'email', 'role']),
+            'invitations' => DB::table('organization_invitations')->whereNull('customer_id')->where('organization_id', $organizationId)->whereNull('accepted_at')->whereNull('revoked_at')->where('expires_at', '>', now())->orderByDesc('id')->get(['id', 'email', 'role']),
             'pending' => DB::table('organization_access_requests as r')->join('users as u', 'u.id', '=', 'r.user_id')
                 ->where('r.organization_id', $organizationId)->where('r.status', 'pending')->orderBy('r.id')
                 ->get(['r.id', 'u.name', 'u.email', 'r.description']),
@@ -56,8 +56,8 @@ class OrganizationAccessReviewController extends Controller
         DB::transaction(function () use ($request, $organization, $data): void {
             Organization::whereKey($organization->id)->lockForUpdate()->firstOrFail();
             $member = DB::table('organization_memberships as m')->join('users as u', 'u.id', '=', 'm.user_id')
-                ->where('m.organization_id', $organization->id)->where('u.email', $data['email'])->exists();
-            $pending = DB::table('organization_invitations')->where('organization_id', $organization->id)->where('email', $data['email'])
+                ->where('m.organization_id', $organization->id)->where('m.portal_only', false)->where('u.email', $data['email'])->exists();
+            $pending = DB::table('organization_invitations')->whereNull('customer_id')->where('organization_id', $organization->id)->where('email', $data['email'])
                 ->whereNull('accepted_at')->whereNull('revoked_at')->where('expires_at', '>', now())->exists();
             if ($member || $pending) {
                 throw ValidationException::withMessages(['email' => 'This address already has access or a pending invitation.']);
@@ -76,7 +76,7 @@ class OrganizationAccessReviewController extends Controller
     {
         $this->organization($request, $organizationId);
         DB::transaction(function () use ($request, $organizationId, $invitationId): void {
-            $updated = DB::table('organization_invitations')->where('organization_id', $organizationId)->where('id', $invitationId)
+            $updated = DB::table('organization_invitations')->whereNull('customer_id')->where('organization_id', $organizationId)->where('id', $invitationId)
                 ->whereNull('accepted_at')->whereNull('revoked_at')->update(['revoked_at' => now(), 'updated_at' => now()]);
             abort_unless($updated === 1, 404);
             DB::table('audit_events')->insert(['organization_id' => $organizationId, 'user_id' => $request->user()->id, 'action' => 'invitation.revoked',

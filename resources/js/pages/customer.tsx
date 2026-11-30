@@ -1,4 +1,6 @@
 import { Form, Head, Link } from '@inertiajs/react';
+import CustomerPortalAccess from '@/components/customer-portal-access';
+import type { PortalAccessProps } from '@/components/customer-portal-access';
 import Heading from '@/components/heading';
 import InputError from '@/components/input-error';
 import { Button } from '@/components/ui/button';
@@ -12,7 +14,7 @@ import {
     destroy as removeGrower,
 } from '@/routes/customers/growers';
 
-type Props = {
+type Props = PortalAccessProps & {
     growers: { id: number; name: string; code: string; assigned: boolean }[];
     organization: { id: number; name: string };
     contacts: { id: number; name: string; email: string }[];
@@ -24,6 +26,7 @@ export default function Customer({
     customer,
     contacts,
     growers,
+    ...portalAccess
 }: Props) {
     const assigned = growers.filter((grower) => grower.assigned);
     const available = growers.filter((grower) => !grower.assigned);
@@ -167,6 +170,10 @@ export default function Customer({
                     )}
                 </Form>
             </section>
+            <CustomerPortalAccess
+                target={[organization.id, customer.id]}
+                {...portalAccess}
+            />
             <Link className="underline" href={index(organization.id)}>
                 Back to customers
             </Link>

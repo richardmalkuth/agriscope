@@ -13,6 +13,7 @@ type Props = {
         name: string;
         role: string;
         expires_at: string;
+        customer: string | null;
     }[];
     history: {
         id: number;
@@ -37,14 +38,17 @@ export default function AccessRequests({
             {invitations.map((row) => (
                 <section key={row.id} className="space-y-2 border-b py-3">
                     <p>
-                        {row.name} · {row.role} · Expires{' '}
-                        {row.expires_at.slice(0, 10)}
+                        {row.name} · {row.customer && row.customer + ' · '}
+                        {row.role} · Expires {row.expires_at.slice(0, 10)}
                     </p>
                     <Form {...accept.form(row.id)}>
-                        {({ processing }) => (
-                            <Button disabled={processing}>
-                                Accept invitation
-                            </Button>
+                        {({ processing, errors }) => (
+                            <>
+                                <Button disabled={processing}>
+                                    Accept invitation
+                                </Button>
+                                <InputError message={errors.invitation} />
+                            </>
                         )}
                     </Form>
                 </section>

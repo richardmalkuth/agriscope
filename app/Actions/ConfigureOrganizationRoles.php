@@ -2,6 +2,7 @@
 
 namespace App\Actions;
 
+use App\Models\Customer;
 use App\Models\Organization;
 use App\Models\User;
 use Spatie\Permission\Models\Permission;
@@ -22,6 +23,9 @@ class ConfigureOrganizationRoles
             }
             Role::findOrCreate('Operations Manager', 'web')->givePermissionTo($audit, ...$workflowPermissions);
             Role::findOrCreate('Viewer', 'web');
+            foreach (Customer::PORTAL_ROLES as $role) {
+                Role::findOrCreate($role, 'web');
+            }
             $admin = Role::findOrCreate('Organization Administrator', 'web')->givePermissionTo($review, $audit, Permission::findOrCreate('customers.manage', 'web'), Permission::findOrCreate('operational-sites.manage', 'web'), ...$workflowPermissions);
             if ($firstAdministrator) {
                 $firstAdministrator->organizations()->attach($organization);
