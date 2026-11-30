@@ -53,6 +53,8 @@ Route::middleware(['auth', 'verified'])->group(function () {
         Route::get('/', [OperationalSiteController::class, 'index'])->name('index');
         Route::post('/', [OperationalSiteController::class, 'store'])->name('store');
         Route::post('growers', [OperationalSiteController::class, 'storeGrower'])->name('growers.store');
+        Route::patch('growers/{growerId}', [OperationalSiteController::class, 'updateGrower'])->whereNumber('growerId')->name('growers.update');
+        Route::patch('{operationalSiteId}', [OperationalSiteController::class, 'update'])->whereNumber('operationalSiteId')->name('update');
         Route::patch('{operationalSiteId}/paired-farm', [OperationalSiteController::class, 'updatePair'])->whereNumber('operationalSiteId')->name('update-pair');
         Route::get('{operationalSiteId}', [OperationalSiteController::class, 'show'])->whereNumber('operationalSiteId')->name('show');
     });

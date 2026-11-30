@@ -2,7 +2,10 @@ import { Form, Head, Link } from '@inertiajs/react';
 import { useState } from 'react';
 import PairedFarmSelect from '@/components/paired-farm-select';
 import type { CodedRecord } from '@/components/paired-farm-select';
-import { store as storeGrower } from '@/routes/operational-sites/growers';
+import {
+    store as storeGrower,
+    update as updateGrower,
+} from '@/routes/operational-sites/growers';
 import Heading from '@/components/heading';
 import InputError from '@/components/input-error';
 import { Button } from '@/components/ui/button';
@@ -31,6 +34,10 @@ export default function OperationalSites({
     availableFarms,
 }: Props) {
     const [growerId, setGrowerId] = useState('');
+    const [editingGrowerId, setEditingGrowerId] = useState('');
+    const editingGrower = growers.find(
+        (grower) => String(grower.id) === editingGrowerId,
+    );
     const [typeId, setTypeId] = useState('');
     const facility =
         types.find((type) => String(type.id) === typeId)?.name ===
@@ -82,6 +89,83 @@ export default function OperationalSites({
                     )}
                 </Form>
             </details>
+            {growers.length > 0 && (
+                <details>
+                    <summary className="cursor-pointer font-medium">
+                        Edit grower
+                    </summary>
+                    <div className="mt-3 grid gap-2">
+                        <Label htmlFor="edit-grower">Grower to edit</Label>
+                        <select
+                            id="edit-grower"
+                            value={editingGrowerId}
+                            onChange={(event) =>
+                                setEditingGrowerId(event.target.value)
+                            }
+                            className="h-9 rounded-md border bg-background px-3 text-sm"
+                        >
+                            <option value="">Select a grower</option>
+                            {growers.map((grower) => (
+                                <option key={grower.id} value={grower.id}>
+                                    {grower.code} · {grower.name}
+                                </option>
+                            ))}
+                        </select>
+                        {editingGrower && (
+                            <Form
+                                key={editingGrower.id}
+                                {...updateGrower.form([
+                                    organization.id,
+                                    editingGrower.id,
+                                ])}
+                                errorBag="editGrower"
+                                options={{ preserveScroll: true }}
+                                className="grid gap-2"
+                            >
+                                {({
+                                    processing,
+                                    errors,
+                                    recentlySuccessful,
+                                }) => (
+                                    <>
+                                        <Label htmlFor="edit-grower-name">
+                                            Grower name
+                                        </Label>
+                                        <Input
+                                            id="edit-grower-name"
+                                            name="name"
+                                            defaultValue={editingGrower.name}
+                                            required
+                                            maxLength={255}
+                                        />
+                                        <InputError message={errors.name} />
+                                        <Label htmlFor="edit-grower-code">
+                                            Grower code
+                                        </Label>
+                                        <Input
+                                            id="edit-grower-code"
+                                            name="code"
+                                            defaultValue={editingGrower.code}
+                                            required
+                                            maxLength={64}
+                                        />
+                                        <InputError message={errors.code} />
+                                        <Button
+                                            className="w-fit"
+                                            disabled={processing}
+                                        >
+                                            Save grower
+                                        </Button>
+                                        {recentlySuccessful && (
+                                            <p role="status">Grower saved.</p>
+                                        )}
+                                    </>
+                                )}
+                            </Form>
+                        )}
+                    </div>
+                </details>
+            )}
             {growers.length > 0 && (
                 <Form {...store.form(organization.id)} className="grid gap-2">
                     {({ processing, errors }) => (

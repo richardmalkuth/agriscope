@@ -58,6 +58,27 @@ class OperationalSiteController extends Controller
         return to_route('operational-sites.index', $organizationId);
     }
 
+    public function updateGrower(Request $request, int $organizationId, int $growerId): RedirectResponse
+    {
+        $organization = $this->organization($request, $organizationId);
+        DB::transaction(function () use ($request, $organization, $growerId): void {
+            Organization::lockForUpdate()->findOrFail($organization->id);
+            $grower = $organization->growers()->lockForUpdate()->findOrFail($growerId);
+            $data = $request->validateWithBag('editGrower', [
+                'name' => ['required', 'string', 'max:255'],
+                'code' => ['required', 'string', 'max:64', Rule::unique('growers')->where('organization_id', $organization->id)->ignore($grower)],
+                'organization_id' => ['prohibited'],
+            ]);
+            $grower->fill($data);
+            if ($grower->isDirty()) {
+                $grower->save();
+                $this->audit($request, $organization, 'grower.updated', ['grower_id' => $grower->id]);
+            }
+        });
+
+        return to_route('operational-sites.index', $organizationId);
+    }
+
     public function store(Request $request, int $organizationId): RedirectResponse
     {
         $organization = $this->organization($request, $organizationId);
@@ -114,6 +135,42 @@ class OperationalSiteController extends Controller
                 : $paired->where('paired_farm_id', $site->id)->first(['id', 'name', 'code']),
             'availableFarms' => $facility ? $this->availableFarms($organization, $site->grower_id) : [],
         ]);
+    }
+
+    public function update(Request $request, int $organizationId, int $operationalSiteId): RedirectResponse
+    {
+        $organization = $this->organization($request, $organizationId);
+        $site = $organization->operationalSites()->findOrFail($operationalSiteId);
+
+        DB::transaction(function () use ($request, $organization, $site): void {
+            $grower = $organization->growers()->lockForUpdate()->findOrFail($site->grower_id);
+            $site->refresh();
+            $facility = $site->type->name === 'Packing Facility';
+            $data = $request->validateWithBag('editSite', [
+                'name' => ['required', 'string', 'max:255'],
+                'code' => $facility ? ['prohibited'] : ['required', 'string', 'max:64', Rule::unique('operational_sites')
+                    ->where('grower_id', $grower->id)->where('operational_site_type_id', $site->operational_site_type_id)->ignore($site)],
+                'organization_id' => ['prohibited'],
+                'grower_id' => ['prohibited'],
+                'operational_site_type_id' => ['prohibited'],
+                'paired_farm_id' => ['prohibited'],
+            ]);
+            $site->name = $data['name'];
+            if (! $facility) {
+                $site->code = $data['code'];
+            }
+            if (! $site->isDirty()) {
+                return;
+            }
+            $packing = $site->isDirty('code') ? $grower->sites()->where('paired_farm_id', $site->id)->first() : null;
+            // Release the composite foreign key while both halves of the pair receive the new code.
+            $packing?->update(['paired_farm_id' => null]);
+            $site->save();
+            $packing?->update(['paired_farm_id' => $site->id, 'code' => $site->code]);
+            $this->audit($request, $organization, 'operational_site.updated', ['operational_site_id' => $site->id, 'paired_facility_id' => $packing?->id]);
+        });
+
+        return to_route('operational-sites.show', [$organizationId, $operationalSiteId]);
     }
 
     public function updatePair(Request $request, int $organizationId, int $operationalSiteId): RedirectResponse

@@ -57,6 +57,8 @@ test('a viewer cannot manage operational sites through the menu or by direct req
     $this->get(route('operational-sites.index', $this->daybreak))->assertForbidden();
     $this->get(route('operational-sites.show', [$this->daybreak, $site]))->assertForbidden();
     $this->post(route('operational-sites.store', $this->daybreak), ['name' => 'Unauthorized farm', 'operational_site_type_id' => $site->operational_site_type_id])->assertForbidden();
+    $this->patch(route('operational-sites.update', [$this->daybreak, $site]), ['name' => 'Changed'])->assertForbidden();
+    $this->patch(route('operational-sites.growers.update', [$this->daybreak, $site->grower]), ['name' => 'Changed'])->assertForbidden();
     $this->assertDatabaseCount('operational_sites', 1);
 });
 
@@ -97,4 +99,39 @@ test('growers own distinct one-to-one farm and facility pairs with shared text c
     $this->post($store, $facility + ['paired_farm_id' => $farm->id])->assertRedirect();
     $this->get(route('operational-sites.show', [$this->daybreak, $packing]))->assertInertia(fn (AssertableInertia $page) => $page
         ->where('pairedSite.id', $secondFarm->id)->where('availableFarms', []));
+});
+
+test('editing growers and sites preserves their identities and the shared code of a farm and facility', function () {
+    setPermissionsTeamId($this->daybreak->id);
+    $this->member->assignRole('Organization Administrator');
+    $this->actingAs($this->member)->put(route('organizations.activate', $this->daybreak));
+    $farm = OperationalSite::factory()->for($this->daybreak)->create(['code' => '001-1']);
+    $grower = $farm->grower;
+    $other = Grower::factory()->for($this->daybreak)->create();
+    $facility = OperationalSite::factory()->for($this->daybreak)->for($grower)->create([
+        'operational_site_type_id' => OperationalSiteType::whereName('Packing Facility')->sole()->id,
+        'paired_farm_id' => $farm->id, 'code' => $farm->code,
+    ]);
+    $growerUrl = route('operational-sites.growers.update', [$this->daybreak, $grower]);
+    $this->patch($growerUrl, ['name' => 'North Orchard', 'code' => $other->code])->assertSessionHasErrors('code', null, 'editGrower');
+    $this->patch($growerUrl, ['name' => 'North Orchard', 'code' => '007'])->assertRedirect(route('operational-sites.index', $this->daybreak));
+    expect($grower->refresh()->name)->toBe('North Orchard')->and($grower->code)->toBe('007');
+    $farmUrl = route('operational-sites.update', [$this->daybreak, $farm]);
+    $input = ['name' => 'North Farm', 'code' => '007-01'];
+    $this->patch($farmUrl, $input + ['grower_id' => $other->id])->assertSessionHasErrors('grower_id', null, 'editSite');
+    $otherFarm = OperationalSite::factory()->for($this->daybreak)->for($grower)->create();
+    $this->patch($farmUrl, ['name' => 'North Farm', 'code' => $otherFarm->code])->assertSessionHasErrors('code', null, 'editSite');
+    $this->patch($farmUrl, $input)->assertRedirect(route('operational-sites.show', [$this->daybreak, $farm]));
+    expect($farm->refresh()->name)->toBe('North Farm')->and($farm->code)->toBe('007-01')
+        ->and($facility->refresh()->code)->toBe($farm->code)->and($facility->paired_farm_id)->toBe($farm->id);
+    $facilityUrl = route('operational-sites.update', [$this->daybreak, $facility]);
+    $this->patch($facilityUrl, $input)->assertSessionHasErrors('code', null, 'editSite');
+    $this->patch($facilityUrl, ['name' => 'North Packing'])->assertSessionHasNoErrors()->assertRedirect();
+    expect($facility->refresh()->name)->toBe('North Packing')->and($facility->code)->toBe('007-01');
+    foreach (['grower.updated', 'operational_site.updated'] as $action) {
+        $this->assertDatabaseHas('audit_events', ['action' => $action, 'organization_id' => $this->daybreak->id, 'user_id' => $this->member->id]);
+    }
+    $foreign = OperationalSite::factory()->for($this->cloudbank)->create();
+    $this->patch(route('operational-sites.update', [$this->daybreak, $foreign]), $input)->assertNotFound();
+    $this->patch(route('operational-sites.growers.update', [$this->daybreak, $foreign->grower]), $input)->assertNotFound();
 });
