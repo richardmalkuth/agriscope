@@ -15,6 +15,12 @@ class OrganizationPolicy
             && ($user->hasSystemAccess() || $user->can($workflow.'.view'));
     }
 
+    public function viewProductionHistory(User $user, Organization $organization): bool
+    {
+        return $this->viewWorkflow($user, $organization, 'production')
+            && ($user->hasSystemAccess() || $user->organizations()->whereKey($organization->id)->wherePivot('portal_only', false)->exists());
+    }
+
     public function manageProductCatalog(User $user, Organization $organization): bool
     {
         return getPermissionsTeamId() === $organization->getKey()

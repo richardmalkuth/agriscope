@@ -1,0 +1,24 @@
+{
+    "name": "modules/production",
+    "description": "AgriScope production workflow",
+    "type": "library",
+    "version": "1.0",
+    "license": "MIT",
+    "require": {},
+    "autoload": {
+        "psr-4": {
+            "Modules\\Production\\": "src/",
+            "Modules\\Production\\Tests\\": "tests/",
+            "Modules\\Production\\Database\\Factories\\": "database/factories/",
+            "Modules\\Production\\Database\\Seeders\\": "database/seeders/"
+        }
+    },
+    "minimum-stability": "stable",
+    "extra": {
+        "laravel": {
+            "providers": [
+                "Modules\\Production\\Providers\\ProductionServiceProvider"
+            ]
+        }
+    }
+}

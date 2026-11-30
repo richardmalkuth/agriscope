@@ -4,6 +4,7 @@ import type { LucideIcon } from 'lucide-react';
 import Heading from '@/components/heading';
 import { Button } from '@/components/ui/button';
 import { Card, CardDescription } from '@/components/ui/card';
+import { history as productionHistory } from '@/routes/production';
 import { dashboard } from '@/routes';
 import { index as requests } from '@/routes/access-requests';
 import { edit as security } from '@/routes/security';
@@ -14,7 +15,8 @@ const workflowDetails: Record<
 > = {
     Production: {
         icon: Sprout,
-        description: 'Track weekly estimates, orders, and production.',
+        description:
+            'Review weekly produced boxes by farm and product specification.',
     },
     Inspection: {
         icon: ClipboardCheck,
@@ -117,7 +119,19 @@ export default function Dashboard({
                                                     aria-hidden="true"
                                                     className="size-5 shrink-0 text-primary"
                                                 />
-                                                {name}
+                                                {name === 'Production' ? (
+                                                    <Link
+                                                        className="underline"
+                                                        href={productionHistory(
+                                                            activeOrganization.id,
+                                                        )}
+                                                    >
+                                                        Weekly production
+                                                        history
+                                                    </Link>
+                                                ) : (
+                                                    name
+                                                )}
                                             </h3>
                                             {details && (
                                                 <CardDescription>
