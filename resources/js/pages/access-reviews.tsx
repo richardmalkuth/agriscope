@@ -1,9 +1,10 @@
+import DirectoryTable from '@/components/directory-table';
 import { Form, Head, Link } from '@inertiajs/react';
 import Heading from '@/components/heading';
 import InputError from '@/components/input-error';
 import { Button } from '@/components/ui/button';
 import { dashboard } from '@/routes';
-import { decide, invite, revoke } from '@/routes/access-reviews';
+import { create, decide, revoke } from '@/routes/access-reviews';
 
 type Props = {
     organization: {
@@ -36,6 +37,9 @@ export default function AccessReviews({
         <main className="max-w-2xl space-y-6 p-6">
             <Head title="Manage members" />
             <Heading title="Manage members" description={organization.name} />
+            <Button asChild>
+                <Link href={create(organization.id)}>Invite a member</Link>
+            </Button>
             <section aria-label="Organization members">
                 <Heading variant="small" title="Organization members" />
                 {members.data.length ? (
@@ -91,120 +95,118 @@ export default function AccessReviews({
             </section>
             <section>
                 <Heading variant="small" title="Member change requests" />
-                {pending.length === 0 && (
-                    <p>No requests are waiting for review.</p>
-                )}
-                {pending.map((row) => (
-                    <article key={row.id} className="space-y-2 border-b py-4">
-                        <p>
-                            {row.name} ({row.email}): {row.description}
-                        </p>
-                        <div className="flex flex-wrap items-center gap-2">
-                            <Form
-                                {...decide.form([organization.id, row.id])}
-                                className="flex flex-wrap items-center gap-2"
-                            >
-                                {({ processing, errors }) => (
-                                    <>
-                                        <input
-                                            type="hidden"
-                                            name="decision"
-                                            value="approved"
-                                        />
-                                        <label>
-                                            Grant role{' '}
-                                            <select
-                                                className="rounded border p-2"
-                                                name="granted_role"
-                                                defaultValue="Viewer"
-                                            >
-                                                {roles.map((role) => (
-                                                    <option key={role}>
-                                                        {role}
-                                                    </option>
-                                                ))}
-                                            </select>
-                                        </label>
-                                        <InputError
-                                            message={errors.granted_role}
-                                        />
-                                        <Button disabled={processing}>
-                                            Approve
-                                        </Button>
-                                    </>
-                                )}
-                            </Form>
-                            <Form {...decide.form([organization.id, row.id])}>
-                                {({ processing }) => (
-                                    <>
-                                        <input
-                                            type="hidden"
-                                            name="decision"
-                                            value="declined"
-                                        />
-                                        <Button
-                                            variant="outline"
-                                            disabled={processing}
-                                        >
-                                            Decline
-                                        </Button>
-                                    </>
-                                )}
-                            </Form>
-                        </div>
-                    </article>
-                ))}
-            </section>
-            <details>
-                <summary className="cursor-pointer font-medium">
-                    Invite a member
-                </summary>
-                <Form
-                    {...invite.form(organization.id)}
-                    resetOnSuccess
-                    className="grid gap-3"
+                <DirectoryTable
+                    label="Member change requests"
+                    columns={['Member', 'Request', 'Review']}
+                    empty={
+                        pending.length
+                            ? undefined
+                            : 'No requests are waiting for review.'
+                    }
                 >
-                    {({ processing, errors }) => (
-                        <>
-                            <label>
-                                Email address{' '}
-                                <input
-                                    name="email"
-                                    type="email"
-                                    required
-                                    className="rounded border p-2"
-                                />
-                            </label>
-                            <InputError message={errors.email} />
-                            <label>
-                                Grant role{' '}
-                                <select
-                                    name="role"
-                                    className="rounded border p-2"
+                    {pending.map((row) => (
+                        <tr key={row.id}>
+                            <td>
+                                {row.name} ({row.email})
+                            </td>
+                            <td>{row.description}</td>
+                            <td>
+                                <div className="flex flex-wrap items-center gap-2">
+                                    <Form
+                                        {...decide.form([
+                                            organization.id,
+                                            row.id,
+                                        ])}
+                                        className="flex flex-wrap items-center gap-2"
+                                    >
+                                        {({ processing, errors }) => (
+                                            <>
+                                                <input
+                                                    type="hidden"
+                                                    name="decision"
+                                                    value="approved"
+                                                />
+                                                <label>
+                                                    Grant role{' '}
+                                                    <select
+                                                        className="rounded border p-2"
+                                                        name="granted_role"
+                                                        defaultValue="Viewer"
+                                                    >
+                                                        {roles.map((role) => (
+                                                            <option key={role}>
+                                                                {role}
+                                                            </option>
+                                                        ))}
+                                                    </select>
+                                                </label>
+                                                <InputError
+                                                    message={
+                                                        errors.granted_role
+                                                    }
+                                                />
+                                                <Button disabled={processing}>
+                                                    Approve
+                                                </Button>
+                                            </>
+                                        )}
+                                    </Form>
+                                    <Form
+                                        {...decide.form([
+                                            organization.id,
+                                            row.id,
+                                        ])}
+                                    >
+                                        {({ processing }) => (
+                                            <>
+                                                <input
+                                                    type="hidden"
+                                                    name="decision"
+                                                    value="declined"
+                                                />
+                                                <Button
+                                                    variant="outline"
+                                                    disabled={processing}
+                                                >
+                                                    Decline
+                                                </Button>
+                                            </>
+                                        )}
+                                    </Form>
+                                </div>
+                            </td>
+                        </tr>
+                    ))}
+                </DirectoryTable>
+            </section>
+            <section className="space-y-3">
+                <Heading variant="small" title="Pending invitations" />
+                <DirectoryTable
+                    label="Pending invitations"
+                    columns={['Email', 'Role', 'Actions']}
+                    empty={
+                        invitations.length
+                            ? undefined
+                            : 'No pending invitations.'
+                    }
+                >
+                    {invitations.map((row) => (
+                        <tr key={row.id}>
+                            <td>{row.email}</td>
+                            <td>{row.role}</td>
+                            <td>
+                                <Form
+                                    {...revoke.form([organization.id, row.id])}
                                 >
-                                    {roles.map((role) => (
-                                        <option key={role}>{role}</option>
-                                    ))}
-                                </select>
-                            </label>
-                            <InputError message={errors.role} />
-                            <Button className="w-fit" disabled={processing}>
-                                Send invitation
-                            </Button>
-                        </>
-                    )}
-                </Form>
-                {invitations.map((row) => (
-                    <div key={row.id} className="flex items-center gap-3 py-2">
-                        <span>
-                            {row.email} · {row.role}
-                        </span>
-                        <Form {...revoke.form([organization.id, row.id])}>
-                            <Button variant="outline">Revoke invitation</Button>
-                        </Form>
-                    </div>
-                ))}
-            </details>
+                                    <Button variant="outline">
+                                        Revoke invitation
+                                    </Button>
+                                </Form>
+                            </td>
+                        </tr>
+                    ))}
+                </DirectoryTable>
+            </section>
             <Link href={dashboard()} className="underline">
                 Back to dashboard
             </Link>

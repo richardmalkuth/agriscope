@@ -33,11 +33,70 @@ class OperationalSiteController extends Controller
 
         return Inertia::render('operational-sites', [
             'organization' => $organization->only('id', 'name'),
+            'sites' => $organization->operationalSites()->with('type:id,name', 'grower:id,name,code', 'pairedFarm:id,name', 'packingFacility:id,name,paired_farm_id')
+                ->orderBy('name')->orderBy('id')->simplePaginate(25),
+        ]);
+    }
+
+    public function create(Request $request, int $organizationId): Response
+    {
+        $organization = $this->organization($request, $organizationId);
+
+        return Inertia::render('operational-site-create', [
+            'organization' => $organization->only('id', 'name'),
             'growers' => $organization->growers()->orderBy('name')->get(['id', 'name', 'code']),
             'availableFarms' => $this->availableFarms($organization),
             'types' => OperationalSiteType::orderBy('name')->get(['id', 'name']),
-            'sites' => $organization->operationalSites()->with('type:id,name', 'grower:id,name,code')
-                ->orderBy('name')->orderBy('id')->simplePaginate(25),
+        ]);
+    }
+
+    public function edit(Request $request, int $organizationId, int $operationalSiteId): Response
+    {
+        $organization = $this->organization($request, $organizationId);
+
+        return Inertia::render('operational-site-edit', [
+            'organization' => $organization->only('id', 'name'),
+            'site' => $organization->operationalSites()->with('type:id,name', 'grower:id,name,code')->findOrFail($operationalSiteId),
+        ]);
+    }
+
+    public function growers(Request $request, int $organizationId): Response
+    {
+        $organization = $this->organization($request, $organizationId);
+
+        return Inertia::render('growers', [
+            'organization' => $organization->only('id', 'name'),
+            'growers' => $organization->growers()->orderBy('name')->orderBy('id')->simplePaginate(25, ['id', 'name', 'code']),
+        ]);
+    }
+
+    public function createGrower(Request $request, int $organizationId): Response
+    {
+        return Inertia::render('grower-form', [
+            'organization' => $this->organization($request, $organizationId)->only('id', 'name'),
+            'grower' => null,
+        ]);
+    }
+
+    public function editGrower(Request $request, int $organizationId, int $growerId): Response
+    {
+        $organization = $this->organization($request, $organizationId);
+
+        return Inertia::render('grower-form', [
+            'organization' => $organization->only('id', 'name'),
+            'grower' => $organization->growers()->findOrFail($growerId, ['id', 'name', 'code']),
+        ]);
+    }
+
+    public function showGrower(Request $request, int $organizationId, int $growerId): Response
+    {
+        $organization = $this->organization($request, $organizationId);
+        $grower = $organization->growers()->findOrFail($growerId);
+
+        return Inertia::render('grower', [
+            'organization' => $organization->only('id', 'name'),
+            'grower' => $grower->only('id', 'name', 'code'),
+            'sites' => $grower->sites()->with('type:id,name')->orderBy('name')->orderBy('id')->simplePaginate(25),
         ]);
     }
 
@@ -55,7 +114,7 @@ class OperationalSiteController extends Controller
             $this->audit($request, $organization, 'grower.created', ['grower_id' => $grower->id]);
         });
 
-        return to_route('operational-sites.index', $organizationId);
+        return to_route('growers.index', $organizationId);
     }
 
     public function updateGrower(Request $request, int $organizationId, int $growerId): RedirectResponse
@@ -76,7 +135,7 @@ class OperationalSiteController extends Controller
             }
         });
 
-        return to_route('operational-sites.index', $organizationId);
+        return to_route('growers.index', $organizationId);
     }
 
     public function store(Request $request, int $organizationId): RedirectResponse

@@ -3,10 +3,7 @@ import Heading from '@/components/heading';
 import PairedFarmSelect from '@/components/paired-farm-select';
 import type { CodedRecord } from '@/components/paired-farm-select';
 import { Button } from '@/components/ui/button';
-import InputError from '@/components/input-error';
-import { Input } from '@/components/ui/input';
-import { Label } from '@/components/ui/label';
-import { index, show, update, updatePair } from '@/routes/operational-sites';
+import { index, show, edit, updatePair } from '@/routes/operational-sites';
 
 type Props = {
     organization: { id: number; name: string };
@@ -49,60 +46,11 @@ export default function OperationalSite({
                     )}
                 </dd>
             </dl>
-            <details>
-                <summary className="cursor-pointer font-medium">
+            <Button asChild variant="outline">
+                <Link href={edit([organization.id, site.id])}>
                     Edit Operational Site
-                </summary>
-                <Form
-                    key={site.id}
-                    {...update.form([organization.id, site.id])}
-                    errorBag="editSite"
-                    options={{ preserveScroll: true }}
-                    className="mt-3 grid gap-2"
-                >
-                    {({ processing, errors, recentlySuccessful }) => (
-                        <>
-                            <Label htmlFor="site-name">
-                                Operational Site name
-                            </Label>
-                            <Input
-                                id="site-name"
-                                name="name"
-                                defaultValue={site.name}
-                                required
-                                maxLength={255}
-                            />
-                            <InputError message={errors.name} />
-                            {!facility && (
-                                <>
-                                    <Label htmlFor="site-code">Site code</Label>
-                                    <Input
-                                        id="site-code"
-                                        name="code"
-                                        defaultValue={site.code}
-                                        required
-                                        maxLength={64}
-                                    />
-                                    <InputError message={errors.code} />
-                                </>
-                            )}
-                            {pairedSite && (
-                                <p className="text-sm text-muted-foreground">
-                                    {facility
-                                        ? 'Edit the site code on the paired farm.'
-                                        : 'Changing this code also updates the paired packing facility.'}
-                                </p>
-                            )}
-                            <Button className="w-fit" disabled={processing}>
-                                Save Operational Site
-                            </Button>
-                            {recentlySuccessful && (
-                                <p role="status">Operational Site saved.</p>
-                            )}
-                        </>
-                    )}
-                </Form>
-            </details>
+                </Link>
+            </Button>
             {facility && availableFarms.length > 0 && (
                 <Form
                     key={pairedSite?.id}

@@ -7,6 +7,7 @@ import {
     History,
     LayoutGrid,
     MapPin,
+    Sprout,
     Users,
     UsersRound,
 } from 'lucide-react';
@@ -27,6 +28,7 @@ import {
 import { dashboard } from '@/routes';
 import { index as customers } from '@/routes/customers';
 import { index as members } from '@/routes/access-reviews';
+import { index as growers } from '@/routes/growers';
 import { index as sites } from '@/routes/operational-sites';
 import { audit } from '@/routes/organizations';
 import { index as organizations } from '@/routes/platform/organizations';
@@ -64,6 +66,11 @@ export function AppSidebar() {
     }
 
     if (activeId !== null && administration.canManageOperationalSites) {
+        mainNavItems.push({
+            title: 'Growers',
+            href: growers(activeId),
+            icon: Sprout,
+        });
         mainNavItems.push({
             title: 'Operational Sites',
             href: sites(activeId),

@@ -114,7 +114,7 @@ test('editing growers and sites preserves their identities and the shared code o
     ]);
     $growerUrl = route('operational-sites.growers.update', [$this->daybreak, $grower]);
     $this->patch($growerUrl, ['name' => 'North Orchard', 'code' => $other->code])->assertSessionHasErrors('code', null, 'editGrower');
-    $this->patch($growerUrl, ['name' => 'North Orchard', 'code' => '007'])->assertRedirect(route('operational-sites.index', $this->daybreak));
+    $this->patch($growerUrl, ['name' => 'North Orchard', 'code' => '007'])->assertRedirect(route('growers.index', $this->daybreak));
     expect($grower->refresh()->name)->toBe('North Orchard')->and($grower->code)->toBe('007');
     $farmUrl = route('operational-sites.update', [$this->daybreak, $farm]);
     $input = ['name' => 'North Farm', 'code' => '007-01'];
@@ -134,4 +134,19 @@ test('editing growers and sites preserves their identities and the shared code o
     $foreign = OperationalSite::factory()->for($this->cloudbank)->create();
     $this->patch(route('operational-sites.update', [$this->daybreak, $foreign]), $input)->assertNotFound();
     $this->patch(route('operational-sites.growers.update', [$this->daybreak, $foreign->grower]), $input)->assertNotFound();
+});
+
+test('grower and site directory forms scope records to the active organization', function () {
+    setPermissionsTeamId($this->daybreak->id);
+    $this->member->assignRole('Organization Administrator');
+    $this->actingAs($this->member)->put(route('organizations.activate', $this->daybreak));
+    $grower = Grower::factory()->for($this->daybreak)->create();
+    $foreign = OperationalSite::factory()->for($this->cloudbank)->create();
+    $this->get(route('growers.index', $this->daybreak))->assertInertia(fn (AssertableInertia $page) => $page->has('growers.data', 1)->where('growers.data.0.id', $grower->id));
+    $this->get(route('growers.show', [$this->daybreak, $grower]))->assertInertia(fn (AssertableInertia $page) => $page->component('grower')->has('sites.data', 0));
+    $this->get(route('growers.create', $this->daybreak))->assertInertia(fn (AssertableInertia $page) => $page->component('grower-form')->where('grower', null));
+    $this->get(route('growers.edit', [$this->daybreak, $grower]))->assertInertia(fn (AssertableInertia $page) => $page->where('grower.id', $grower->id));
+    $this->get(route('operational-sites.create', $this->daybreak))->assertInertia(fn (AssertableInertia $page) => $page->has('growers', 1)->has('availableFarms', 0));
+    $this->get(route('growers.edit', [$this->daybreak, $foreign->grower_id]))->assertNotFound();
+    $this->get(route('operational-sites.edit', [$this->daybreak, $foreign]))->assertNotFound();
 });

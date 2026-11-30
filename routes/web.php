@@ -20,27 +20,35 @@ Route::middleware(['auth', 'verified'])->group(function () {
         Route::get('platform/users', [PlatformUserController::class, 'index'])->name('platform.users.index');
         Route::get('platform/users/{userId}', [PlatformUserController::class, 'show'])->whereNumber('userId')->name('platform.users.show');
         Route::get('platform/organizations', [PlatformOrganizationController::class, 'index'])->name('platform.organizations.index');
+        Route::inertia('platform/organizations/create', 'organization-create')->name('platform.organizations.create');
+        Route::get('platform/organizations/{organizationId}/edit', [PlatformOrganizationController::class, 'edit'])->whereNumber('organizationId')->name('platform.organizations.edit');
         Route::put('platform/organizations/{organizationId}/workflows/{workflow}', [PlatformOrganizationController::class, 'updateWorkflow'])
             ->whereNumber('organizationId')->name('platform.organizations.updateWorkflow');
         Route::post('platform/organizations', [PlatformOrganizationController::class, 'store'])->name('platform.organizations.store');
     });
     Route::get('access-requests', [OrganizationAccessRequestController::class, 'index'])->name('access-requests.index');
     Route::post('invitations/{invitationId}/accept', [OrganizationInvitationController::class, 'accept'])->whereNumber('invitationId')->name('invitations.accept');
+    Route::get('organizations/{organizationId}/change-requests/create', [OrganizationAccessRequestController::class, 'create'])->whereNumber('organizationId')->name('access-requests.create');
     Route::post('organizations/{organizationId}/change-requests', [OrganizationAccessRequestController::class, 'store'])->whereNumber('organizationId')->middleware('throttle:20,1')->name('access-requests.store');
     Route::prefix('organizations/{organizationId}/access-requests')->where(['organizationId' => '[0-9]+'])->group(function () {
         Route::get('/', [OrganizationAccessReviewController::class, 'index'])->name('access-reviews.index');
+        Route::get('invitations/create', [OrganizationAccessReviewController::class, 'createInvitation'])->name('access-reviews.create');
         Route::post('invitations', [OrganizationAccessReviewController::class, 'invite'])->middleware('throttle:20,1')->name('access-reviews.invite');
         Route::delete('invitations/{invitationId}', [OrganizationAccessReviewController::class, 'revoke'])->whereNumber('invitationId')->name('access-reviews.revoke');
         Route::patch('{requestId}', [OrganizationAccessReviewController::class, 'decide'])->whereNumber('requestId')->name('access-reviews.decide');
     });
     Route::prefix('organizations/{organizationId}/customers')->where(['organizationId' => '[0-9]+'])->name('customers.')->group(function () {
         Route::get('/', [CustomerController::class, 'index'])->name('index');
+        Route::get('create', [CustomerController::class, 'create'])->name('create');
+        Route::get('{customerId}/edit', [CustomerController::class, 'edit'])->whereNumber('customerId')->name('edit');
+        Route::patch('{customerId}', [CustomerController::class, 'update'])->whereNumber('customerId')->name('update');
         Route::post('/', [CustomerController::class, 'store'])->name('store');
         Route::post('{customerId}/growers', [CustomerController::class, 'assignGrower'])->whereNumber('customerId')->name('growers.store');
         Route::delete('{customerId}/growers/{growerId}', [CustomerController::class, 'removeGrower'])->whereNumber(['customerId', 'growerId'])->name('growers.destroy');
         Route::post('{customerId}/contacts', [CustomerController::class, 'storeContact'])->whereNumber('customerId')->name('contacts.store');
         Route::prefix('{customerId}/portal')->whereNumber('customerId')->name('portal.')->controller(CustomerPortalController::class)->group(function () {
             Route::get('/', 'show')->name('show');
+            Route::get('invitations/create', [OrganizationAccessReviewController::class, 'createInvitation'])->name('access-reviews.create');
             Route::post('invitations', 'invite')->middleware('throttle:20,1')->name('invite');
             Route::delete('invitations/{invitationId}', 'revoke')->whereNumber('invitationId')->name('revoke');
             Route::delete('members/{userId}', 'removeMember')->whereNumber('userId')->name('remove-member');
@@ -49,8 +57,16 @@ Route::middleware(['auth', 'verified'])->group(function () {
         });
         Route::get('{customerId}', [CustomerController::class, 'show'])->whereNumber('customerId')->name('show');
     });
+    Route::prefix('organizations/{organizationId}/growers')->where(['organizationId' => '[0-9]+'])->name('growers.')->controller(OperationalSiteController::class)->group(function () {
+        Route::get('/', 'growers')->name('index');
+        Route::get('create', 'createGrower')->name('create');
+        Route::get('{growerId}', 'showGrower')->whereNumber('growerId')->name('show');
+        Route::get('{growerId}/edit', 'editGrower')->whereNumber('growerId')->name('edit');
+    });
     Route::prefix('organizations/{organizationId}/operational-sites')->where(['organizationId' => '[0-9]+'])->name('operational-sites.')->group(function () {
         Route::get('/', [OperationalSiteController::class, 'index'])->name('index');
+        Route::get('create', [OperationalSiteController::class, 'create'])->name('create');
+        Route::get('{operationalSiteId}/edit', [OperationalSiteController::class, 'edit'])->whereNumber('operationalSiteId')->name('edit');
         Route::post('/', [OperationalSiteController::class, 'store'])->name('store');
         Route::post('growers', [OperationalSiteController::class, 'storeGrower'])->name('growers.store');
         Route::patch('growers/{growerId}', [OperationalSiteController::class, 'updateGrower'])->whereNumber('growerId')->name('growers.update');

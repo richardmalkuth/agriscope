@@ -28,8 +28,38 @@ class CustomerController extends Controller
 
         return Inertia::render('customers', [
             'organization' => $organization->only('id', 'name'),
-            'customers' => $organization->customers()->orderBy('name')->orderBy('id')->simplePaginate(25, ['id', 'name']),
+            'customers' => $organization->customers()->with('growers:id,name,code')->orderBy('name')->orderBy('id')->simplePaginate(25, ['id', 'name']),
         ]);
+    }
+
+    public function create(Request $request, int $organizationId): Response
+    {
+        return Inertia::render('customer-form', ['organization' => $this->organization($request, $organizationId)->only('id', 'name'), 'customer' => null]);
+    }
+
+    public function edit(Request $request, int $organizationId, int $customerId): Response
+    {
+        $organization = $this->organization($request, $organizationId);
+
+        return Inertia::render('customer-form', ['organization' => $organization->only('id', 'name'),
+            'customer' => $organization->customers()->findOrFail($customerId, ['id', 'name'])]);
+    }
+
+    public function update(Request $request, int $organizationId, int $customerId): RedirectResponse
+    {
+        $organization = $this->organization($request, $organizationId);
+        DB::transaction(function () use ($request, $organization, $customerId): void {
+            $customer = $organization->customers()->lockForUpdate()->findOrFail($customerId);
+            $customer->fill($request->validate(['name' => ['required', 'string', 'max:255'], 'organization_id' => ['prohibited']]));
+            if ($customer->isDirty()) {
+                $customer->save();
+                DB::table('audit_events')->insert(['organization_id' => $organization->id, 'user_id' => $request->user()->id,
+                    'action' => 'customer.updated', 'occurred_at' => now(),
+                    'details' => json_encode(['customer_id' => $customerId], JSON_THROW_ON_ERROR)]);
+            }
+        });
+
+        return to_route('customers.show', [$organizationId, $customerId]);
     }
 
     public function store(Request $request, int $organizationId): RedirectResponse

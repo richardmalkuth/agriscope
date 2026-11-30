@@ -3,7 +3,8 @@ import Heading from '@/components/heading';
 import InputError from '@/components/input-error';
 import { Button } from '@/components/ui/button';
 import { dashboard } from '@/routes';
-import { store } from '@/routes/access-requests';
+import DirectoryTable from '@/components/directory-table';
+import { create } from '@/routes/access-requests';
 import { accept } from '@/routes/invitations';
 
 type Props = {
@@ -29,67 +30,76 @@ export default function AccessRequests({
     history,
 }: Props) {
     return (
-        <main className="max-w-2xl space-y-6 p-6">
+        <main className="max-w-5xl space-y-6 p-6">
             <Head title="Invitations and access changes" />
             <Heading title="Your invitations" />
-            {!invitations.length && (
-                <p>No pending invitations for your verified email.</p>
-            )}
-            {invitations.map((row) => (
-                <section key={row.id} className="space-y-2 border-b py-3">
-                    <p>
-                        {row.name} · {row.customer && row.customer + ' · '}
-                        {row.role} · Expires {row.expires_at.slice(0, 10)}
-                    </p>
-                    <Form {...accept.form(row.id)}>
-                        {({ processing, errors }) => (
-                            <>
-                                <Button disabled={processing}>
-                                    Accept invitation
-                                </Button>
-                                <InputError message={errors.invitation} />
-                            </>
-                        )}
-                    </Form>
-                </section>
-            ))}
+            <DirectoryTable
+                label="Your invitations"
+                columns={[
+                    'Organization',
+                    'Customer',
+                    'Role',
+                    'Expires',
+                    'Actions',
+                ]}
+                empty={
+                    invitations.length
+                        ? undefined
+                        : 'No pending invitations for your verified email.'
+                }
+            >
+                {invitations.map((row) => (
+                    <tr key={row.id}>
+                        <td>{row.name}</td>
+                        <td>{row.customer ?? '—'}</td>
+                        <td>{row.role}</td>
+                        <td>{row.expires_at.slice(0, 10)}</td>
+                        <td>
+                            <Form {...accept.form(row.id)}>
+                                {({ processing, errors }) => (
+                                    <>
+                                        <Button disabled={processing}>
+                                            Accept invitation
+                                        </Button>
+                                        <InputError
+                                            message={errors.invitation}
+                                        />
+                                    </>
+                                )}
+                            </Form>
+                        </td>
+                    </tr>
+                ))}
+            </DirectoryTable>
             {organization && (
                 <section className="space-y-3">
                     <Heading
                         variant="small"
-                        title={'Request a change at ' + organization.name}
+                        title="Access change history"
+                        description={organization.name}
                     />
-                    <Form
-                        {...store.form(organization.id)}
-                        resetOnSuccess
-                        className="grid gap-2"
+                    <Button asChild>
+                        <Link href={create(organization.id)}>
+                            Request an access change
+                        </Link>
+                    </Button>
+                    <DirectoryTable
+                        label="Access change history"
+                        columns={['Request', 'Status', 'Granted role']}
+                        empty={
+                            history.length
+                                ? undefined
+                                : 'No change requests yet.'
+                        }
                     >
-                        {({ processing, errors }) => (
-                            <>
-                                <label htmlFor="description">
-                                    What work do you need to do?
-                                </label>
-                                <textarea
-                                    className="rounded border p-2"
-                                    id="description"
-                                    name="description"
-                                    maxLength={255}
-                                    required
-                                />
-                                <InputError message={errors.description} />
-                                <Button className="w-fit" disabled={processing}>
-                                    Submit change request
-                                </Button>
-                            </>
-                        )}
-                    </Form>
-                    {history.map((row) => (
-                        <p key={row.id}>
-                            {row.description} · {row.status}
-                            {row.granted_role &&
-                                ' · Granted ' + row.granted_role}
-                        </p>
-                    ))}
+                        {history.map((row) => (
+                            <tr key={row.id}>
+                                <td>{row.description}</td>
+                                <td>{row.status}</td>
+                                <td>{row.granted_role ?? '—'}</td>
+                            </tr>
+                        ))}
+                    </DirectoryTable>
                 </section>
             )}
             <Link href={dashboard()} className="underline">

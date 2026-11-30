@@ -23,6 +23,14 @@ class PlatformOrganizationController extends Controller
         ]);
     }
 
+    public function edit(int $organizationId): Response
+    {
+        return Inertia::render('organization-edit', [
+            'organization' => Organization::findOrFail($organizationId, ['id', 'name', 'enabled_workflows']),
+            'workflows' => Organization::WORKFLOWS,
+        ]);
+    }
+
     public function updateWorkflow(Request $request, int $organizationId, string $workflow): RedirectResponse
     {
         abort_unless(isset(Organization::WORKFLOWS[$workflow]), 404);

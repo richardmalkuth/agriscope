@@ -28,6 +28,14 @@ class OrganizationAccessRequestController extends Controller
         ]);
     }
 
+    public function create(Request $request, int $organizationId): Response
+    {
+        $organization = $request->attributes->get('activeOrganization');
+        abort_unless($organization && $organization->getKey() === $organizationId && $request->user()->organizations()->whereKey($organizationId)->exists(), 404);
+
+        return Inertia::render('access-request-create', ['organization' => $organization->only('id', 'name')]);
+    }
+
     public function store(Request $request, int $organizationId): RedirectResponse
     {
         abort_unless($request->attributes->get('activeOrganization')?->getKey() === $organizationId, 404);

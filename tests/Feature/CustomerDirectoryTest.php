@@ -51,6 +51,9 @@ test('a viewer cannot browse or create customers even with a known customer ID',
     $this->get(route('dashboard'))->assertInertia(fn (AssertableInertia $page) => $page->where('customerDirectoryOrganizationId', null)->where('administration.canManageMembers', false)->where('administration.systemAccess', null));
     $this->get(route('customers.index', $this->daybreak))->assertForbidden();
     $this->get(route('customers.show', [$this->daybreak, $customer]))->assertForbidden();
+    $this->get(route('customers.create', $this->daybreak))->assertForbidden();
+    $this->get(route('customers.edit', [$this->daybreak, $customer]))->assertForbidden();
+    $this->patch(route('customers.update', [$this->daybreak, $customer]), ['name' => 'Forbidden change'])->assertForbidden();
     $this->post(route('customers.store', $this->daybreak), ['name' => 'Forbidden customer'])->assertForbidden();
     $this->post(route('customers.contacts.store', [$this->daybreak, $customer]), ['name' => 'River Vale', 'email' => 'river@example.test'])->assertForbidden();
     $grower = Grower::factory()->for($this->daybreak)->create();
@@ -121,4 +124,18 @@ test('assignment options and mutations stay within the active organization', fun
         $this->delete(route('customers.growers.destroy', [$organization, $target, $grower]))->assertNotFound();
     }
     $this->assertDatabaseCount('customer_grower', 0);
+});
+
+test('customer create and edit pages use the active organization and edits are audited', function () {
+    $customer = Customer::factory()->for($this->daybreak)->create();
+    $foreign = Customer::factory()->for($this->cloudbank)->create();
+    $this->get(route('customers.create', $this->daybreak))->assertInertia(fn (AssertableInertia $page) => $page->component('customer-form')->where('customer', null));
+    $this->get(route('customers.edit', [$this->daybreak, $customer]))->assertInertia(fn (AssertableInertia $page) => $page->where('customer.id', $customer->id));
+    $this->get(route('customers.edit', [$this->daybreak, $foreign]))->assertNotFound();
+    $this->patch(route('customers.update', [$this->daybreak, $foreign]), ['name' => 'Wrong customer'])->assertNotFound();
+    $url = route('customers.update', [$this->daybreak, $customer]);
+    $this->patch($url, ['name' => ''])->assertSessionHasErrors('name');
+    $this->patch($url, ['name' => 'New Orchard Buyers'])->assertRedirect(route('customers.show', [$this->daybreak, $customer]));
+    expect($customer->refresh()->name)->toBe('New Orchard Buyers');
+    $this->assertDatabaseHas('audit_events', ['organization_id' => $this->daybreak->id, 'action' => 'customer.updated', 'user_id' => $this->member->id]);
 });

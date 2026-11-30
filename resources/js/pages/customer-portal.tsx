@@ -1,3 +1,4 @@
+import DirectoryTable from '@/components/directory-table';
 import { Head, Link } from '@inertiajs/react';
 import Heading from '@/components/heading';
 import { dashboard } from '@/routes';
@@ -15,17 +16,22 @@ export default function CustomerPortal({ customer, role, sites }: Props) {
             <Heading title={customer} description={role} />
             <section className="space-y-2">
                 <Heading variant="small" title="Published Operational Sites" />
-                {sites.length ? (
-                    <ul className="divide-y">
-                        {sites.map((site) => (
-                            <li key={site.id} className="py-2">
-                                {site.name} ({site.code})
-                            </li>
-                        ))}
-                    </ul>
-                ) : (
-                    <p>No sites are published within your access scope.</p>
-                )}
+                <DirectoryTable
+                    label="Published Operational Sites"
+                    columns={['Site code', 'Operational Site']}
+                    empty={
+                        sites.length
+                            ? undefined
+                            : 'No sites are published within your access scope.'
+                    }
+                >
+                    {sites.map((site) => (
+                        <tr key={site.id}>
+                            <td>{site.code}</td>
+                            <td>{site.name}</td>
+                        </tr>
+                    ))}
+                </DirectoryTable>
             </section>
             <Link href={dashboard()} className="underline">
                 Back to dashboard

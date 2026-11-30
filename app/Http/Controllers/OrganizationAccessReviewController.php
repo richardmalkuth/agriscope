@@ -49,6 +49,14 @@ class OrganizationAccessReviewController extends Controller
         ]);
     }
 
+    public function createInvitation(Request $request, int $organizationId): Response
+    {
+        return Inertia::render('member-invitation', [
+            'organization' => $this->organization($request, $organizationId)->only('id', 'name'),
+            'roles' => Organization::INTERNAL_ACCESS_ROLES,
+        ]);
+    }
+
     public function invite(Request $request, int $organizationId): RedirectResponse
     {
         $organization = $this->organization($request, $organizationId);

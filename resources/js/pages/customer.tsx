@@ -7,7 +7,7 @@ import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { store } from '@/routes/customers/contacts';
-import { index } from '@/routes/customers';
+import { edit, index } from '@/routes/customers';
 
 import {
     store as assignGrower,
@@ -34,6 +34,11 @@ export default function Customer({
         <main className="max-w-2xl space-y-6 p-6">
             <Head title={customer.name} />
             <Heading title={customer.name} description={organization.name} />
+            <Button asChild variant="outline">
+                <Link href={edit([organization.id, customer.id])}>
+                    Edit customer
+                </Link>
+            </Button>
             <dl className="grid grid-cols-[auto_1fr] gap-x-4 gap-y-2">
                 <dt>Customer ID</dt>
                 <dd>{customer.id}</dd>
