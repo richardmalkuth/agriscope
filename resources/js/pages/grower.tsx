@@ -6,7 +6,7 @@ import DirectoryTable, {
     DirectoryPagination,
 } from '@/components/directory-table';
 import type { DirectoryPage } from '@/components/directory-table';
-import type { CodedRecord } from '@/components/paired-farm-select';
+import type { CodedRecord } from '@/types';
 import { edit, index } from '@/routes/growers';
 import { edit as editSite, show } from '@/routes/operational-sites';
 export default function Grower({
@@ -16,7 +16,13 @@ export default function Grower({
 }: {
     organization: { id: number; name: string };
     grower: CodedRecord;
-    sites: DirectoryPage<CodedRecord & { type: { name: string } }>;
+    sites: DirectoryPage<
+        CodedRecord & {
+            type: { name: string };
+            farms: CodedRecord[];
+            facilities: CodedRecord[];
+        }
+    >;
 }) {
     return (
         <main className="max-w-5xl space-y-6 p-6">
@@ -33,7 +39,13 @@ export default function Grower({
             <Heading variant="small" title="Operational Sites" />
             <DirectoryTable
                 label="Operational Sites"
-                columns={['Site code', 'Operational Site', 'Type', 'Actions']}
+                columns={[
+                    'Site code',
+                    'Operational Site',
+                    'Type',
+                    'Assigned sites',
+                    'Actions',
+                ]}
                 empty={
                     sites.data.length
                         ? undefined
@@ -45,6 +57,11 @@ export default function Grower({
                         <td>{site.code}</td>
                         <td className="font-medium">{site.name}</td>
                         <td>{site.type.name}</td>
+                        <td>
+                            {[...site.farms, ...site.facilities]
+                                .map((s) => s.name)
+                                .join(', ') || '—'}
+                        </td>
                         <td>
                             <DirectoryActions
                                 name={site.name}

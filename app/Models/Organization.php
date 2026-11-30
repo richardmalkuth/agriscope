@@ -23,6 +23,12 @@ class Organization extends Model
         'customer-feedback' => 'Customer Feedback',
     ];
 
+    /** @return HasMany<ProductSpecification, $this> */
+    public function productSpecifications(): HasMany
+    {
+        return $this->hasMany(ProductSpecification::class);
+    }
+
     /** @return HasMany<Customer, $this> */
     public function customers(): HasMany
     {

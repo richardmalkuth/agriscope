@@ -7,24 +7,26 @@ use Illuminate\Database\Eloquent\Attributes\Fillable;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
-use Illuminate\Database\Eloquent\Relations\HasOne;
+use Illuminate\Database\Eloquent\Relations\BelongsToMany;
 
-#[Fillable(['name', 'operational_site_type_id', 'grower_id', 'code', 'paired_farm_id'])]
+#[Fillable(['name', 'operational_site_type_id', 'grower_id', 'code'])]
 class OperationalSite extends Model
 {
     /** @use HasFactory<OperationalSiteFactory> */
     use HasFactory;
 
-    /** @return BelongsTo<OperationalSite, $this> */
-    public function pairedFarm(): BelongsTo
+    /** @return BelongsToMany<OperationalSite, $this> */
+    public function farms(): BelongsToMany
     {
-        return $this->belongsTo(self::class, 'paired_farm_id');
+        return $this->belongsToMany(self::class, 'farm_facility_assignments', 'facility_id', 'farm_id')
+            ->withPivot('packing_house_code', 'production_ph_code');
     }
 
-    /** @return HasOne<OperationalSite, $this> */
-    public function packingFacility(): HasOne
+    /** @return BelongsToMany<OperationalSite, $this> */
+    public function facilities(): BelongsToMany
     {
-        return $this->hasOne(self::class, 'paired_farm_id');
+        return $this->belongsToMany(self::class, 'farm_facility_assignments', 'farm_id', 'facility_id')
+            ->withPivot('packing_house_code', 'production_ph_code');
     }
 
     /** @return BelongsTo<OperationalSiteType, $this> */

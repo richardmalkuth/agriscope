@@ -52,6 +52,7 @@ class HandleInertiaRequests extends Middleware
                 return [
                     'systemAccess' => $verified && $user->isSystemAdministrator()
                         ? ($user->hasEnabledTwoFactorAuthentication() ? 'ready' : 'enroll') : null,
+                    'canManageProductCatalog' => $verified && $organization instanceof Organization && Gate::allows('manageProductCatalog', $organization),
                     'canManageOperationalSites' => $verified && $organization instanceof Organization && Gate::allows('manageOperationalSites', $organization),
                     'canViewAudit' => $verified && $organization instanceof Organization && Gate::allows('viewAudit', $organization),
                     'canManageMembers' => $verified && $organization instanceof Organization && Gate::allows('reviewAccess', $organization),

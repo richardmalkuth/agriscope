@@ -15,6 +15,12 @@ class OrganizationPolicy
             && ($user->hasSystemAccess() || $user->can($workflow.'.view'));
     }
 
+    public function manageProductCatalog(User $user, Organization $organization): bool
+    {
+        return getPermissionsTeamId() === $organization->getKey()
+            && ($user->hasSystemAccess() || $user->hasRole('Organization Administrator'));
+    }
+
     public function manageCustomers(User $user, Organization $organization): bool
     {
         return getPermissionsTeamId() === $organization->getKey()

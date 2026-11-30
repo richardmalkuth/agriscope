@@ -2,16 +2,18 @@ import { Form, Head, Link } from '@inertiajs/react';
 import Heading from '@/components/heading';
 import { Button } from '@/components/ui/button';
 import RecordFields from '@/components/record-fields';
-import type { CodedRecord } from '@/components/paired-farm-select';
+import type { CodedRecord } from '@/types';
 import { show, update } from '@/routes/operational-sites';
 export default function EditSite({
     organization,
     site,
 }: {
     organization: { id: number; name: string };
-    site: CodedRecord & { type: { name: string }; grower: CodedRecord };
+    site: CodedRecord & {
+        type: { name: string };
+        grower: CodedRecord;
+    };
 }) {
-    const farm = site.type.name === 'Farm';
     return (
         <main className="max-w-2xl space-y-6 p-6">
             <Head title="Edit Operational Site" />
@@ -28,16 +30,11 @@ export default function EditSite({
                     <>
                         <RecordFields
                             nameLabel="Operational Site name"
-                            codeLabel={farm ? 'Site code' : undefined}
+                            codeLabel="Site code"
                             name={site.name}
                             code={site.code}
                             errors={errors}
                         />
-                        <p className="text-sm text-muted-foreground">
-                            {farm
-                                ? 'A paired packing facility uses this site code.'
-                                : 'Edit the site code on the paired farm.'}
-                        </p>
                         <Button className="w-fit" disabled={processing}>
                             Save Operational Site
                         </Button>

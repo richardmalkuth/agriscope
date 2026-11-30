@@ -9,6 +9,7 @@ use App\Http\Controllers\OrganizationController;
 use App\Http\Controllers\OrganizationInvitationController;
 use App\Http\Controllers\PlatformOrganizationController;
 use App\Http\Controllers\PlatformUserController;
+use App\Http\Controllers\ProductCatalogController;
 use App\Http\Middleware\RequireSystemAdministrator;
 use Illuminate\Support\Facades\Route;
 
@@ -71,8 +72,13 @@ Route::middleware(['auth', 'verified'])->group(function () {
         Route::post('growers', [OperationalSiteController::class, 'storeGrower'])->name('growers.store');
         Route::patch('growers/{growerId}', [OperationalSiteController::class, 'updateGrower'])->whereNumber('growerId')->name('growers.update');
         Route::patch('{operationalSiteId}', [OperationalSiteController::class, 'update'])->whereNumber('operationalSiteId')->name('update');
-        Route::patch('{operationalSiteId}/paired-farm', [OperationalSiteController::class, 'updatePair'])->whereNumber('operationalSiteId')->name('update-pair');
+        Route::put('{operationalSiteId}/assignments', [OperationalSiteController::class, 'saveAssignment'])->whereNumber('operationalSiteId')->name('assignments.save');
+        Route::delete('{operationalSiteId}/assignments/{farmId}', [OperationalSiteController::class, 'removeAssignment'])->whereNumber(['operationalSiteId', 'farmId'])->name('assignments.remove');
         Route::get('{operationalSiteId}', [OperationalSiteController::class, 'show'])->whereNumber('operationalSiteId')->name('show');
+    });
+    Route::prefix('organizations/{organizationId}/product-catalog')->where(['organizationId' => '[0-9]+'])->name('product-catalog.')->controller(ProductCatalogController::class)->group(function () {
+        Route::get('/', 'index')->name('index');
+        Route::patch('{itemId}', 'update')->whereNumber('itemId')->name('update');
     });
     Route::get('dashboard', [OrganizationController::class, 'index'])->name('dashboard');
     Route::put('active-organization/{organizationId}', [OrganizationController::class, 'activate'])

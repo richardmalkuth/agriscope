@@ -34,7 +34,7 @@ test('administrators create classified sites only in the active organization', f
     $response->assertRedirect($detail);
     $this->get($detail)->assertInertia(fn (AssertableInertia $page) => $page->component('operational-site')
         ->where('site.name', $farm['name'])->where('site.type.name', 'Farm'));
-    $this->post($url, ['name' => 'Cedar Packing', 'grower_id' => $grower->id, 'paired_farm_id' => $site->id, 'operational_site_type_id' => OperationalSiteType::whereName('Packing Facility')->sole()->id])->assertRedirect();
+    $this->post($url, ['name' => 'Cedar Packing', 'grower_id' => $grower->id, 'code' => 'PACK-01', 'operational_site_type_id' => OperationalSiteType::whereName('Packing Facility')->sole()->id])->assertRedirect();
     $this->get(route('operational-sites.index', $this->daybreak))->assertInertia(fn (AssertableInertia $page) => $page
         ->has('sites.data', 2)->where('sites.data.0.type.name', 'Farm')->where('sites.data.1.type.name', 'Packing Facility'));
     $this->assertDatabaseHas('audit_events', ['organization_id' => $this->daybreak->id, 'user_id' => $this->member->id, 'action' => 'operational_site.created']);
@@ -62,7 +62,7 @@ test('a viewer cannot manage operational sites through the menu or by direct req
     $this->assertDatabaseCount('operational_sites', 1);
 });
 
-test('growers own distinct one-to-one farm and facility pairs with shared text codes', function () {
+test('growers can assign multiple farms and facilities only within their organization and grower', function () {
     setPermissionsTeamId($this->daybreak->id);
     $this->member->assignRole('Organization Administrator');
     $this->actingAs($this->member)->put(route('organizations.activate', $this->daybreak));
@@ -81,27 +81,31 @@ test('growers own distinct one-to-one farm and facility pairs with shared text c
     $farm = $grower->sites()->sole();
     $facility = ['name' => $farm->name, 'grower_id' => $grower->id,
         'operational_site_type_id' => OperationalSiteType::whereName('Packing Facility')->sole()->id];
-    $this->post($store, $facility)->assertSessionHasErrors('paired_farm_id');
-    $this->post($store, $facility + ['paired_farm_id' => $farm->id])->assertRedirect();
-    $packing = $grower->sites()->where('paired_farm_id', $farm->id)->sole();
-    expect($packing->code)->toBe('034-1')->and($packing->id)->not->toBe($farm->id);
-    $this->post($store, $facility + ['paired_farm_id' => $farm->id])->assertSessionHasErrors('paired_farm_id');
-    $this->get(route('operational-sites.show', [$this->daybreak, $farm]))->assertInertia(fn (AssertableInertia $page) => $page
-        ->where('pairedSite.id', $packing->id)->where('site.grower.code', '034'));
-
-    $secondFarm = $this->daybreak->operationalSites()->create([...$farmInput, 'code' => '034-2']);
-    $change = route('operational-sites.update-pair', [$this->daybreak, $packing]);
+    $this->post($store, $facility)->assertSessionHasErrors('code');
+    $this->post($store, $facility + ['code' => 'P01'])->assertRedirect();
+    $packing = $grower->sites()->where('code', 'P01')->sole();
+    $secondFarm = $grower->sites()->whereKey($farm->id)->sole()->replicate();
+    $secondFarm->code = '034-2';
+    $secondFarm->save();
+    $change = route('operational-sites.assignments.save', [$this->daybreak, $packing]);
     foreach ([$packing, OperationalSite::factory()->for($this->daybreak)->create(), OperationalSite::factory()->for($this->cloudbank)->create()] as $invalid) {
-        $this->patch($change, ['paired_farm_id' => $invalid->id])->assertSessionHasErrors('paired_farm_id');
+        $this->put($change, ['farm_id' => $invalid->id])->assertSessionHasErrors('farm_id');
     }
-    $this->patch($change, ['paired_farm_id' => $secondFarm->id])->assertRedirect();
-    expect($packing->refresh()->code)->toBe('034-2');
-    $this->post($store, $facility + ['paired_farm_id' => $farm->id])->assertRedirect();
-    $this->get(route('operational-sites.show', [$this->daybreak, $packing]))->assertInertia(fn (AssertableInertia $page) => $page
-        ->where('pairedSite.id', $secondFarm->id)->where('availableFarms', []));
+    $codes = ['packing_house_code' => '01', 'production_ph_code' => '001'];
+    $this->put($change, ['farm_id' => $farm->id, 'packing_house_code' => '01'])->assertSessionHasErrors('production_ph_code');
+    $this->put($change, ['farm_id' => $farm->id] + $codes)->assertSessionHasNoErrors();
+    $this->put($change, ['farm_id' => $secondFarm->id] + $codes)->assertSessionHasErrors('production_ph_code');
+    $this->put($change, ['farm_id' => $secondFarm->id, 'packing_house_code' => '01', 'production_ph_code' => '002'])->assertSessionHasNoErrors();
+    $this->post($store, $facility + ['code' => 'P02'])->assertRedirect();
+    $secondFacility = $grower->sites()->where('code', 'P02')->sole();
+    $this->put(route('operational-sites.assignments.save', [$this->daybreak, $secondFacility]), ['farm_id' => $farm->id])->assertSessionHasNoErrors();
+    $this->get(route('operational-sites.show', [$this->daybreak, $farm]))->assertInertia(fn (AssertableInertia $page) => $page->has('assignments', 2));
+    $this->get(route('operational-sites.show', [$this->daybreak, $packing]))->assertInertia(fn (AssertableInertia $page) => $page->has('assignments', 2));
+    $this->delete(route('operational-sites.assignments.remove', [$this->daybreak, $packing, $secondFarm]))->assertRedirect();
+    expect($packing->farms()->count())->toBe(1)->and($farm->facilities()->count())->toBe(2);
 });
 
-test('editing growers and sites preserves their identities and the shared code of a farm and facility', function () {
+test('editing growers and sites preserves their identities and independent farm and facility codes', function () {
     setPermissionsTeamId($this->daybreak->id);
     $this->member->assignRole('Organization Administrator');
     $this->actingAs($this->member)->put(route('organizations.activate', $this->daybreak));
@@ -110,7 +114,7 @@ test('editing growers and sites preserves their identities and the shared code o
     $other = Grower::factory()->for($this->daybreak)->create();
     $facility = OperationalSite::factory()->for($this->daybreak)->for($grower)->create([
         'operational_site_type_id' => OperationalSiteType::whereName('Packing Facility')->sole()->id,
-        'paired_farm_id' => $farm->id, 'code' => $farm->code,
+        'code' => $farm->code,
     ]);
     $growerUrl = route('operational-sites.growers.update', [$this->daybreak, $grower]);
     $this->patch($growerUrl, ['name' => 'North Orchard', 'code' => $other->code])->assertSessionHasErrors('code', null, 'editGrower');
@@ -123,11 +127,10 @@ test('editing growers and sites preserves their identities and the shared code o
     $this->patch($farmUrl, ['name' => 'North Farm', 'code' => $otherFarm->code])->assertSessionHasErrors('code', null, 'editSite');
     $this->patch($farmUrl, $input)->assertRedirect(route('operational-sites.show', [$this->daybreak, $farm]));
     expect($farm->refresh()->name)->toBe('North Farm')->and($farm->code)->toBe('007-01')
-        ->and($facility->refresh()->code)->toBe($farm->code)->and($facility->paired_farm_id)->toBe($farm->id);
+        ->and($facility->refresh()->code)->toBe('001-1');
     $facilityUrl = route('operational-sites.update', [$this->daybreak, $facility]);
-    $this->patch($facilityUrl, $input)->assertSessionHasErrors('code', null, 'editSite');
-    $this->patch($facilityUrl, ['name' => 'North Packing'])->assertSessionHasNoErrors()->assertRedirect();
-    expect($facility->refresh()->name)->toBe('North Packing')->and($facility->code)->toBe('007-01');
+    $this->patch($facilityUrl, ['name' => 'North Packing', 'code' => 'P01'])->assertSessionHasNoErrors()->assertRedirect();
+    expect($facility->refresh()->name)->toBe('North Packing')->and($facility->code)->toBe('P01');
     foreach (['grower.updated', 'operational_site.updated'] as $action) {
         $this->assertDatabaseHas('audit_events', ['action' => $action, 'organization_id' => $this->daybreak->id, 'user_id' => $this->member->id]);
     }
@@ -146,7 +149,7 @@ test('grower and site directory forms scope records to the active organization',
     $this->get(route('growers.show', [$this->daybreak, $grower]))->assertInertia(fn (AssertableInertia $page) => $page->component('grower')->has('sites.data', 0));
     $this->get(route('growers.create', $this->daybreak))->assertInertia(fn (AssertableInertia $page) => $page->component('grower-form')->where('grower', null));
     $this->get(route('growers.edit', [$this->daybreak, $grower]))->assertInertia(fn (AssertableInertia $page) => $page->where('grower.id', $grower->id));
-    $this->get(route('operational-sites.create', $this->daybreak))->assertInertia(fn (AssertableInertia $page) => $page->has('growers', 1)->has('availableFarms', 0));
+    $this->get(route('operational-sites.create', $this->daybreak))->assertInertia(fn (AssertableInertia $page) => $page->has('growers', 1));
     $this->get(route('growers.edit', [$this->daybreak, $foreign->grower_id]))->assertNotFound();
     $this->get(route('operational-sites.edit', [$this->daybreak, $foreign]))->assertNotFound();
 });

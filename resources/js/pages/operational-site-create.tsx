@@ -1,11 +1,8 @@
 import { Form, Head, Link } from '@inertiajs/react';
-import { useState } from 'react';
-import PairedFarmSelect from '@/components/paired-farm-select';
-import type { CodedRecord } from '@/components/paired-farm-select';
+import type { CodedRecord } from '@/types';
 import Heading from '@/components/heading';
 import InputError from '@/components/input-error';
 import { Button } from '@/components/ui/button';
-import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import RecordFields from '@/components/record-fields';
 import { index, store } from '@/routes/operational-sites';
@@ -13,23 +10,9 @@ import { create as createGrower } from '@/routes/growers';
 type Props = {
     organization: { id: number; name: string };
     growers: CodedRecord[];
-    availableFarms: (CodedRecord & { grower_id: number })[];
     types: { id: number; name: string }[];
 };
-export default function CreateSite({
-    organization,
-    growers,
-    types,
-    availableFarms,
-}: Props) {
-    const [growerId, setGrowerId] = useState('');
-    const [typeId, setTypeId] = useState('');
-    const facility =
-        types.find((type) => String(type.id) === typeId)?.name ===
-        'Packing Facility';
-    const farms = availableFarms.filter(
-        (farm) => String(farm.grower_id) === growerId,
-    );
+export default function CreateSite({ organization, growers, types }: Props) {
     return (
         <main className="max-w-2xl space-y-6 p-6">
             <Head title="Create Operational Site" />
@@ -57,8 +40,7 @@ export default function CreateSite({
                                 id="grower_id"
                                 name="grower_id"
                                 required
-                                value={growerId}
-                                onChange={(e) => setGrowerId(e.target.value)}
+                                defaultValue=""
                                 className="h-9 rounded-md border bg-background px-3 text-sm"
                             >
                                 <option value="" disabled>
@@ -73,6 +55,7 @@ export default function CreateSite({
                             <InputError message={errors.grower_id} />
                             <RecordFields
                                 nameLabel="Operational Site name"
+                                codeLabel="Site code"
                                 errors={errors}
                             />
                             <Label htmlFor="operational_site_type_id">
@@ -82,8 +65,7 @@ export default function CreateSite({
                                 id="operational_site_type_id"
                                 name="operational_site_type_id"
                                 required
-                                value={typeId}
-                                onChange={(e) => setTypeId(e.target.value)}
+                                defaultValue=""
                                 className="h-9 rounded-md border bg-background px-3 text-sm"
                             >
                                 <option value="" disabled>
@@ -98,37 +80,7 @@ export default function CreateSite({
                             <InputError
                                 message={errors.operational_site_type_id}
                             />
-                            {facility ? (
-                                <>
-                                    <PairedFarmSelect
-                                        key={growerId}
-                                        farms={farms}
-                                        error={errors.paired_farm_id}
-                                    />
-                                    <p className="text-sm text-muted-foreground">
-                                        {farms.length
-                                            ? 'The facility uses its paired farm’s site code.'
-                                            : 'Select a grower with an unpaired farm, or create the farm first.'}
-                                    </p>
-                                </>
-                            ) : (
-                                <>
-                                    <Label htmlFor="code">Site code</Label>
-                                    <Input
-                                        id="code"
-                                        name="code"
-                                        required
-                                        maxLength={64}
-                                    />
-                                    <InputError message={errors.code} />
-                                </>
-                            )}
-                            <Button
-                                className="w-fit"
-                                disabled={
-                                    processing || (facility && !farms.length)
-                                }
-                            >
+                            <Button className="w-fit" disabled={processing}>
                                 Create Operational Site
                             </Button>
                         </>

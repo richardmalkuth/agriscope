@@ -6,7 +6,7 @@ import DirectoryTable, {
     DirectoryPagination,
 } from '@/components/directory-table';
 import type { DirectoryPage } from '@/components/directory-table';
-import type { CodedRecord } from '@/components/paired-farm-select';
+import type { CodedRecord } from '@/types';
 import { create, edit, show } from '@/routes/operational-sites';
 type Props = {
     organization: { id: number; name: string };
@@ -14,8 +14,8 @@ type Props = {
         CodedRecord & {
             type: { name: string };
             grower: CodedRecord;
-            paired_farm: { name: string } | null;
-            packing_facility: { name: string } | null;
+            farms: CodedRecord[];
+            facilities: CodedRecord[];
         }
     >;
 };
@@ -39,7 +39,7 @@ export default function Directory({ organization, sites }: Props) {
                     'Operational Site',
                     'Type',
                     'Grower',
-                    'Paired site',
+                    'Assigned sites',
                     'Actions',
                 ]}
                 empty={
@@ -55,9 +55,9 @@ export default function Directory({ organization, sites }: Props) {
                         <td>{row.type.name}</td>
                         <td>{row.grower.name}</td>
                         <td>
-                            {row.paired_farm?.name ??
-                                row.packing_facility?.name ??
-                                '—'}
+                            {[...row.farms, ...row.facilities]
+                                .map((site) => site.name)
+                                .join(', ') || '—'}
                         </td>
                         <td>
                             <DirectoryActions

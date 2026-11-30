@@ -114,18 +114,39 @@ A System Administrator provisions a new organization and appoints its first admi
 ### Operational structure
 
 - Each Organization manages Growers. Each Operational Site belongs to one Grower within its Organization. Farm and Packing Facility are distinct Operational Site Types.
-- The MVP models one Farm paired with one Packing Facility. Both share a text site code within their Grower and Organization. A Grower may operate several such pairs. Within that scope, each site type has at most one record with a given code.
-- Keep the two site IDs distinct for inspections, tasks, and publication. Use an explicit ID-based link for the pairing. Shared and multiple packing facilities are deferred.
+- A Farm can use several Packing Facilities and a Packing Facility can serve several Farms within the same Grower and Organization. Each site has its own text code, unique within its grower and site type.
+- Track workbook codes O and Q on each farm–facility assignment. Keep the site IDs distinct for inspection, tasks and publication.
 - Record production for each Farm and Commodity.
 
 ### Production
 
 - Record weekly quantities using the ISO week-year and week number. Weeks run Monday through Sunday. Within each ISO week-year, Period 1 covers weeks 1–4, Period 2 covers weeks 5–8, and Period 13 covers weeks 49–52 in a 52-week year and weeks 49–53 in a 53-week year. Group periods into reporting quarters within the same ISO week-year: Q1 covers P1–P3, Q2 covers P4–P6, Q3 covers P7–P9, and Q4 covers P10–P13. Derive period and quarter totals from weekly records.
 - Each weekly banana production row identifies both a product specification and a grade. Within an organization, one row holds quantities for one Farm, Commodity, ISO week-year and week number, specification, and grade.
-- The encoder uses one weekly banana production workbook with an Estimated Boxes, Ordered Boxes, and Produced Boxes column on each row. As figures become available, the encoder updates the same workbook and uploads it again. Each upload goes through preview and confirmation.
-- For all three quantities, a blank cell leaves an unreported quantity unset and preserves any previously recorded value. An explicit numeric `0` records zero boxes after confirmation. The preview applies these same rules when showing changes.
+- The encoder uses one weekly banana production workbook with Quantity (column I) representing Produced Boxes. Estimated Boxes and Ordered Boxes are deferred pending a separate template decision. The normal cadence is one submission per farm per ISO week. If figures need correction or completion, the encoder can submit a revision for the same week. Each upload goes through preview and confirmation.
+- For Produced Boxes, a blank cell leaves an unreported quantity unset and preserves any previously recorded value. An explicit numeric `0` records zero boxes after confirmation. The preview applies these same rules when showing changes.
 - Manual entry and a controlled Excel import workflow
 - Stable units of measure and reporting-period semantics
+
+### Proposed source workbook mapping
+
+| Source                                        | Import grain                                                                                  | Mapping to confirm                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                              |
+| --------------------------------------------- | --------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Production reconciliation                     | One receipt document line, then a weekly aggregate                                            | Resolve Packing House Code (O) and Production PH Code (Q) together within the active organization to identify the packing facility and the assigned source farm. Flag incomplete, unknown, ambiguous, or wrong-farm pairs as row errors before aggregation. For weekly banana production, match Item No. (column G) directly to the specification catalog’s Code within the active organization. Each code identifies one specification. Read its Class field as the grade. Flag missing or unmapped item numbers before aggregation. Quantity is produced boxes, with one box per unit. Validate Posting Date (column C) against the selected ISO week-year and week on each line. Flag missing, invalid, or out-of-week posting dates as row errors before aggregation. Show the row, posting date, and expected date range in the preview. The filename and remark columns do not override the posting date. |
+| Pre-departure inspection at the packing house | One sampled box within the farm’s weekly inspection at the selected assigned Packing Facility | Use both historical inspection workbooks as layout references for one sampling template. Preserve the inspection date, box code, facility, box measurements, hand-level observations, and defect counts. Map defect codes, market, and recipient within the organization.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                       |
+
+When preparing the banana specification catalog from column H, assign Class B to explicitly labeled Class B items and Class A to unlabeled items. Weekly uploads resolve the stored grade by item number.
+
+Store pack type and Packs per box (`packs_per_box`) separately from grade. Packs per box counts hands for Hand Pack (HP) and clusters for Cluster Pack (CP). In column H, “4H” and “4 Hands” both indicate HP with four packs per box. A missing count is unknown. Flag unclear pack types for review.
+
+The GRPO `#` column is a row counter for preview and error messages. Exclude it from grouping, duplicate detection, and record identity. Within a production upload, sum GRPO lines only when all source business fields other than quantity match. Keep lines with different business fields separate. Flag identical lines, including quantity, for duplicate review before counting them twice. Apply this grouping to source lines before calculating weekly report totals.
+
+Compare weekly production with inspection coverage by authorized grower, facility and ISO reporting week. A receipt line needs a confirmed traceability reference before linking it to an individual box sample. Sample counts measure inspection coverage and must never increment production quantities.
+
+The historical workbooks are layout references. Weekly Production and Pre-departure Inspection have dedicated upload pages. The production encoder downloads and submits the production workbook on the Weekly Production page. The inspection uploader downloads and submits the sampling workbook on the Pre-departure Inspection page. Each page determines its import type and asks for the authorized farm and ISO week. Grant the two upload permissions independently and enforce the relevant permission and resource scope on template downloads, uploads, previews, confirmations, and import history. Each endpoint validates its own workbook format. **Download empty template** supplies a fresh, versioned Excel file with exactly one worksheet, headers and no operational rows. Validate the submitted workbook against that context, and reject extra worksheets before processing.
+
+For MVP planning, each farm has one harvest, one packing operation, one inspection, and one shipment per ISO week. The pre-departure inspection takes place at a Packing Facility assigned to the farm. Its single weekly upload may contain multiple sampled boxes, hands, and defects. Reports count these observations under one inspection.
+
+Read hand groups and defect/count pairs using the versioned template headers, preserve leading zeros in codes, and flag disagreement between a row date and the selected week. For inspection imports, show all errors and ambiguous samples with row numbers, affected fields and reasons. Require a clean preview and explicit confirmation before saving the entire inspection batch atomically. Track source row and revisions for audit. Retrying a confirmed submission must not create a second weekly event. Corrections across revised workbooks require a confirmed line or sample identity. Recompute sample scores from validated observations using a versioned scoring rule; confirm how overlapping defects on one finger are counted before adopting a pass/fail threshold.
 
 ### Inspections and follow-up
 
@@ -151,7 +172,7 @@ Keep the original Excel workbook in private storage for 30 days after processing
 
 - Downloadable, versioned templates
 - For every MVP production workbook, show proposed additions, current and proposed values for changes, and rejection reasons. An authorized encoder must explicitly confirm the preview before any production records change.
-- When workbook-level validation succeeds, the encoder can confirm valid rows even if other rows fail validation. Reject each invalid row in full and show its row number and reason. On a corrected upload, preview the changes again and skip rows whose values already match.
+- For production imports, when workbook-level validation succeeds, the encoder can confirm valid rows even if other rows fail validation. Reject each invalid row in full and show its row number and reason. On a corrected upload, preview the changes again and skip rows whose values already match.
 - If rows in one workbook identify the same Farm, Commodity, ISO reporting week, specification, and grade but disagree on a quantity, flag every conflicting row in the preview. Show the row numbers and disputed quantity together. Exclude those rows from confirmation and allow the encoder to confirm other valid rows.
 - If rows have the same identifiers and identical quantities, show a duplicate warning with all row numbers and let the encoder correct the workbook before confirmation. Do not silently discard or double-count either row.
 - Idempotency and duplicate prevention at file, import-run, and business-record levels
@@ -256,7 +277,7 @@ The names below are conceptual and may be refined before migrations.
 - `organization_join_settings` or equivalent request-form configuration
 - Spatie role and permission tables, with user role assignments scoped by `organization_id`
 - `customers`, `customer_contacts`, `customer_users`
-- `growers`, `operational_site_types`, and `operational_sites`. Scope each site to its Organization and Grower. Constrain farm–facility pairing to the same Organization and Grower, with one site on each side.
+- `growers`, `operational_site_types`, and `operational_sites`. Scope each site to its Organization and Grower. Constrain farm–facility pairing to the same Organization and Grower, through many-to-many assignments.
 - `commodities` identifies what is grown or handled. Each production record references its commodity through `commodity_id`.
 - `customer_grower` links customers and growers within one organization. A customer may source from multiple growers, and each grower may supply multiple customers. User site assignments and customer-specific publications remain separate.
 
@@ -266,7 +287,7 @@ The names below are conceptual and may be refined before migrations.
 - `production_records` (Farm Operational Site, Commodity, ISO week-year and week number, source, status, and, for banana production, product specification and grade)
 - `production_record_values` (metric, numeric value, unit of measure)
 
-The demo uses estimated, ordered, and produced quantities for Banana and reuses produced quantity for the Cacao harvest.
+The demo records produced boxes for Banana and harvested kilograms for Cacao.
 
 #### Inspections and work management
 
@@ -386,7 +407,7 @@ Confirmed foundation decisions:
 
 - **Local development from Phase 1.** Laravel Herd serves the web app. Docker Compose runs PostgreSQL for operational data and Redis for queues, cache, and locks.
 
-- **Grower structure.** Keep the Operational Site directory. Grower identifies the operator and Operational Site identifies the location. The MVP supports one-to-one farm–facility pairs with matching site codes.
+- **Grower structure.** Keep the Operational Site directory. Grower identifies the operator and Operational Site identifies the location. The MVP supports many-to-many farm–facility assignments with independent site codes.
 
 - **Organization selection**: use a session-based organization switcher for multi-organization users. The session identifies the active organization but never grants access; membership or System Administrator eligibility and resource scope are revalidated on every request.
 - **Onboarding and portfolio access.** Visitors may explore the curated read-only fictional demo immediately. Users may register publicly. Real organizations admit new members by verified-email invitation. Existing members request changes in plain language within their active organization.

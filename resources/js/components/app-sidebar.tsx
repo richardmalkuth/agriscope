@@ -30,6 +30,7 @@ import { index as customers } from '@/routes/customers';
 import { index as members } from '@/routes/access-reviews';
 import { index as growers } from '@/routes/growers';
 import { index as sites } from '@/routes/operational-sites';
+import { index as productCatalog } from '@/routes/product-catalog';
 import { audit } from '@/routes/organizations';
 import { index as organizations } from '@/routes/platform/organizations';
 import { index as users } from '@/routes/platform/users';
@@ -80,6 +81,13 @@ export function AppSidebar() {
 
     const organizationNavItems: NavItem[] = [];
     if (activeId !== null) {
+        if (administration.canManageProductCatalog) {
+            organizationNavItems.push({
+                title: 'Product catalog',
+                href: productCatalog(activeId),
+                icon: BookOpen,
+            });
+        }
         if (administration.canManageMembers) {
             organizationNavItems.push({
                 title: 'Manage members',

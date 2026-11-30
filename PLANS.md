@@ -55,7 +55,7 @@ Planned work:
 
 - Customers, contacts, customer portal memberships, and invitation workflow.
 - Extend the Operational Site directory with grower ownership and text codes. Classify each site as a Farm or Packing Facility.
-- Support one-to-one farm–facility pairs in the MVP. Test two distinct pairs under one grower, preservation of leading zeros, and rejection of duplicate, cross-grower, and cross-organization pairings.
+- Support shared packing facilities and multiple facilities per farm. Test independent text codes, exact workbook lookups, and grower and organization boundaries.
 - Manage many-to-many Customer–Grower assignments within each organization. Keep individual customer users’ Operational Site restrictions. Defer Production Units (Farm Blocks) and Production Cycles beyond the MVP.
 - Policy-scoped list/detail/create/update/archive workflows.
 - Give the fictional banana demo organization a Farm that reports cacao harvests in kilograms.
@@ -74,9 +74,9 @@ Planned work:
 
 - Support week, period, and quarter filters within an ISO week-year. Aggregate weeks 1–52 into 13 consecutive four-week periods. Test the week 4/5 period boundary, the W12/13, W24/25, and W36/37 quarter boundaries, and ISO weeks that cross calendar years. Verify that a valid week 53 contributes once to Period 13 and Q4 of its ISO week-year and that the following week starts Period 1 and Q1 of the next ISO week-year.
 - Production metric definitions, production records, values, units, and stable natural keys.
-- Support manual entry and Excel import for estimated, ordered, and produced boxes per Farm, Commodity, ISO week-year and week number, specification, and grade.
+- Support manual entry and Excel import for produced boxes per Farm, Commodity, ISO week-year and week number, specification, and grade.
 - Use the same production entry workflow to record one weekly cacao harvest in kilograms.
-- One versioned weekly workbook template and export with columns for Estimated Boxes, Ordered Boxes, and Produced Boxes on each row.
+- Provide a dedicated Weekly Production upload page with its own permission and Download empty template action for the selected farm and ISO week. Accept exactly one worksheet per upload. Finalize the single-sheet template with the owner before implementing the production importer. Map Quantity (column I) to Produced Boxes. Estimated Boxes and Ordered Boxes are deferred.
 - Private upload, schema validation, protected context, row normalization, preview, confirmation, and queued chunk processing.
 - `import_runs`, attempts, row results, checkpoints, checksums, idempotency keys, and source linkage.
 - Give authorized organization users an Integration Monitor scoped to their permitted imports, with queued/processing/completed/partial/failed states, progress, reasons, duration, and retry history. Retain processing history, including row counts, for 90 days.
@@ -93,9 +93,7 @@ Exit criteria:
 - Upload identical rows 8 and 23 for one weekly record. Verify the preview warns and lists both row numbers, and the encoder can correct the workbook before confirming. No duplicate quantity is written.
 - Preview 100 new weekly rows with two unknown grades. Confirming applies 98 rows and the Integration Monitor reports a partially completed run with both rejection reasons. After the encoder corrects the grades in the same workbook, preview and confirm again: apply the two corrected rows, skip the 98 unchanged rows, and verify 100 production records in total.
 - For one Farm, Banana commodity, and ISO reporting week, import three rows: specification X/grade A, X/B, and Y/A. Verify all three contribute once to the weekly total in boxes. A repeated X/A row in the workbook is flagged as a duplicate. A later confirmed correction to X/A updates only that row.
-- Give each specification-and-grade combination distinct estimates, orders, and actuals. Verify the confirmed imports preserve each quantity and that weekly estimates, orders, and actuals each reconcile separately.
-- Confirm a workbook containing an estimate, then fill in ordered and produced boxes in that workbook and upload it again. The preview identifies the existing weekly row, and confirmation updates that row exactly once.
-- Check blank and zero handling for each quantity. A blank on first import stays unset. After recording 40 boxes, a blank on re-upload preserves 40. Entering `0` previews a change from 40 to 0 and records zero only after confirmation.
+- Check blank and zero handling for Produced Boxes. A blank on first import stays unset. After recording 40 boxes, a blank on re-upload preserves 40. Entering `0` previews a change from 40 to 0 and records zero only after confirmation.
 - An interrupted import resumes/retries from recorded state.
 - Exercise preview, confirmation, and queued processing with a fictional weekly workbook containing 5,000 data rows. Record workbook size, peak worker memory, and elapsed time to inform upload limits.
 - Import monitor and artifacts cannot be accessed across organization/customer/operational-site boundaries.
@@ -106,6 +104,7 @@ Objective: demonstrate field-quality workflow from template to verified correcti
 
 Planned work:
 
+- Provide a dedicated Pre-departure Inspection upload page with its own permission and single-sheet sampling template. Test with separate production and inspection uploaders: each can complete their assigned workflow, and direct requests to the other workflow are denied. Verify that each upload rejects the other workflow’s template. Use both historical inspection layouts as references for the same pre-departure inspection at the paired Packing Facility. Test fresh empty template downloads, extra-sheet rejection, repeated box codes, mismatched farm/week, and all-or-nothing confirmation. Test that retries and corrections preserve one weekly inspection with multiple sample rows. Reconcile weekly sample coverage alongside the production import while keeping receipt and inspection quantities separate.
 - Versioned templates, sections, items, response types, weights, thresholds, and publish lifecycle.
 - Calculate a 0–100 weighted average from applicable scored questions, excluding “not applicable” answers and their weights. Pass at 80 or above unless any critical finding forces a fail; retain the numeric score.
 - Inspection execution at an Operational Site with immutable template-version history.

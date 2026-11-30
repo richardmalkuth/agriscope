@@ -1,29 +1,41 @@
 import { Form, Head, Link } from '@inertiajs/react';
+import { useState } from 'react';
 import Heading from '@/components/heading';
-import PairedFarmSelect from '@/components/paired-farm-select';
-import type { CodedRecord } from '@/components/paired-farm-select';
+import InputError from '@/components/input-error';
+import FacilityCodeFields from '@/components/facility-code-fields';
+import type { CodedRecord } from '@/types';
+import DirectoryTable from '@/components/directory-table';
 import { Button } from '@/components/ui/button';
-import { index, show, edit, updatePair } from '@/routes/operational-sites';
+import { Label } from '@/components/ui/label';
+import { index, show, edit } from '@/routes/operational-sites';
+import { save, remove } from '@/routes/operational-sites/assignments';
 
+type Assignment = CodedRecord & {
+    pivot: {
+        packing_house_code: string | null;
+        production_ph_code: string | null;
+    };
+};
 type Props = {
     organization: { id: number; name: string };
     site: CodedRecord & { type: { name: string }; grower: CodedRecord };
-    pairedSite: CodedRecord | null;
+    assignments: Assignment[];
     availableFarms: CodedRecord[];
 };
-
 export default function OperationalSite({
     organization,
     site,
-    pairedSite,
+    assignments,
     availableFarms,
 }: Props) {
+    const [farmId, setFarmId] = useState('');
     const facility = site.type.name === 'Packing Facility';
+    const selected = assignments.find((f) => String(f.id) === farmId);
     return (
-        <main className="max-w-2xl space-y-6 p-6">
+        <main className="max-w-4xl space-y-6 p-6">
             <Head title={site.name} />
             <Heading title={site.name} description={organization.name} />
-            <dl className="grid grid-cols-[auto_1fr] gap-x-4 gap-y-2">
+            <dl className="grid grid-cols-[auto_1fr] gap-2">
                 <dt>Grower</dt>
                 <dd>
                     {site.grower.code} · {site.grower.name}
@@ -32,40 +44,87 @@ export default function OperationalSite({
                 <dd>{site.type.name}</dd>
                 <dt>Site code</dt>
                 <dd>{site.code}</dd>
-                <dt>{facility ? 'Paired farm' : 'Paired packing facility'}</dt>
-                <dd>
-                    {pairedSite ? (
-                        <Link
-                            className="underline"
-                            href={show([organization.id, pairedSite.id])}
-                        >
-                            {pairedSite.name}
-                        </Link>
-                    ) : (
-                        'Awaiting packing facility'
-                    )}
-                </dd>
             </dl>
             <Button asChild variant="outline">
                 <Link href={edit([organization.id, site.id])}>
                     Edit Operational Site
                 </Link>
             </Button>
+            <DirectoryTable
+                label="Site assignments"
+                columns={[
+                    facility ? 'Assigned farm' : 'Packing facility',
+                    'Packing House Code (O)',
+                    'Production PH Code (Q)',
+                    ...(facility ? ['Actions'] : []),
+                ]}
+                empty={assignments.length ? undefined : 'No assignments yet.'}
+            >
+                {assignments.map((row) => (
+                    <tr key={row.id}>
+                        <td>
+                            <Link
+                                className="underline"
+                                href={show([organization.id, row.id])}
+                            >
+                                {row.code} · {row.name}
+                            </Link>
+                        </td>
+                        <td>{row.pivot.packing_house_code ?? '—'}</td>
+                        <td>{row.pivot.production_ph_code ?? '—'}</td>
+                        {facility && (
+                            <td>
+                                <Form
+                                    {...remove.form([
+                                        organization.id,
+                                        site.id,
+                                        row.id,
+                                    ])}
+                                >
+                                    <Button variant="outline" size="sm">
+                                        Remove assignment
+                                    </Button>
+                                </Form>
+                            </td>
+                        )}
+                    </tr>
+                ))}
+            </DirectoryTable>
             {facility && availableFarms.length > 0 && (
                 <Form
-                    key={pairedSite?.id}
-                    {...updatePair.form([organization.id, site.id])}
-                    className="grid gap-2"
+                    {...save.form([organization.id, site.id])}
+                    className="grid max-w-md gap-2"
                 >
-                    {({ processing, errors }) => (
+                    {({ errors, processing }) => (
                         <>
-                            <PairedFarmSelect
-                                current={pairedSite ?? undefined}
-                                farms={availableFarms}
-                                error={errors.paired_farm_id}
+                            <Label htmlFor="farm_id">
+                                Add or edit farm assignment
+                            </Label>
+                            <select
+                                name="farm_id"
+                                id="farm_id"
+                                required
+                                value={farmId}
+                                onChange={(e) => setFarmId(e.target.value)}
+                                className="rounded-md border bg-background p-2"
+                            >
+                                <option value="" disabled>
+                                    Select a farm
+                                </option>
+                                {availableFarms.map((f) => (
+                                    <option key={f.id} value={f.id}>
+                                        {f.code} · {f.name}
+                                    </option>
+                                ))}
+                            </select>
+                            <InputError message={errors.farm_id} />
+                            <FacilityCodeFields
+                                key={farmId}
+                                site={selected?.pivot}
+                                errors={errors}
                             />
-                            <Button disabled={processing} className="w-fit">
-                                Save paired farm
+                            <Button className="w-fit" disabled={processing}>
+                                Save assignment
                             </Button>
                         </>
                     )}

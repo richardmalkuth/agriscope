@@ -6,7 +6,7 @@ import DirectoryTable, {
     DirectoryPagination,
 } from '@/components/directory-table';
 import type { DirectoryPage } from '@/components/directory-table';
-import type { CodedRecord } from '@/components/paired-farm-select';
+import type { CodedRecord } from '@/types';
 import { create, edit, show } from '@/routes/customers';
 type Props = {
     organization: { id: number; name: string };
