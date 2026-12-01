@@ -3,6 +3,7 @@
 namespace Modules\Production\Http\Controllers;
 
 use App\Actions\ReportingCalendar;
+use App\Actions\VerifySensitiveActionCode;
 use App\Models\OperationalSite;
 use App\Models\Organization;
 use Illuminate\Http\RedirectResponse;
@@ -13,8 +14,6 @@ use Illuminate\Support\Facades\Gate;
 use Illuminate\Validation\ValidationException;
 use Inertia\Inertia;
 use Inertia\Response;
-use Laravel\Fortify\Contracts\TwoFactorAuthenticationProvider;
-use Laravel\Fortify\Fortify;
 use Modules\Production\Actions\WeeklyProductionQuery;
 use Symfony\Component\HttpFoundation\StreamedResponse;
 
@@ -72,19 +71,16 @@ class WeeklyFarmReportController
         ]);
     }
 
-    public function download(Request $request, int $organizationId, TwoFactorAuthenticationProvider $provider): RedirectResponse|StreamedResponse
+    public function download(Request $request, int $organizationId, VerifySensitiveActionCode $verification): RedirectResponse|StreamedResponse
     {
         $org = $this->organization($request, $organizationId);
         Gate::authorize('exportWeeklyProduction', $org);
         $selection = $this->selection($request, $org);
         ['farm' => $farm,'year' => $year,'week' => $week] = $selection;
         $user = $request->user();
-        if ($user->hasEnabledTwoFactorAuthentication()) {
-            $code = $request->input('authenticator_code');
-            if (! is_string($code) || ! preg_match('/^[0-9]{6}$/D', $code) || ! $provider->verify(Fortify::currentEncrypter()->decrypt($user->two_factor_secret), $code)) {
-                return to_route('production.report.show', ['organizationId' => $organizationId, 'farm_id' => $farm->id, 'year' => $year, 'week' => $week])
-                    ->withErrors(['authenticator_code' => 'Enter a fresh six-digit code from your authenticator.']);
-            }
+        if (! $verification->allows($user, $request->input('authenticator_code'))) {
+            return to_route('production.report.show', ['organizationId' => $organizationId, 'farm_id' => $farm->id, 'year' => $year, 'week' => $week])
+                ->withErrors(['authenticator_code' => 'Enter a fresh six-digit code from your authenticator.']);
         }
         $rows = $this->rows($org, $year, $week, $farm->id);
         DB::table('audit_events')->insert(['organization_id' => $org->id, 'user_id' => $user->id, 'action' => 'production.weekly_report_exported', 'occurred_at' => now(),

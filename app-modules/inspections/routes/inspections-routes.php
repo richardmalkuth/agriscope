@@ -1,6 +1,7 @@
 <?php
 
 use Illuminate\Support\Facades\Route;
+use Modules\Inspections\Http\Controllers\CompletionPhotoController;
 use Modules\Inspections\Http\Controllers\CorrectiveTaskController;
 use Modules\Inspections\Http\Controllers\OperationalIssueController;
 use Modules\Inspections\Http\Controllers\PortalTaskController;
@@ -17,6 +18,8 @@ Route::middleware(['web', 'auth', 'verified', RequireInspectionAccess::class])
         Route::get('from-feedback/{feedbackId}', [OperationalIssueController::class, 'create'])->whereNumber('feedbackId')->name('feedback.create');
         Route::post('from-feedback/{feedbackId}', [OperationalIssueController::class, 'store'])->whereNumber('feedbackId')->name('feedback.store');
         Route::get('{issueId}', [OperationalIssueController::class, 'show'])->name('show');
+        Route::post('{issueId}/history/{eventId}/completion-photo', [CompletionPhotoController::class, 'show'])
+            ->whereNumber('eventId')->middleware('throttle:6,1')->name('completion-photo');
         Route::get('{issueId}/tasks/create', [CorrectiveTaskController::class, 'create'])->name('tasks.create');
         Route::post('{issueId}/tasks', [CorrectiveTaskController::class, 'store'])->name('tasks.store');
         Route::prefix('{issueId}/tasks/{taskId}/publications')->name('tasks.publications.')->controller(TaskPublicationController::class)->group(function () {

@@ -1,11 +1,11 @@
-import { Form, Head, Link } from '@inertiajs/react';
+import { Form, Head, Link, usePage } from '@inertiajs/react';
 import { useState } from 'react';
 import Heading from '@/components/heading';
 import InputError from '@/components/input-error';
 import { Button } from '@/components/ui/button';
 import { Label } from '@/components/ui/label';
 import { show as feedback } from '@/routes/staff-feedback';
-import { index } from '@/routes/issues';
+import { completionPhoto, index } from '@/routes/issues';
 import { index as publications } from '@/routes/issues/tasks/publications';
 import { create, transition } from '@/routes/issues/tasks';
 import type { CodedRecord } from '@/types';
@@ -31,6 +31,7 @@ type Issue = {
 type Event = {
     id: number;
     occurred_at: string;
+    photo_event_id: number | null;
     actor: string | null;
     action: string;
     details: {
@@ -111,6 +112,27 @@ function TransitionForm({
                             />
                         </>
                     )}
+                    {status === 'Pending Verification' && (
+                        <>
+                            <Label htmlFor={`photo-${task.id}`}>
+                                Completion photo (optional)
+                            </Label>
+                            <input
+                                type="file"
+                                name="photo"
+                                id={`photo-${task.id}`}
+                                accept="image/jpeg,image/png"
+                                aria-describedby={`photo-help-${task.id}`}
+                            />
+                            <p
+                                id={`photo-help-${task.id}`}
+                                className="text-sm text-muted-foreground"
+                            >
+                                JPEG or PNG, up to 2 MB.
+                            </p>
+                            <InputError message={errors.photo} />
+                        </>
+                    )}
                     <InputError
                         message={
                             errors.note || errors.status || errors.revision
@@ -130,14 +152,19 @@ export default function IssuesShow({
     issue,
     canAssign,
     sourceFeedbackId,
+    csrfToken,
+    requiresPhotoCode,
     history,
 }: {
     organizationId: number;
     issue: Issue;
     canAssign: boolean;
     sourceFeedbackId: number | null;
+    csrfToken: string;
+    requiresPhotoCode: boolean;
     history: Event[];
 }) {
+    const { errors } = usePage().props;
     return (
         <main className="max-w-3xl space-y-6 p-6">
             <Head title={`Operational issue #${issue.id}`} />
@@ -234,6 +261,54 @@ export default function IssuesShow({
                                 <p className="whitespace-pre-wrap">
                                     {event.details.note}
                                 </p>
+                            )}
+                            {event.photo_event_id && (
+                                <form
+                                    {...completionPhoto.form([
+                                        organizationId,
+                                        issue.id,
+                                        event.photo_event_id,
+                                    ])}
+                                    className="grid max-w-sm gap-2"
+                                >
+                                    <input
+                                        type="hidden"
+                                        name="_token"
+                                        value={csrfToken}
+                                    />
+                                    {requiresPhotoCode && (
+                                        <>
+                                            <Label htmlFor={`code-${event.id}`}>
+                                                Authenticator code
+                                            </Label>
+                                            <input
+                                                className="rounded-md border p-2"
+                                                id={`code-${event.id}`}
+                                                name="authenticator_code"
+                                                type="text"
+                                                inputMode="numeric"
+                                                autoComplete="one-time-code"
+                                                pattern="[0-9]{6}"
+                                                maxLength={6}
+                                                required
+                                            />
+                                            <InputError
+                                                message={
+                                                    errors[
+                                                        `photo_code_${event.id}`
+                                                    ]
+                                                }
+                                            />
+                                        </>
+                                    )}
+                                    <Button
+                                        type="submit"
+                                        variant="outline"
+                                        className="w-fit"
+                                    >
+                                        Open completion photo
+                                    </Button>
+                                </form>
                             )}
                         </li>
                     ))}

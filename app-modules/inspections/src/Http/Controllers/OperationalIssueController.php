@@ -87,8 +87,9 @@ class OperationalIssueController
         $actor = $request->user();
         $issue->tasks->each(fn (CorrectiveTask $task) => $task->setAttribute('next_statuses', $task->nextStatuses($actor)));
         $history = DB::table('audit_events as event')->leftJoin('users', 'users.id', '=', 'event.user_id')
+            ->leftJoin('task_completion_photos as photos', 'photos.audit_event_id', '=', 'event.id')
             ->where('event.organization_id', $organizationId)->where('event.operational_issue_id', $issueId)
-            ->orderByDesc('event.id')->get(['event.id', 'event.occurred_at', 'event.action', 'event.details', 'users.name as actor'])
+            ->orderByDesc('event.id')->get(['event.id', 'event.occurred_at', 'event.action', 'event.details', 'users.name as actor', 'photos.audit_event_id as photo_event_id'])
             ->map(function (object $event) {
                 $event->details = json_decode($event->details, true, flags: JSON_THROW_ON_ERROR);
 
@@ -96,6 +97,7 @@ class OperationalIssueController
             });
 
         return Inertia::render('issues-show', ['organizationId' => $organizationId, 'issue' => $issue, 'history' => $history, 'sourceFeedbackId' => $sourceFeedbackId,
+            'requiresPhotoCode' => $actor->hasEnabledTwoFactorAuthentication(), 'csrfToken' => $request->session()->token(),
             'canAssign' => $actor->hasSystemAccess() || $actor->can('inspection.manage-tasks')]);
     }
 }

@@ -36,9 +36,9 @@ class OperationalIssue extends Model
     }
 
     /** @param array<string,int|string|null> $details */
-    public function audit(User $actor, string $action, array $details = []): void
+    public function audit(User $actor, string $action, array $details = []): int
     {
-        DB::table('audit_events')->insert(['organization_id' => $this->organization_id, 'operational_issue_id' => $this->id,
+        return DB::table('audit_events')->insertGetId(['organization_id' => $this->organization_id, 'operational_issue_id' => $this->id,
             'user_id' => $actor->id, 'action' => $action, 'occurred_at' => now(), 'details' => json_encode($details, JSON_THROW_ON_ERROR)]);
     }
 }

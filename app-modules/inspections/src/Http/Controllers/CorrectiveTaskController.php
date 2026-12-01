@@ -6,7 +6,9 @@ use App\Models\User;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
+use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Storage;
 use Illuminate\Validation\Rule;
 use Illuminate\Validation\ValidationException;
 use Inertia\Inertia;
@@ -99,6 +101,7 @@ class CorrectiveTaskController
             $allowed = $task->nextStatuses($actor);
             abort_if($allowed === [], 403);
             $data = $request->validate(['status' => ['required', Rule::in($allowed)], 'revision' => ['required', 'integer'],
+                'photo' => ['bail', 'nullable', 'prohibited_unless:status,Pending Verification', 'file', 'max:2048', 'image', 'mimetypes:image/jpeg,image/png', 'dimensions:min_width=1,min_height=1'],
                 'note' => ['required_if:status,Pending Verification,Reopened', 'nullable', 'string', 'max:4000']]);
             if ($task->revision !== (int) $data['revision']) {
                 throw ValidationException::withMessages(['revision' => 'This task changed. Refresh the issue before continuing.']);
@@ -107,7 +110,20 @@ class CorrectiveTaskController
             $task->status = $data['status'];
             $task->revision++;
             $task->save();
-            $issue->audit($actor, 'corrective_task.transitioned', ['task_id' => $task->id, 'from' => $previous, 'to' => $task->status, 'note' => $data['note'] ?? null]);
+            $eventId = $issue->audit($actor, 'corrective_task.transitioned', ['task_id' => $task->id, 'from' => $previous, 'to' => $task->status, 'note' => $data['note'] ?? null]);
+            $photo = $data['photo'] ?? null;
+            if ($photo instanceof UploadedFile) {
+                $disk = Storage::disk('local');
+                $directory = "organizations/{$issue->organization_id}/corrective-tasks/{$task->id}";
+                $path = $directory.'/'.$photo->hashName();
+                DB::afterRollBack(fn () => $disk->delete($path));
+                if ($disk->putFileAs($directory, $photo, $photo->hashName(), 'private') === false) {
+                    throw ValidationException::withMessages(['photo' => 'Could not save the photo. Please try again.']);
+                }
+                DB::table('task_completion_photos')->insert([
+                    'audit_event_id' => $eventId, 'path' => $path, 'mime_type' => $photo->getMimeType(), 'size_bytes' => $photo->getSize(),
+                ]);
+            }
         });
 
         return to_route('issues.show', [$organizationId, $issueId]);
