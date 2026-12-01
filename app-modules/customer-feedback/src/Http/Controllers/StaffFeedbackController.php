@@ -38,12 +38,23 @@ class StaffFeedbackController
     {
         $org = $this->organization($request, $organizationId);
 
+        $record = DeliveryFeedback::forOrganization($org)->findOrFail($feedbackId, DeliveryFeedback::DETAIL_FIELDS);
+        $canRespond = Gate::allows('respondToFeedback', $org);
         $canViewIssues = Gate::allows('viewOperationalIssues', $org);
         $linkedIssueId = $canViewIssues ? OperationalIssue::where('organization_id', $organizationId)->where('source_feedback_id', $feedbackId)->value('id') : null;
 
-        return Inertia::render('feedback-show', ['organizationId' => $org->id, 'customer' => null, 'linkedIssueId' => $linkedIssueId, 'canCreateIssue' => $canViewIssues && ($request->user()->hasSystemAccess() || $request->user()->can('inspection.work')),
-            'canRespond' => Gate::allows('respondToFeedback', $org),
-            'record' => DeliveryFeedback::forOrganization($org)->findOrFail($feedbackId, DeliveryFeedback::DETAIL_FIELDS)]);
+        $canCreateIssue = $canViewIssues && ($request->user()->hasSystemAccess() || $request->user()->can('inspection.work'));
+        $guide = HelpArticleVersion::published(HelpArticleVersion::STAFF_GUIDE, 'staff')->first();
+
+        return Inertia::render('feedback-show', [
+            'organizationId' => $org->id, 'customer' => null, 'record' => $record,
+            'linkedIssueId' => $linkedIssueId, 'canCreateIssue' => $canCreateIssue, 'canRespond' => $canRespond,
+            'helpSections' => $guide?->visibleSections([
+                'respond' => $canRespond && $record->responded_at === null,
+                'link' => $canCreateIssue && $linkedIssueId === null,
+                'issues' => $linkedIssueId !== null,
+            ])->select(['anchor', 'heading']) ?? [],
+        ]);
     }
 
     public function respond(Request $request, int $organizationId, int $feedbackId): RedirectResponse

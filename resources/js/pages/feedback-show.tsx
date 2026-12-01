@@ -1,4 +1,5 @@
 import { Form, Head, Link } from '@inertiajs/react';
+import PageHelp, { type HelpLink } from '@/components/page-help';
 import Heading from '@/components/heading';
 import InputError from '@/components/input-error';
 import { Button } from '@/components/ui/button';
@@ -15,6 +16,7 @@ export default function FeedbackShow({
     canRespond,
     linkedIssueId,
     canCreateIssue,
+    helpSections = [],
 }: {
     organizationId: number;
     customer: FeedbackCustomer | null;
@@ -22,6 +24,7 @@ export default function FeedbackShow({
     canRespond: boolean;
     linkedIssueId?: number | null;
     canCreateIssue?: boolean;
+    helpSections?: HelpLink[];
 }) {
     const title = `Delivery feedback #${record.id}`;
     return (
@@ -104,6 +107,12 @@ export default function FeedbackShow({
                 </Form>
             ) : (
                 <p>Awaiting staff response.</p>
+            )}
+            {!customer && (
+                <PageHelp
+                    sections={helpSections}
+                    organizationId={organizationId}
+                />
             )}
             <Link
                 className="underline"

@@ -1,5 +1,6 @@
 import { Head, Link } from '@inertiajs/react';
-import { customer as customerGuide, staff as guide } from '@/routes/help';
+import { staff as guide } from '@/routes/help';
+import PageHelp, { type HelpLink } from '@/components/page-help';
 import Heading from '@/components/heading';
 import { Button } from '@/components/ui/button';
 import DirectoryTable, {
@@ -21,7 +22,7 @@ export default function FeedbackIndex({
     customer: FeedbackCustomer | null;
     canSubmit: boolean;
     hasStaffGuide?: boolean;
-    helpSections?: { anchor: string; heading: string }[];
+    helpSections?: HelpLink[];
     records: DirectoryPage<FeedbackRow>;
 }) {
     return (
@@ -40,25 +41,12 @@ export default function FeedbackIndex({
                     </Link>
                 </Button>
             )}
-            {customer && helpSections.length > 0 && (
-                <nav aria-label="Help for this page">
-                    <h2 className="font-semibold">Help for this page</h2>
-                    <ul>
-                        {helpSections.map((section) => (
-                            <li key={section.anchor}>
-                                <Link
-                                    className="underline"
-                                    href={customerGuide(
-                                        [organizationId, customer.id],
-                                        { query: { section: section.anchor } },
-                                    )}
-                                >
-                                    {section.heading}
-                                </Link>
-                            </li>
-                        ))}
-                    </ul>
-                </nav>
+            {customer && (
+                <PageHelp
+                    sections={helpSections}
+                    organizationId={organizationId}
+                    customerId={customer.id}
+                />
             )}
             {hasStaffGuide && (
                 <Link className="block underline" href={guide(organizationId)}>

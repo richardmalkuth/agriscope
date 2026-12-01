@@ -3,6 +3,7 @@
 use App\Actions\ConfigureOrganizationRoles;
 use App\Models\Customer;
 use App\Models\Grower;
+use App\Models\HelpArticleVersion;
 use App\Models\OperationalSite;
 use App\Models\Organization;
 use App\Models\User;
@@ -132,4 +133,34 @@ test('linking requires both enabled workflows and access to the source feedback 
     $this->post(route('issues.feedback.store', [$otherOrg, $id]))->assertNotFound();
     $this->get(route('issues.feedback.create', [$otherOrg, $id]))->assertNotFound();
     expect(DB::table('operational_issues')->count())->toBe(0);
+});
+
+test('staff feedback help follows publication, report state and workflow permissions', function () {
+    $this->post(route('portal-feedback.store', $this->portal), $this->payload)->assertSessionHasNoErrors();
+    $params = [$this->org, DB::table('customer_feedback')->sole()->id];
+    $page = route('staff-feedback.show', $params);
+    $this->actingAs($this->staff)->get($page)->assertInertia(fn (AssertableInertia $p) => $p->has('helpSections', 0));
+    $guide = HelpArticleVersion::where('slug', HelpArticleVersion::STAFF_GUIDE)->sole();
+    $guide->forceFill(['published_at' => now()])->save();
+    $this->get($page)->assertInertia(fn (AssertableInertia $p) => $p->has('helpSections', 1)->where('helpSections.0.heading', 'Respond to the customer'));
+    $this->org->forceFill(['enabled_workflows' => ['inspection', 'customer-feedback']])->save();
+    $this->get($page)->assertInertia(fn (AssertableInertia $p) => $p->has('helpSections', 2)->where('helpSections.1.heading', 'Create a linked operational issue'));
+    $responder = User::factory()->create();
+    $responder->organizations()->attach($this->org);
+    setPermissionsTeamId($this->org->id);
+    $responder->givePermissionTo('customer-feedback.view', 'customer-feedback.respond', 'inspection.view');
+    $this->actingAs($responder)->get($page)->assertInertia(fn (AssertableInertia $p) => $p->has('helpSections', 1)->where('helpSections.0.anchor', 'section-2'));
+    $this->get(route('help.staff', [$this->org, 'section' => 'section-3']))->assertNotFound();
+    $this->actingAs($this->staff);
+    $this->post(route('staff-feedback.respond', $params), ['response' => 'We are checking the delivery.'])->assertSessionHasNoErrors();
+    $this->get($page)->assertInertia(fn (AssertableInertia $p) => $p->has('helpSections', 1)->where('helpSections.0.anchor', 'section-3'));
+    $this->post(route('issues.feedback.store', $params), $this->payload + ['severity' => 'High', 'category' => 'Handling'])->assertSessionHasNoErrors();
+    $this->get($page)->assertInertia(fn (AssertableInertia $p) => $p->has('helpSections', 1)->where('helpSections.0.heading', 'Find the operational issue')->where('helpSections.0.anchor', 'section-4'));
+    $saved = route('help.staff', [$this->org, 'section' => 'section-4']);
+    $this->actingAs($responder)->get($page)->assertInertia(fn (AssertableInertia $p) => $p->has('helpSections', 1)->where('helpSections.0.anchor', 'section-4'));
+    $this->get($saved)->assertInertia(fn (AssertableInertia $p) => $p->has('sections', 1)->where('sections.0.heading', 'Find the operational issue'));
+    $this->org->forceFill(['enabled_workflows' => ['customer-feedback']])->save();
+    $this->get($page)->assertInertia(fn (AssertableInertia $p) => $p->has('helpSections', 0));
+    $this->get($saved)->assertNotFound();
+    $this->get(route('help.staff', [$this->org, 'section' => 'section-3']))->assertNotFound();
 });
