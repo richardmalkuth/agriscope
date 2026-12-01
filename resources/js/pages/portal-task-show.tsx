@@ -1,16 +1,23 @@
 import { Head, Link } from '@inertiajs/react';
 import Heading from '@/components/heading';
-import { index } from '@/routes/portal-tasks';
+import CompletionPhotoForm from '@/components/completion-photo-form';
+import { photo, index } from '@/routes/portal-tasks';
 import type { PublishedTask } from '@/types/published-task';
 
 export default function PortalTaskShow({
     organizationId,
     customerId,
     task,
+    photoIds,
+    csrfToken,
+    requiresPhotoCode,
 }: {
     organizationId: number;
     customerId: number;
     task: PublishedTask;
+    photoIds: number[];
+    csrfToken: string;
+    requiresPhotoCode: boolean;
 }) {
     return (
         <main className="max-w-2xl space-y-6 p-6">
@@ -26,6 +33,26 @@ export default function PortalTaskShow({
             <p>
                 Due {task.due_date} · {task.status}
             </p>
+            {photoIds.length > 0 && (
+                <section className="space-y-3">
+                    <Heading variant="small" title="Completion photos" />
+                    {photoIds.map((id) => (
+                        <CompletionPhotoForm
+                            key={id}
+                            eventId={id}
+                            label={`Open photo #${id}`}
+                            action={photo.url([
+                                organizationId,
+                                customerId,
+                                task.id,
+                                id,
+                            ])}
+                            csrfToken={csrfToken}
+                            requiresCode={requiresPhotoCode}
+                        />
+                    ))}
+                </section>
+            )}
         </main>
     );
 }

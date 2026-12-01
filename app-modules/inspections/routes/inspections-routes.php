@@ -4,6 +4,7 @@ use Illuminate\Support\Facades\Route;
 use Modules\Inspections\Http\Controllers\CompletionPhotoController;
 use Modules\Inspections\Http\Controllers\CorrectiveTaskController;
 use Modules\Inspections\Http\Controllers\OperationalIssueController;
+use Modules\Inspections\Http\Controllers\PhotoPublicationController;
 use Modules\Inspections\Http\Controllers\PortalTaskController;
 use Modules\Inspections\Http\Controllers\TaskPublicationController;
 use Modules\Inspections\Http\Middleware\RequireInspectionAccess;
@@ -20,6 +21,10 @@ Route::middleware(['web', 'auth', 'verified', RequireInspectionAccess::class])
         Route::get('{issueId}', [OperationalIssueController::class, 'show'])->name('show');
         Route::post('{issueId}/history/{eventId}/completion-photo', [CompletionPhotoController::class, 'show'])
             ->whereNumber('eventId')->middleware('throttle:6,1')->name('completion-photo');
+        Route::prefix('{issueId}/history/{eventId}/photo-publications')->whereNumber('eventId')->name('photos.')->controller(PhotoPublicationController::class)->group(function () {
+            Route::get('/', 'index')->name('index');
+            Route::put('{customerId}', 'update')->whereNumber('customerId')->name('update');
+        });
         Route::get('{issueId}/tasks/create', [CorrectiveTaskController::class, 'create'])->name('tasks.create');
         Route::post('{issueId}/tasks', [CorrectiveTaskController::class, 'store'])->name('tasks.store');
         Route::prefix('{issueId}/tasks/{taskId}/publications')->name('tasks.publications.')->controller(TaskPublicationController::class)->group(function () {
@@ -33,5 +38,6 @@ Route::middleware(['web', 'auth', 'verified', RequireInspectionAccess::class])
 Route::middleware(['web', 'auth', 'verified'])->prefix('organizations/{organizationId}/customers/{customerId}/portal/corrective-tasks')
     ->where(['organizationId' => '[0-9]+', 'customerId' => '[0-9]+'])->name('portal-tasks.')->controller(PortalTaskController::class)->group(function () {
         Route::get('/', 'index')->name('index');
+        Route::post('{taskId}/photos/{eventId}', 'photo')->whereNumber(['taskId', 'eventId'])->middleware('throttle:6,1')->name('photo');
         Route::get('{taskId}', 'show')->whereNumber('taskId')->name('show');
     });

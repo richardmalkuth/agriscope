@@ -124,3 +124,62 @@ test('a private photo follows its completion submission through reopening and pu
     $this->org->forceFill(['enabled_workflows' => []])->save();
     $this->post($open)->assertForbidden();
 });
+
+test('a completion photo is explicitly shared per customer and submission, and withdrawal revokes its exact URL', function () {
+    Storage::fake('local');
+    $transition = route('issues.tasks.transition', $this->staffRoute);
+    $this->post($transition, ['revision' => 1, 'status' => 'In Progress']);
+    $bytes = base64_decode('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC0lEQVR42mP8/x8AAwMCAO+/R9sAAAAASUVORK5CYII=');
+    $this->post($transition, ['revision' => 2, 'status' => 'Pending Verification', 'note' => 'Internal evidence', 'photo' => UploadedFile::fake()->createWithContent('packing.png', $bytes)])->assertSessionHasNoErrors();
+    $event = DB::table('task_completion_photos')->sole()->audit_event_id;
+    $review = [$this->org, $this->issue, $event];
+    $share = route('issues.photos.update', [...$review, $this->customer]);
+    $detail = route('portal-tasks.show', [...$this->portal, $this->task]);
+    $open = route('portal-tasks.photo', [...$this->portal, $this->task, $event]);
+    $this->put($share, ['published' => 1])->assertNotFound();
+    foreach ([$this->customer, $this->neighbor] as $customer) {
+        $this->put(route('issues.tasks.publications.publish', [...$this->staffRoute, $customer]))->assertRedirect();
+    }
+    $this->get(route('issues.photos.index', $review))->assertInertia(fn (AssertableInertia $p) => $p->has('customers', 2));
+    $this->put($share, ['published' => 1])->assertRedirect();
+    $this->put($share, ['published' => 1])->assertRedirect();
+    expect(DB::table('audit_events')->where('action', 'completion_photo.published')->count())->toBe(1);
+
+    $this->actingAs($this->viewer)->get($detail)->assertInertia(fn (AssertableInertia $p) => $p->where('photoIds', [$event])->missing('history'));
+    $this->post($open)->assertOk()->assertHeader('Content-Type', 'image/png')->assertStreamedContent($bytes);
+    $this->put($share, ['published' => 0])->assertForbidden();
+    $this->get(route('portal-tasks.show', [$this->org, $this->neighbor, $this->task]))->assertInertia(fn (AssertableInertia $p) => $p->where('photoIds', []));
+    $this->post(route('portal-tasks.photo', [$this->org, $this->neighbor, $this->task, $event]))->assertNotFound();
+    $neighborUser = User::factory()->create();
+    $neighborUser->organizations()->attach($this->org, ['portal_only' => true]);
+    setPermissionsTeamId($this->org->id);
+    $neighborUser->assignRole('Customer Viewer');
+    DB::table('customer_users')->insert(['organization_id' => $this->org->id, 'customer_id' => $this->neighbor->id, 'user_id' => $neighborUser->id, 'role' => 'Customer Viewer', 'site_ids' => json_encode([$this->site->id])]);
+    $this->actingAs($neighborUser)->get(route('portal-tasks.show', [$this->org, $this->neighbor, $this->task]))->assertOk();
+    $this->post($open)->assertNotFound();
+    $this->actingAs($this->viewer);
+    DB::table('customer_users')->where('customer_id', $this->customer->id)->update(['site_ids' => '[]']);
+    $this->post($open)->assertNotFound();
+    DB::table('customer_users')->where('customer_id', $this->customer->id)->update(['site_ids' => json_encode([$this->site->id])]);
+    $reviewer = User::factory()->create();
+    $reviewer->organizations()->attach($this->org);
+    setPermissionsTeamId($this->org->id);
+    $reviewer->assignRole('Operations Manager');
+    $this->actingAs($reviewer)->post($transition, ['revision' => 3, 'status' => 'Reopened', 'note' => 'Submit another photo.'])->assertSessionHasNoErrors();
+    $this->actingAs($this->manager)->post($transition, ['revision' => 4, 'status' => 'In Progress'])->assertSessionHasNoErrors();
+    $this->post($transition, ['revision' => 5, 'status' => 'Pending Verification', 'note' => 'Second check.', 'photo' => UploadedFile::fake()->createWithContent('second.png', $bytes)])->assertSessionHasNoErrors();
+    $secondEvent = DB::table('task_completion_photos')->max('audit_event_id');
+    expect($secondEvent)->not->toBe($event);
+    $this->actingAs($this->viewer)->get($detail)->assertInertia(fn (AssertableInertia $p) => $p->where('photoIds', [$event]));
+    $this->post(route('portal-tasks.photo', [...$this->portal, $this->task, $secondEvent]))->assertNotFound();
+    $this->actingAs($this->manager)->put($share, ['published' => 0])->assertRedirect();
+    $this->actingAs($this->viewer)->post($open)->assertNotFound();
+    $this->get($detail)->assertInertia(fn (AssertableInertia $p) => $p->where('task.id', $this->task->id)->where('photoIds', []));
+    $this->assertDatabaseHas('audit_events', ['operational_issue_id' => $this->issue->id, 'action' => 'completion_photo.withdrawn']);
+
+    $this->actingAs($this->manager)->put($share, ['published' => 1])->assertRedirect();
+    $this->delete(route('issues.tasks.publications.withdraw', $this->publication))->assertRedirect();
+    $this->put(route('issues.tasks.publications.publish', $this->publication))->assertRedirect();
+    $this->actingAs($this->viewer)->post($open)->assertNotFound();
+    $this->assertDatabaseCount('customer_photo_publications', 0);
+});

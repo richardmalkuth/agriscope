@@ -1,5 +1,7 @@
-import { Form, Head, Link, usePage } from '@inertiajs/react';
+import { Form, Head, Link } from '@inertiajs/react';
 import { useState } from 'react';
+import CompletionPhotoForm from '@/components/completion-photo-form';
+import { index as photoPublications } from '@/routes/issues/photos';
 import Heading from '@/components/heading';
 import InputError from '@/components/input-error';
 import { Button } from '@/components/ui/button';
@@ -37,11 +39,31 @@ type Event = {
     details: {
         customer_name?: string;
         task_id?: number;
+        photo_event_id?: number;
         from?: string;
         to?: string;
         note?: string;
     };
 };
+function eventLabel(event: Event) {
+    const { task_id, customer_name, photo_event_id, from, to } = event.details;
+    switch (event.action) {
+        case 'operational_issue.recorded':
+            return 'Issue recorded';
+        case 'corrective_task.assigned':
+            return `Task #${task_id} assigned`;
+        case 'corrective_task.published':
+            return `Task #${task_id} published to ${customer_name}`;
+        case 'corrective_task.withdrawn':
+            return `Task #${task_id} withdrawn from ${customer_name}`;
+        case 'completion_photo.published':
+            return `Photo #${photo_event_id} published to ${customer_name}`;
+        case 'completion_photo.withdrawn':
+            return `Photo #${photo_event_id} withdrawn from ${customer_name}`;
+        default:
+            return `Task #${task_id} · ${from} → ${to}`;
+    }
+}
 const actions: Record<string, string> = {
     'In Progress': 'Start work',
     'Pending Verification': 'Submit for verification',
@@ -164,7 +186,6 @@ export default function IssuesShow({
     requiresPhotoCode: boolean;
     history: Event[];
 }) {
-    const { errors } = usePage().props;
     return (
         <main className="max-w-3xl space-y-6 p-6">
             <Head title={`Operational issue #${issue.id}`} />
@@ -239,20 +260,7 @@ export default function IssuesShow({
                 <ol className="divide-y">
                     {history.map((event) => (
                         <li key={event.id} className="space-y-1 py-2">
-                            <p>
-                                {event.action === 'operational_issue.recorded'
-                                    ? 'Issue recorded'
-                                    : event.action ===
-                                        'corrective_task.published'
-                                      ? `Task #${event.details.task_id} published to ${event.details.customer_name}`
-                                      : event.action ===
-                                          'corrective_task.withdrawn'
-                                        ? `Task #${event.details.task_id} withdrawn from ${event.details.customer_name}`
-                                        : event.action ===
-                                            'corrective_task.assigned'
-                                          ? `Task #${event.details.task_id} assigned`
-                                          : `Task #${event.details.task_id} · ${event.details.from} → ${event.details.to}`}
-                            </p>
+                            <p>{eventLabel(event)}</p>
                             <p className="text-sm text-muted-foreground">
                                 {event.actor ?? 'Former member'} ·{' '}
                                 {new Date(event.occurred_at).toLocaleString()}
@@ -263,52 +271,30 @@ export default function IssuesShow({
                                 </p>
                             )}
                             {event.photo_event_id && (
-                                <form
-                                    {...completionPhoto.form([
-                                        organizationId,
-                                        issue.id,
-                                        event.photo_event_id,
-                                    ])}
-                                    className="grid max-w-sm gap-2"
-                                >
-                                    <input
-                                        type="hidden"
-                                        name="_token"
-                                        value={csrfToken}
+                                <div className="space-y-2">
+                                    <CompletionPhotoForm
+                                        action={completionPhoto.url([
+                                            organizationId,
+                                            issue.id,
+                                            event.id,
+                                        ])}
+                                        eventId={event.id}
+                                        csrfToken={csrfToken}
+                                        requiresCode={requiresPhotoCode}
                                     />
-                                    {requiresPhotoCode && (
-                                        <>
-                                            <Label htmlFor={`code-${event.id}`}>
-                                                Authenticator code
-                                            </Label>
-                                            <input
-                                                className="rounded-md border p-2"
-                                                id={`code-${event.id}`}
-                                                name="authenticator_code"
-                                                type="text"
-                                                inputMode="numeric"
-                                                autoComplete="one-time-code"
-                                                pattern="[0-9]{6}"
-                                                maxLength={6}
-                                                required
-                                            />
-                                            <InputError
-                                                message={
-                                                    errors[
-                                                        `photo_code_${event.id}`
-                                                    ]
-                                                }
-                                            />
-                                        </>
+                                    {canAssign && (
+                                        <Link
+                                            className="underline"
+                                            href={photoPublications([
+                                                organizationId,
+                                                issue.id,
+                                                event.id,
+                                            ])}
+                                        >
+                                            Publish photo
+                                        </Link>
                                     )}
-                                    <Button
-                                        type="submit"
-                                        variant="outline"
-                                        className="w-fit"
-                                    >
-                                        Open completion photo
-                                    </Button>
-                                </form>
+                                </div>
                             )}
                         </li>
                     ))}
