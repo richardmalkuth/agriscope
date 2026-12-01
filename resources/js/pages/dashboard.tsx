@@ -4,6 +4,7 @@ import type { LucideIcon } from 'lucide-react';
 import Heading from '@/components/heading';
 import { Button } from '@/components/ui/button';
 import { Card, CardDescription } from '@/components/ui/card';
+import { index as feedbackInbox } from '@/routes/staff-feedback';
 import { history as productionHistory } from '@/routes/production';
 import { dashboard } from '@/routes';
 import { index as requests } from '@/routes/access-requests';
@@ -128,6 +129,16 @@ export default function Dashboard({
                                                     >
                                                         Weekly production
                                                         history
+                                                    </Link>
+                                                ) : name ===
+                                                  'Customer Feedback' ? (
+                                                    <Link
+                                                        href={feedbackInbox(
+                                                            activeOrganization.id,
+                                                        )}
+                                                        className="underline"
+                                                    >
+                                                        Customer feedback inbox
                                                     </Link>
                                                 ) : (
                                                     name

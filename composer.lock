@@ -4,7 +4,7 @@
         "Read more about it at https://getcomposer.org/doc/01-basic-usage.md#installing-dependencies",
         "This file is @generated automatically"
     ],
-    "content-hash": "0e126701b20cb38bb24b11dc43ca6ecd",
+    "content-hash": "4644895ec168b45b9a5bd2eaffe2cdf6",
     "packages": [
         {
             "name": "bacon/bacon-qr-code",
@@ -3395,6 +3395,39 @@
                 "source": "https://github.com/marc-mabe/php-enum/tree/v4.7.2"
             },
             "time": "2025-09-14T11:18:39+00:00"
+        },
+        {
+            "name": "modules/customer-feedback",
+            "version": "1.0",
+            "dist": {
+                "type": "path",
+                "url": "app-modules/customer-feedback",
+                "reference": "34b158c2db0948860b291ea5c4c440ab7c0d9d8e"
+            },
+            "type": "library",
+            "extra": {
+                "laravel": {
+                    "providers": [
+                        "Modules\\CustomerFeedback\\Providers\\CustomerFeedbackServiceProvider"
+                    ]
+                }
+            },
+            "autoload": {
+                "psr-4": {
+                    "Modules\\CustomerFeedback\\": "src/",
+                    "Modules\\CustomerFeedback\\Tests\\": "tests/",
+                    "Modules\\CustomerFeedback\\Database\\Factories\\": "database/factories/",
+                    "Modules\\CustomerFeedback\\Database\\Seeders\\": "database/seeders/"
+                }
+            },
+            "license": [
+                "MIT"
+            ],
+            "description": "AgriScope customer delivery feedback",
+            "transport-options": {
+                "symlink": true,
+                "relative": true
+            }
         },
         {
             "name": "modules/production",

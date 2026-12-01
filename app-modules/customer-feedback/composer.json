@@ -1,0 +1,24 @@
+{
+    "name": "modules/customer-feedback",
+    "description": "AgriScope customer delivery feedback",
+    "type": "library",
+    "version": "1.0",
+    "license": "MIT",
+    "require": {},
+    "autoload": {
+        "psr-4": {
+            "Modules\\CustomerFeedback\\": "src/",
+            "Modules\\CustomerFeedback\\Tests\\": "tests/",
+            "Modules\\CustomerFeedback\\Database\\Factories\\": "database/factories/",
+            "Modules\\CustomerFeedback\\Database\\Seeders\\": "database/seeders/"
+        }
+    },
+    "minimum-stability": "stable",
+    "extra": {
+        "laravel": {
+            "providers": [
+                "Modules\\CustomerFeedback\\Providers\\CustomerFeedbackServiceProvider"
+            ]
+        }
+    }
+}

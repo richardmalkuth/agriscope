@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers;
 
+use App\Actions\CustomerPortalAccess;
 use App\Models\Customer;
 use App\Models\Organization;
 use App\Models\User;
@@ -127,18 +128,12 @@ class CustomerPortalController extends Controller
     public function show(Request $request, int $organizationId, int $customerId): Response
     {
         $customer = $this->customer($request, $organizationId, $customerId, false);
-        $membership = DB::table('customer_users')->where('customer_id', $customerId)->where('organization_id', $organizationId)
-            ->where('user_id', $request->user()->id)->first();
-        abort_unless($membership && in_array($membership->role, Customer::PORTAL_ROLES, true) && $request->user()->hasRole($membership->role), 404);
-        $sites = $customer->eligibleSites()->whereIn('id', DB::table('customer_site_publications')->select('operational_site_id')
-            ->where('customer_id', $customerId)->where('organization_id', $organizationId)->whereColumn('customer_site_publications.grower_id', 'operational_sites.grower_id'));
-        if ($membership->role !== Customer::ADMINISTRATOR) {
-            $sites->whereKey(json_decode($membership->site_ids, true, flags: JSON_THROW_ON_ERROR));
-        }
+        $access = CustomerPortalAccess::forUser($customer, $request->user());
 
         return Inertia::render('customer-portal', [
-            'customer' => $customer->name, 'role' => $membership->role,
-            'sites' => $sites->orderBy('name')->orderBy('id')->get(['id', 'name', 'code']),
+            'customer' => $customer->name, 'role' => $access->role,
+            'feedbackContext' => in_array('customer-feedback', $customer->organization->enabled_workflows, true) ? ['organizationId' => $organizationId, 'customerId' => $customerId] : null,
+            'sites' => $access->sites()->orderBy('name')->orderBy('id')->get(['id', 'name', 'code']),
         ]);
     }
 

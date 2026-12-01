@@ -21,14 +21,15 @@ class ConfigureOrganizationRoles
             foreach (array_keys(Organization::WORKFLOWS) as $workflow) {
                 $workflowPermissions[] = Permission::findOrCreate($workflow.'.view', 'web');
             }
+            $respond = Permission::findOrCreate('customer-feedback.respond', 'web');
             $entry = Permission::findOrCreate('production.enter', 'web');
             Role::findOrCreate('Data Encoder', 'web')->givePermissionTo($entry, 'production.view');
-            Role::findOrCreate('Operations Manager', 'web')->givePermissionTo($entry, $audit, ...$workflowPermissions);
+            Role::findOrCreate('Operations Manager', 'web')->givePermissionTo($respond, $entry, $audit, ...$workflowPermissions);
             Role::findOrCreate('Viewer', 'web');
             foreach (Customer::PORTAL_ROLES as $role) {
                 Role::findOrCreate($role, 'web');
             }
-            $admin = Role::findOrCreate('Organization Administrator', 'web')->givePermissionTo($entry, $review, $audit, Permission::findOrCreate('customers.manage', 'web'), Permission::findOrCreate('operational-sites.manage', 'web'), ...$workflowPermissions);
+            $admin = Role::findOrCreate('Organization Administrator', 'web')->givePermissionTo($respond, $entry, $review, $audit, Permission::findOrCreate('customers.manage', 'web'), Permission::findOrCreate('operational-sites.manage', 'web'), ...$workflowPermissions);
             if ($firstAdministrator) {
                 $firstAdministrator->organizations()->attach($organization);
                 $firstAdministrator->unsetRelation('roles')->assignRole($admin);

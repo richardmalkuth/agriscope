@@ -3,8 +3,14 @@ includes:
     - vendor/nesbot/carbon/extension.neon
 
 parameters:
+    databaseMigrationsPath:
+        - database/migrations
+        - app-modules/production/database/migrations
+        - app-modules/customer-feedback/database/migrations
     paths:
         - app/
+        - app-modules/customer-feedback/src/
+        - app-modules/customer-feedback/database/migrations/
         - app-modules/production/src/
         - app-modules/production/database/migrations/
         - bootstrap/app.php

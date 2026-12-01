@@ -1,0 +1,61 @@
+<?php
+
+namespace Modules\CustomerFeedback\Http\Controllers;
+
+use App\Models\Organization;
+use Illuminate\Http\RedirectResponse;
+use Illuminate\Http\Request;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Gate;
+use Illuminate\Validation\ValidationException;
+use Inertia\Inertia;
+use Inertia\Response;
+use Modules\CustomerFeedback\Models\DeliveryFeedback;
+
+class StaffFeedbackController
+{
+    private function organization(Request $request, int $organizationId): Organization
+    {
+        $org = $request->attributes->get('activeOrganization');
+        abort_unless($org instanceof Organization && $org->id === $organizationId, 404);
+        Gate::authorize('viewFeedbackInbox', $org);
+
+        return $org;
+    }
+
+    public function index(Request $request, int $organizationId): Response
+    {
+        $org = $this->organization($request, $organizationId);
+
+        return Inertia::render('feedback-index', ['organizationId' => $org->id, 'customer' => null, 'canSubmit' => false,
+            'records' => DeliveryFeedback::forOrganization($org)->latest('id')->simplePaginate(25, DeliveryFeedback::LIST_FIELDS)]);
+    }
+
+    public function show(Request $request, int $organizationId, int $feedbackId): Response
+    {
+        $org = $this->organization($request, $organizationId);
+
+        return Inertia::render('feedback-show', ['organizationId' => $org->id, 'customer' => null, 'canRespond' => Gate::allows('respondToFeedback', $org),
+            'record' => DeliveryFeedback::forOrganization($org)->findOrFail($feedbackId, DeliveryFeedback::DETAIL_FIELDS)]);
+    }
+
+    public function respond(Request $request, int $organizationId, int $feedbackId): RedirectResponse
+    {
+        $org = $this->organization($request, $organizationId);
+        Gate::authorize('respondToFeedback', $org);
+        $data = $request->validate(['response' => ['required', 'string', 'max:4000']]);
+        DB::transaction(function () use ($org, $feedbackId, $data, $request) {
+            $record = DeliveryFeedback::forOrganization($org)->lockForUpdate()->findOrFail($feedbackId);
+            if ($record->responded_at !== null) {
+                throw ValidationException::withMessages(['response' => 'This feedback already has a published response.']);
+            }
+            $record->response = $data['response'];
+            $record->responder()->associate($request->user());
+            $record->responded_at = now();
+            $record->save();
+            $record->audit('customer_feedback.responded', $request->user()->id);
+        });
+
+        return to_route('staff-feedback.show', [$org->id, $feedbackId]);
+    }
+}
