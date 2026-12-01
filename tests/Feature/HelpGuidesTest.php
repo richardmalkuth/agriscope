@@ -119,3 +119,41 @@ test('declining a proposal keeps the live guide and allows a replacement proposa
     $this->put(route('organizations.activate', $foreign))->assertRedirect();
     $this->post($submit, $data)->assertForbidden();
 });
+
+test('search links to the same authorized sections as the guide and respects customer scope', function () {
+    $guide = HelpArticleVersion::where('slug', HelpArticleVersion::CUSTOMER_GUIDE)->sole();
+    $this->actingAs($this->admin)->post(route('platform.help.publish', $guide))->assertRedirect();
+    $this->actingAs($this->viewer)->put(route('organizations.activate', $this->org));
+    $search = $this->portalUrl.'?q=damaged+cartons';
+    $this->get($search)->assertInertia(fn (AssertableInertia $p) => $p->has('results', 0)->has('sections', 0));
+    $this->get($this->portalUrl.'?q=STAFF+response')->assertInertia(fn (AssertableInertia $p) => $p->where('results.0.anchor', 'section-2')->where('results.0.heading', 'Read the staff response')->missing('results.0.body'));
+    $this->get($this->portalUrl)->assertInertia(fn (AssertableInertia $p) => $p->where('sections.0.anchor', 'section-2'));
+    $other = Customer::factory()->for($this->org)->create();
+    $this->get(route('help.customer', [$this->org, $other, 'q' => 'response']))->assertNotFound();
+    $foreign = Organization::factory()->create();
+    $this->get(route('help.customer', [$foreign, $this->customer, 'q' => 'response']))->assertNotFound();
+    $this->get($this->staffUrl.'?q=response')->assertForbidden();
+    setPermissionsTeamId($this->org->id);
+    $this->viewer->assignRole(Customer::ADMINISTRATOR);
+    DB::table('customer_users')->where('user_id', $this->viewer->id)->update(['role' => Customer::ADMINISTRATOR]);
+    $this->get($search)->assertInertia(fn (AssertableInertia $p) => $p->has('results', 1)->where('results.0.anchor', 'section-1')->where('results.0.excerpt', fn (string $text) => str_contains($text, 'cartons were damaged')));
+    $this->org->forceFill(['enabled_workflows' => ['inspection']])->save();
+    $this->get($search)->assertInertia(fn (AssertableInertia $p) => $p->has('results', 0));
+});
+
+test('help search follows the currently published revision for section text and guide titles', function () {
+    $base = HelpArticleVersion::where('slug', HelpArticleVersion::STAFF_GUIDE)->sole();
+    $this->actingAs($this->admin)->post(route('platform.help.publish', $base))->assertRedirect();
+    $this->actingAs($this->staff)->put(route('organizations.activate', $this->org));
+    $sections = array_map(fn ($section) => ['heading' => $section['heading'], 'body' => $section['body']], $base->sections);
+    $sections[0]['body'] = 'Review refrigerated shipments.';
+    $this->post(route('help.revisions.store', $base), ['title' => 'Dispatch handbook', 'sections' => $sections])->assertRedirect();
+    $search = $this->staffUrl.'?q=refrigerated';
+    $this->get($search)->assertInertia(fn (AssertableInertia $p) => $p->has('results', 0));
+    $this->get($this->staffUrl.'?q=handbook')->assertInertia(fn (AssertableInertia $p) => $p->has('results', 0));
+    $revision = HelpArticleVersion::where('slug', $base->slug)->where('version', 2)->sole();
+    $this->actingAs($this->admin)->post(route('platform.help.publish', $revision))->assertRedirect();
+    $this->actingAs($this->staff)->get($search)->assertInertia(fn (AssertableInertia $p) => $p->where('guide.version', 2)->where('results.0.excerpt', 'Review refrigerated shipments.'));
+    $this->get($this->staffUrl.'?q=handbook')->assertInertia(fn (AssertableInertia $p) => $p->has('results', 1));
+    $this->get($this->staffUrl.'?q%5B%5D=foo')->assertUnprocessable();
+});

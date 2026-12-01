@@ -7,6 +7,7 @@ use App\Models\HelpArticleVersion;
 use App\Models\Organization;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Gate;
+use Illuminate\Support\Str;
 use Inertia\Inertia;
 use Inertia\Response;
 
@@ -30,7 +31,7 @@ class HelpGuideController
         $work = $issues && ($actor->hasSystemAccess() || $actor->can('inspection.work'));
         $manage = $issues && ($actor->hasSystemAccess() || $actor->can('inspection.manage-tasks'));
 
-        return $this->guide(HelpArticleVersion::STAFF_GUIDE, 'staff', [
+        return $this->guide($request, HelpArticleVersion::STAFF_GUIDE, 'staff', [
             'inbox' => $inbox, 'respond' => $inbox && Gate::allows('respondToFeedback', $org), 'link' => $inbox && $work, 'work' => $work, 'manage' => $manage,
             'issues' => $issues,
         ], $inbox ? route('staff-feedback.index', $org) : route('issues.index', $org), $inbox ? 'Customer feedback inbox' : 'Operational issues');
@@ -44,17 +45,69 @@ class HelpGuideController
         $tasks = in_array('inspection', $org->enabled_workflows, true);
         abort_unless($feedback || $tasks, 403);
 
-        return $this->guide(HelpArticleVersion::CUSTOMER_GUIDE, 'customer', ['submit' => $feedback && $access->canSubmitFeedback(), 'feedback' => $feedback, 'tasks' => $tasks], route('customers.portal.show', [$org, $customerId]), 'Customer portal');
+        return $this->guide($request, HelpArticleVersion::CUSTOMER_GUIDE, 'customer', ['submit' => $feedback && $access->canSubmitFeedback(), 'feedback' => $feedback, 'tasks' => $tasks], route('customers.portal.show', [$org, $customerId]), 'Customer portal');
     }
 
     /** @param array<string,bool> $access */
-    private function guide(string $slug, string $audience, array $access, string $backUrl, string $backLabel): Response
+    private function guide(Request $request, string $slug, string $audience, array $access, string $backUrl, string $backLabel): Response
     {
         $article = HelpArticleVersion::published($slug, $audience)->firstOrFail();
         $sections = collect($article->sections)->filter(fn (array $section) => $access[$section['access']] ?? false)
-            ->map(fn (array $section) => ['heading' => $section['heading'], 'body' => $section['body']])->values();
+            ->map(fn (array $section, int $index) => ['anchor' => 'section-'.($index + 1), 'heading' => $section['heading'], 'body' => $section['body']])->values();
         abort_if($sections->isEmpty(), 403);
 
-        return Inertia::render('help-guide', ['guide' => $article->only('slug', 'title', 'version'), 'sections' => $sections, 'backUrl' => $backUrl, 'backLabel' => $backLabel]);
+        $query = $request->query('q') ?? '';
+        abort_unless(is_string($query) && mb_strlen($query) <= 160, 422);
+        $query = trim($query);
+        $results = [];
+        if ($query !== '') {
+            $terms = preg_split('/\s+/u', mb_strtolower($query), -1, PREG_SPLIT_NO_EMPTY) ?: [];
+            foreach ($sections as $section) {
+                if ($this->matches($section['heading'].' '.$section['body'], $terms)) {
+                    $results[] = $this->result($section, $terms);
+                }
+            }
+            if ($results === [] && $this->matches($article->title, $terms)) {
+                $results[] = $this->result($sections->firstOrFail(), $terms);
+            }
+        }
+
+        return Inertia::render('help-guide', [
+            'guide' => $article->only('slug', 'title', 'version'),
+            'organizationId' => (int) $request->route('organizationId'),
+            'customerId' => $request->route('customerId') === null ? null : (int) $request->route('customerId'),
+            'sections' => $query === '' ? $sections : [],
+            'query' => $query,
+            'results' => $results,
+            'backUrl' => $backUrl,
+            'backLabel' => $backLabel,
+        ]);
+    }
+
+    /** @param list<string> $terms */
+    private function matches(string $text, array $terms): bool
+    {
+        return $terms !== [] && Str::containsAll(mb_strtolower($text), $terms);
+    }
+
+    /**
+     * @param  array{anchor:string,heading:string,body:string}  $section
+     * @param  list<string>  $terms
+     * @return array{anchor:string,heading:string,excerpt:string}
+     */
+    private function result(array $section, array $terms): array
+    {
+        $body = $section['body'];
+        foreach ($terms as $term) {
+            $position = mb_stripos($body, $term);
+            if ($position !== false) {
+                if ($position > 45) {
+                    $body = '…'.mb_substr($body, $position - 45);
+                }
+                break;
+            }
+        }
+
+        return ['anchor' => $section['anchor'], 'heading' => $section['heading'], 'excerpt' => Str::limit($body, 160, '…')];
     }
 }
