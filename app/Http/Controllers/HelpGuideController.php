@@ -3,11 +3,12 @@
 namespace App\Http\Controllers;
 
 use App\Actions\CustomerPortalAccess;
+use App\Actions\HelpGuideAccess;
+use App\Actions\SearchGuideSections;
 use App\Models\HelpArticleVersion;
 use App\Models\Organization;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Gate;
-use Illuminate\Support\Str;
 use Inertia\Inertia;
 use Inertia\Response;
 
@@ -24,17 +25,11 @@ class HelpGuideController
     public function staff(Request $request, int $organizationId): Response
     {
         $org = $this->organization($request, $organizationId);
-        $inbox = Gate::allows('viewFeedbackInbox', $org);
-        $issues = Gate::allows('viewOperationalIssues', $org);
-        abort_unless($inbox || $issues, 403);
-        $actor = $request->user();
-        $work = $issues && ($actor->hasSystemAccess() || $actor->can('inspection.work'));
-        $manage = $issues && ($actor->hasSystemAccess() || $actor->can('inspection.manage-tasks'));
+        $access = HelpGuideAccess::staff($org, $request->user());
+        abort_unless(in_array(true, $access, true), 403);
+        $inbox = $access['inbox'];
 
-        return $this->guide($request, HelpArticleVersion::STAFF_GUIDE, 'staff', [
-            'inbox' => $inbox, 'respond' => $inbox && Gate::allows('respondToFeedback', $org), 'link' => $inbox && $work, 'work' => $work, 'manage' => $manage,
-            'issues' => $issues,
-        ], $inbox ? route('staff-feedback.index', $org) : route('issues.index', $org), $inbox ? 'Customer feedback inbox' : 'Operational issues');
+        return $this->guide($request, HelpArticleVersion::STAFF_GUIDE, 'staff', $access, $inbox ? route('staff-feedback.index', $org) : route('issues.index', $org), $inbox ? 'Customer feedback inbox' : 'Operational issues');
     }
 
     public function productionReport(Request $request, int $organizationId): Response
@@ -49,11 +44,10 @@ class HelpGuideController
     {
         $org = $this->organization($request, $organizationId);
         $access = CustomerPortalAccess::forUser($org->customers()->findOrFail($customerId), $request->user());
-        $feedback = in_array('customer-feedback', $org->enabled_workflows, true);
-        $tasks = in_array('inspection', $org->enabled_workflows, true);
-        abort_unless($feedback || $tasks, 403);
+        $sections = HelpGuideAccess::customer($org, $access);
+        abort_unless(in_array(true, $sections, true), 403);
 
-        return $this->guide($request, HelpArticleVersion::CUSTOMER_GUIDE, 'customer', ['submit' => $feedback && $access->canSubmitFeedback(), 'feedback' => $feedback, 'tasks' => $tasks], route('customers.portal.show', [$org, $customerId]), 'Customer portal');
+        return $this->guide($request, HelpArticleVersion::CUSTOMER_GUIDE, 'customer', $sections, route('customers.portal.show', [$org, $customerId]), 'Customer portal');
     }
 
     /** @param array<string,bool> $access */
@@ -68,58 +62,17 @@ class HelpGuideController
             abort_if($sections->isEmpty(), 404);
         }
 
-        $query = $request->query('q') ?? '';
-        abort_unless(is_string($query) && mb_strlen($query) <= 160, 422);
-        $query = trim($query);
-        $results = [];
-        if ($query !== '') {
-            $terms = preg_split('/\s+/u', mb_strtolower($query), -1, PREG_SPLIT_NO_EMPTY) ?: [];
-            foreach ($sections as $section) {
-                if ($this->matches($section['heading'].' '.$section['body'], $terms)) {
-                    $results[] = $this->result($section, $terms);
-                }
-            }
-            if ($results === [] && $this->matches($article->title, $terms)) {
-                $results[] = $this->result($sections->firstOrFail(), $terms);
-            }
-        }
+        $query = SearchGuideSections::query($request);
 
         return Inertia::render('help-guide', [
             'guide' => $article->only('slug', 'title', 'version'),
             'guideUrl' => $request->url(),
             'sections' => $query === '' ? $sections : [],
             'query' => $query,
-            'results' => $results,
+            'results' => SearchGuideSections::search($article->title, $sections, $query),
             'sectionSelected' => $selectedAnchor !== null,
             'backUrl' => $backUrl,
             'backLabel' => $backLabel,
         ]);
-    }
-
-    /** @param list<string> $terms */
-    private function matches(string $text, array $terms): bool
-    {
-        return $terms !== [] && Str::containsAll(mb_strtolower($text), $terms);
-    }
-
-    /**
-     * @param  array{anchor:string,heading:string,body:string}  $section
-     * @param  list<string>  $terms
-     * @return array{anchor:string,heading:string,excerpt:string}
-     */
-    private function result(array $section, array $terms): array
-    {
-        $body = $section['body'];
-        foreach ($terms as $term) {
-            $position = mb_stripos($body, $term);
-            if ($position !== false) {
-                if ($position > 45) {
-                    $body = '…'.mb_substr($body, $position - 45);
-                }
-                break;
-            }
-        }
-
-        return ['anchor' => $section['anchor'], 'heading' => $section['heading'], 'excerpt' => Str::limit($body, 160, '…')];
     }
 }

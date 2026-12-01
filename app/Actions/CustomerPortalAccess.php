@@ -4,6 +4,7 @@ namespace App\Actions;
 
 use App\Models\Customer;
 use App\Models\OperationalSite;
+use App\Models\Organization;
 use App\Models\User;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Support\Facades\DB;
@@ -20,6 +21,24 @@ final readonly class CustomerPortalAccess
         abort_unless($membership && in_array($membership->role, Customer::PORTAL_ROLES, true) && $user->hasRole($membership->role), 404);
 
         return new self($customer, $membership->role, json_decode($membership->site_ids, true, flags: JSON_THROW_ON_ERROR));
+    }
+
+    /** @return list<self> */
+    public static function forOrganization(Organization $organization, User $user): array
+    {
+        $memberships = $organization->customers()->join('customer_users as membership', function ($join) {
+            $join->on('membership.customer_id', '=', 'customers.id')->on('membership.organization_id', '=', 'customers.organization_id');
+        })->where('membership.user_id', $user->id)
+            ->whereIn('membership.role', $user->getRoleNames()->intersect(Customer::PORTAL_ROLES))
+            ->orderBy('customers.name')->orderBy('customers.id')
+            ->get(['customers.*', 'membership.role', 'membership.site_ids']);
+
+        $contexts = [];
+        foreach ($memberships as $customer) {
+            $contexts[] = new self($customer, $customer->getAttribute('role'), json_decode($customer->getAttribute('site_ids'), true, flags: JSON_THROW_ON_ERROR));
+        }
+
+        return $contexts;
     }
 
     /** @return Builder<OperationalSite> */

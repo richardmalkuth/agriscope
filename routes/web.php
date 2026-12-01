@@ -2,6 +2,7 @@
 
 use App\Http\Controllers\CustomerController;
 use App\Http\Controllers\CustomerPortalController;
+use App\Http\Controllers\HelpCenterController;
 use App\Http\Controllers\HelpGuideController;
 use App\Http\Controllers\HelpRevisionController;
 use App\Http\Controllers\OperationalSiteController;
@@ -20,6 +21,7 @@ Route::inertia('/', 'welcome')->name('home');
 Route::inertia('demo', 'demo')->name('demo');
 
 Route::middleware(['auth', 'verified'])->group(function () {
+    Route::get('organizations/{organizationId}/help', HelpCenterController::class)->whereNumber('organizationId')->name('help.index');
     Route::prefix('help/revisions')->name('help.revisions.')->controller(HelpRevisionController::class)->group(function () {
         Route::get('/', 'index')->name('index');
         Route::get('{versionId}/create', 'create')->whereNumber('versionId')->name('create');

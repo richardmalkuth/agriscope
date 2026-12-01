@@ -32,6 +32,7 @@ import { index as growers } from '@/routes/growers';
 import { index as sites } from '@/routes/operational-sites';
 import { index as productCatalog } from '@/routes/product-catalog';
 import { audit } from '@/routes/organizations';
+import { index as helpCenter } from '@/routes/help';
 import { index as helpRevisions } from '@/routes/help/revisions';
 import { index as helpPublications } from '@/routes/platform/help';
 import { index as organizations } from '@/routes/platform/organizations';
@@ -78,6 +79,14 @@ export function AppSidebar() {
             title: 'Operational Sites',
             href: sites(activeId),
             icon: MapPin,
+        });
+    }
+
+    if (activeId !== null) {
+        mainNavItems.push({
+            title: 'Help',
+            href: helpCenter(activeId),
+            icon: BookOpen,
         });
     }
 

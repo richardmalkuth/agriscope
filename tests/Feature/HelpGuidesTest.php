@@ -195,3 +195,40 @@ test('the farm report guide is published, searched and opened within the same sc
     $this->org->forceFill(['enabled_workflows' => ['inspection']])->save();
     $this->actingAs($this->staff)->get($url.'?section=section-3')->assertForbidden();
 });
+
+test('the help center searches current publications and rechecks access after switching organization', function () {
+    $this->org->forceFill(['enabled_workflows' => ['production', 'inspection', 'customer-feedback']])->save();
+    $page = route('help.index', $this->org);
+    $this->actingAs($this->staff)->put(route('organizations.activate', $this->org));
+    $this->get($page)->assertInertia(fn (AssertableInertia $p) => $p->has('guides', 0));
+    HelpArticleVersion::query()->update(['published_at' => now()]);
+    $production = HelpArticleVersion::where('slug', HelpArticleVersion::PRODUCTION_REPORT_GUIDE)->sole();
+    $draft = $production->replicate(['published_at']);
+    $draft->version = 2;
+    $draft->title = 'Unreleased handbook';
+    $draft->save();
+    $this->get($page)->assertInertia(fn (AssertableInertia $p) => $p->has('guides', 2));
+    $this->get($page.'?q=unreleased')->assertInertia(fn (AssertableInertia $p) => $p->has('guides', 0));
+    $this->get($page.'?q=Where+does+week+53+belong%3F')->assertInertia(fn (AssertableInertia $p) => $p->has('guides', 1)->where('guides.0.url', route('help.production-report', $this->org))->where('guides.0.results.0.anchor', 'section-3')->where('guides.0.results.0.excerpt', fn ($text) => str_contains($text, 'week 53')));
+    $other = Organization::factory()->create(['enabled_workflows' => ['inspection']]);
+    app(ConfigureOrganizationRoles::class)->handle($other, $this->staff);
+    $this->put(route('organizations.activate', $other))->assertRedirect();
+    $this->get($page.'?q=week')->assertNotFound();
+    $this->get(route('help.index', [$other, 'q' => 'week 53']))->assertInertia(fn (AssertableInertia $p) => $p->has('guides', 0));
+});
+
+test('help center search keeps each customer membership and its section permissions separate', function () {
+    HelpArticleVersion::query()->update(['published_at' => now()]);
+    $page = route('help.index', $this->org);
+    $this->actingAs($this->viewer)->put(route('organizations.activate', $this->org));
+    $this->get($page.'?q=completion+evidence')->assertInertia(fn (AssertableInertia $p) => $p->has('guides', 0));
+    $this->get($page.'?q=cartons')->assertInertia(fn (AssertableInertia $p) => $p->has('guides', 0));
+    $second = Customer::factory()->for($this->org)->create();
+    DB::table('customer_users')->insert(['organization_id' => $this->org->id, 'customer_id' => $second->id, 'user_id' => $this->viewer->id, 'role' => Customer::ADMINISTRATOR, 'site_ids' => '[]']);
+    $this->get($page)->assertInertia(fn (AssertableInertia $p) => $p->has('guides', 1)->where('guides.0.url', $this->portalUrl));
+    setPermissionsTeamId($this->org->id);
+    $this->viewer->assignRole(Customer::ADMINISTRATOR);
+    $this->get($page.'?q=cartons')->assertInertia(fn (AssertableInertia $p) => $p->has('guides', 1)->where('guides.0.customer', $second->name)->where('guides.0.url', route('help.customer', [$this->org, $second]))->where('guides.0.results.0.heading', 'Report a delivery issue'));
+    DB::table('customer_users')->where('customer_id', $second->id)->delete();
+    $this->get($page.'?q=cartons')->assertInertia(fn (AssertableInertia $p) => $p->has('guides', 0));
+});
