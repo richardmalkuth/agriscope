@@ -3,6 +3,8 @@
 use Illuminate\Support\Facades\Route;
 use Modules\Inspections\Http\Controllers\CorrectiveTaskController;
 use Modules\Inspections\Http\Controllers\OperationalIssueController;
+use Modules\Inspections\Http\Controllers\PortalTaskController;
+use Modules\Inspections\Http\Controllers\TaskPublicationController;
 use Modules\Inspections\Http\Middleware\RequireInspectionAccess;
 
 Route::middleware(['web', 'auth', 'verified', RequireInspectionAccess::class])
@@ -14,5 +16,16 @@ Route::middleware(['web', 'auth', 'verified', RequireInspectionAccess::class])
         Route::get('{issueId}', [OperationalIssueController::class, 'show'])->name('show');
         Route::get('{issueId}/tasks/create', [CorrectiveTaskController::class, 'create'])->name('tasks.create');
         Route::post('{issueId}/tasks', [CorrectiveTaskController::class, 'store'])->name('tasks.store');
+        Route::prefix('{issueId}/tasks/{taskId}/publications')->name('tasks.publications.')->controller(TaskPublicationController::class)->group(function () {
+            Route::get('/', 'index')->name('index');
+            Route::put('{customerId}', 'publish')->whereNumber('customerId')->name('publish');
+            Route::delete('{customerId}', 'withdraw')->whereNumber('customerId')->name('withdraw');
+        });
         Route::post('{issueId}/tasks/{taskId}/transition', [CorrectiveTaskController::class, 'transition'])->name('tasks.transition');
+    });
+
+Route::middleware(['web', 'auth', 'verified'])->prefix('organizations/{organizationId}/customers/{customerId}/portal/corrective-tasks')
+    ->where(['organizationId' => '[0-9]+', 'customerId' => '[0-9]+'])->name('portal-tasks.')->controller(PortalTaskController::class)->group(function () {
+        Route::get('/', 'index')->name('index');
+        Route::get('{taskId}', 'show')->whereNumber('taskId')->name('show');
     });

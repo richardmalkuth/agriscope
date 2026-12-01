@@ -5,6 +5,7 @@ import InputError from '@/components/input-error';
 import { Button } from '@/components/ui/button';
 import { Label } from '@/components/ui/label';
 import { index } from '@/routes/issues';
+import { index as publications } from '@/routes/issues/tasks/publications';
 import { create, transition } from '@/routes/issues/tasks';
 import type { CodedRecord } from '@/types';
 
@@ -31,7 +32,13 @@ type Event = {
     occurred_at: string;
     actor: string | null;
     action: string;
-    details: { task_id?: number; from?: string; to?: string; note?: string };
+    details: {
+        customer_name?: string;
+        task_id?: number;
+        from?: string;
+        to?: string;
+        note?: string;
+    };
 };
 const actions: Record<string, string> = {
     'In Progress': 'Start work',
@@ -167,6 +174,18 @@ export default function IssuesShow({
                         <p>
                             {task.assignee.name} · Due {task.due_date}
                         </p>
+                        {canAssign && (
+                            <Link
+                                className="underline"
+                                href={publications([
+                                    organizationId,
+                                    issue.id,
+                                    task.id,
+                                ])}
+                            >
+                                Manage customer publication
+                            </Link>
+                        )}
                         {task.next_statuses.length > 0 && (
                             <TransitionForm
                                 key={task.revision}
@@ -186,9 +205,15 @@ export default function IssuesShow({
                                 {event.action === 'operational_issue.recorded'
                                     ? 'Issue recorded'
                                     : event.action ===
-                                        'corrective_task.assigned'
-                                      ? `Task #${event.details.task_id} assigned`
-                                      : `Task #${event.details.task_id} · ${event.details.from} → ${event.details.to}`}
+                                        'corrective_task.published'
+                                      ? `Task #${event.details.task_id} published to ${event.details.customer_name}`
+                                      : event.action ===
+                                          'corrective_task.withdrawn'
+                                        ? `Task #${event.details.task_id} withdrawn from ${event.details.customer_name}`
+                                        : event.action ===
+                                            'corrective_task.assigned'
+                                          ? `Task #${event.details.task_id} assigned`
+                                          : `Task #${event.details.task_id} · ${event.details.from} → ${event.details.to}`}
                             </p>
                             <p className="text-sm text-muted-foreground">
                                 {event.actor ?? 'Former member'} ·{' '}

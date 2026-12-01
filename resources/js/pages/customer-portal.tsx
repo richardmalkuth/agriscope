@@ -1,11 +1,13 @@
 import DirectoryTable from '@/components/directory-table';
 import { Head, Link } from '@inertiajs/react';
 import Heading from '@/components/heading';
+import { index as tasks } from '@/routes/portal-tasks';
 import { index as feedback } from '@/routes/portal-feedback';
 import { Button } from '@/components/ui/button';
 import { dashboard } from '@/routes';
 
 type Props = {
+    taskContext: { organizationId: number; customerId: number } | null;
     feedbackContext: { organizationId: number; customerId: number } | null;
     customer: string;
     role: string;
@@ -17,11 +19,24 @@ export default function CustomerPortal({
     role,
     sites,
     feedbackContext,
+    taskContext,
 }: Props) {
     return (
         <main className="max-w-2xl space-y-6 p-6">
             <Head title={customer} />
             <Heading title={customer} description={role} />
+            {taskContext && (
+                <Button asChild variant="outline">
+                    <Link
+                        href={tasks([
+                            taskContext.organizationId,
+                            taskContext.customerId,
+                        ])}
+                    >
+                        Corrective tasks
+                    </Link>
+                </Button>
+            )}
             {feedbackContext && (
                 <Button asChild variant="outline">
                     <Link
