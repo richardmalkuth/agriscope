@@ -7,8 +7,11 @@ parameters:
         - database/migrations
         - app-modules/production/database/migrations
         - app-modules/customer-feedback/database/migrations
+        - app-modules/inspections/database/migrations
     paths:
         - app/
+        - app-modules/inspections/src/
+        - app-modules/inspections/database/migrations/
         - app-modules/customer-feedback/src/
         - app-modules/customer-feedback/database/migrations/
         - app-modules/production/src/

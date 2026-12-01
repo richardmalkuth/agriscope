@@ -4,7 +4,7 @@
         "Read more about it at https://getcomposer.org/doc/01-basic-usage.md#installing-dependencies",
         "This file is @generated automatically"
     ],
-    "content-hash": "4644895ec168b45b9a5bd2eaffe2cdf6",
+    "content-hash": "2502d01dfef9cf37a03e89371c0bf3ef",
     "packages": [
         {
             "name": "bacon/bacon-qr-code",
@@ -3424,6 +3424,39 @@
                 "MIT"
             ],
             "description": "AgriScope customer delivery feedback",
+            "transport-options": {
+                "symlink": true,
+                "relative": true
+            }
+        },
+        {
+            "name": "modules/inspections",
+            "version": "1.0",
+            "dist": {
+                "type": "path",
+                "url": "app-modules/inspections",
+                "reference": "599a85c2a3f0ae8d93b4df64fb32636e125dd66c"
+            },
+            "type": "library",
+            "extra": {
+                "laravel": {
+                    "providers": [
+                        "Modules\\Inspections\\Providers\\InspectionsServiceProvider"
+                    ]
+                }
+            },
+            "autoload": {
+                "psr-4": {
+                    "Modules\\Inspections\\": "src/",
+                    "Modules\\Inspections\\Tests\\": "tests/",
+                    "Modules\\Inspections\\Database\\Factories\\": "database/factories/",
+                    "Modules\\Inspections\\Database\\Seeders\\": "database/seeders/"
+                }
+            },
+            "license": [
+                "MIT"
+            ],
+            "description": "AgriScope inspections and operational follow-up",
             "transport-options": {
                 "symlink": true,
                 "relative": true

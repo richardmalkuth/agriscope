@@ -4,6 +4,7 @@ import type { LucideIcon } from 'lucide-react';
 import Heading from '@/components/heading';
 import { Button } from '@/components/ui/button';
 import { Card, CardDescription } from '@/components/ui/card';
+import { index as operationalIssues } from '@/routes/issues';
 import { index as feedbackInbox } from '@/routes/staff-feedback';
 import { history as productionHistory } from '@/routes/production';
 import { dashboard } from '@/routes';
@@ -21,7 +22,8 @@ const workflowDetails: Record<
     },
     Inspection: {
         icon: ClipboardCheck,
-        description: 'Record inspections, findings, and corrective tasks.',
+        description:
+            'Record site issues, assign corrective tasks, and verify completed work.',
     },
     'Customer Feedback': {
         icon: MessageSquare,
@@ -129,6 +131,15 @@ export default function Dashboard({
                                                     >
                                                         Weekly production
                                                         history
+                                                    </Link>
+                                                ) : name === 'Inspection' ? (
+                                                    <Link
+                                                        className="underline"
+                                                        href={operationalIssues(
+                                                            activeOrganization.id,
+                                                        )}
+                                                    >
+                                                        Operational issues
                                                     </Link>
                                                 ) : name ===
                                                   'Customer Feedback' ? (

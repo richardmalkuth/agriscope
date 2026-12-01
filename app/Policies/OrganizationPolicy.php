@@ -26,6 +26,12 @@ class OrganizationPolicy
         return $this->viewProductionHistory($user, $organization) && ($user->hasSystemAccess() || $user->can('production.export'));
     }
 
+    public function viewOperationalIssues(User $user, Organization $organization): bool
+    {
+        return $this->viewWorkflow($user, $organization, 'inspection')
+            && ($user->hasSystemAccess() || $user->organizations()->whereKey($organization->id)->wherePivot('portal_only', false)->exists());
+    }
+
     public function viewFeedbackInbox(User $user, Organization $organization): bool
     {
         return $this->viewWorkflow($user, $organization, 'customer-feedback')

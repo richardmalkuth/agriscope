@@ -21,7 +21,7 @@ class OrganizationController extends Controller
                 ->where('organization_id', $active->id)->where('user_id', $request->user()->id))->orderBy('name')->get(['id', 'name']) : [],
             'availableWorkflows' => $active ? collect(Organization::WORKFLOWS)
                 ->filter(fn (string $label, string $workflow): bool => match ($workflow) {
-                    'production' => Gate::allows('viewProductionHistory', $active), 'customer-feedback' => Gate::allows('viewFeedbackInbox', $active), default => Gate::allows('viewWorkflow', [$active, $workflow])
+                    'inspection' => Gate::allows('viewOperationalIssues', $active), 'production' => Gate::allows('viewProductionHistory', $active), 'customer-feedback' => Gate::allows('viewFeedbackInbox', $active), default => Gate::allows('viewWorkflow', [$active, $workflow])
                 })
                 ->values() : [],
         ]);

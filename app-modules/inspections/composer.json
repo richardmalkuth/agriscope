@@ -1,0 +1,24 @@
+{
+    "name": "modules/inspections",
+    "description": "AgriScope inspections and operational follow-up",
+    "type": "library",
+    "version": "1.0",
+    "license": "MIT",
+    "require": {},
+    "autoload": {
+        "psr-4": {
+            "Modules\\Inspections\\": "src/",
+            "Modules\\Inspections\\Tests\\": "tests/",
+            "Modules\\Inspections\\Database\\Factories\\": "database/factories/",
+            "Modules\\Inspections\\Database\\Seeders\\": "database/seeders/"
+        }
+    },
+    "minimum-stability": "stable",
+    "extra": {
+        "laravel": {
+            "providers": [
+                "Modules\\Inspections\\Providers\\InspectionsServiceProvider"
+            ]
+        }
+    }
+}
