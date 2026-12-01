@@ -13,6 +13,13 @@ class HelpArticleVersion extends Model
 
     public const CUSTOMER_GUIDE = 'delivery-feedback-and-tasks';
 
+    // Published revisions retain the original section order and anchors.
+    public const STAFF_ASSIGN_TASK = 'section-5';
+
+    public const STAFF_SUBMIT_EVIDENCE = 'section-6';
+
+    public const STAFF_VERIFY_FIX = 'section-7';
+
     public $timestamps = false;
 
     protected function casts(): array

@@ -88,6 +88,16 @@ class OperationalIssueController
         $sourceFeedbackId = Gate::allows('viewFeedbackInbox', $request->attributes->get('activeOrganization')) ? $issue->source_feedback_id : null;
         $actor = $request->user();
         $issue->tasks->each(fn (CorrectiveTask $task) => $task->setAttribute('next_statuses', $task->nextStatuses($actor)));
+        $canAssign = $actor->hasSystemAccess() || $actor->can('inspection.manage-tasks');
+        $transitions = $issue->tasks->pluck('next_statuses')->flatten();
+        $canSubmit = $transitions->contains('In Progress') || $transitions->contains('Pending Verification');
+        $canVerify = $transitions->contains('Closed');
+        $topics = array_keys(array_filter([
+            HelpArticleVersion::STAFF_ASSIGN_TASK => $canAssign,
+            HelpArticleVersion::STAFF_SUBMIT_EVIDENCE => $canSubmit,
+            HelpArticleVersion::STAFF_VERIFY_FIX => $canVerify,
+        ]));
+        $guide = HelpArticleVersion::published(HelpArticleVersion::STAFF_GUIDE, 'staff')->first();
         $history = DB::table('audit_events as event')->leftJoin('users', 'users.id', '=', 'event.user_id')
             ->leftJoin('task_completion_photos as photos', 'photos.audit_event_id', '=', 'event.id')
             ->where('event.organization_id', $organizationId)->where('event.operational_issue_id', $issueId)
@@ -100,6 +110,9 @@ class OperationalIssueController
 
         return Inertia::render('issues-show', ['organizationId' => $organizationId, 'issue' => $issue, 'history' => $history, 'sourceFeedbackId' => $sourceFeedbackId,
             'requiresPhotoCode' => $actor->hasEnabledTwoFactorAuthentication(), 'csrfToken' => $request->session()->token(),
-            'canAssign' => $actor->hasSystemAccess() || $actor->can('inspection.manage-tasks')]);
+            'canAssign' => $canAssign,
+            'helpSections' => $guide?->visibleSections(['manage' => $canAssign, 'work' => $canSubmit])
+                ->whereIn('anchor', $topics)->select(['anchor', 'heading'])->values() ?? [],
+        ]);
     }
 }

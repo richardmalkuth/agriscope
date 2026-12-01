@@ -2,6 +2,7 @@
 
 use App\Actions\ConfigureOrganizationRoles;
 use App\Models\Grower;
+use App\Models\HelpArticleVersion;
 use App\Models\OperationalSite;
 use App\Models\Organization;
 use App\Models\User;
@@ -118,4 +119,27 @@ test('the corrective task register scopes personal work, independent reviews and
     $this->actingAs($this->manager)->put(route('organizations.activate', $this->org));
     $this->org->forceFill(['enabled_workflows' => []])->save();
     $this->get($url)->assertForbidden();
+});
+
+test('issue help follows the current staff member through assignment, submission and independent verification', function () {
+    $page = route('issues.show', $this->scope);
+    $this->actingAs($this->manager)->get($page)->assertInertia(fn (AssertableInertia $p) => $p->has('helpSections', 0));
+    $guide = HelpArticleVersion::where('slug', HelpArticleVersion::STAFF_GUIDE)->sole();
+    $guide->forceFill(['published_at' => now()])->save();
+    $this->get($page)->assertInertia(fn (AssertableInertia $p) => $p->has('helpSections', 1)->where('helpSections.0.heading', 'Assign the corrective work'));
+    $this->actingAs($this->worker)->get($page)->assertInertia(fn (AssertableInertia $p) => $p->has('helpSections', 0));
+    $this->actingAs($this->manager)->post(route('issues.tasks.store', $this->scope), $this->taskData)->assertSessionHasNoErrors();
+    $task = $this->issue->tasks()->sole();
+    $this->post(route('issues.tasks.store', $this->scope), $this->taskData)->assertSessionHasNoErrors();
+    $this->actingAs($this->worker)->get($page)->assertInertia(fn (AssertableInertia $p) => $p->has('helpSections', 1)->where('helpSections.0.heading', 'Submit completion evidence'));
+    $url = route('issues.tasks.transition', [...$this->scope, $task->id]);
+    $this->post($url, ['revision' => 1, 'status' => 'In Progress'])->assertSessionHasNoErrors();
+    $this->post($url, ['revision' => 2, 'status' => 'Pending Verification', 'note' => 'Replaced the cartons.'])->assertSessionHasNoErrors();
+    setPermissionsTeamId($this->org->id);
+    $this->worker->assignRole('Operations Manager');
+    $this->get($page)->assertInertia(fn (AssertableInertia $p) => $p->has('helpSections', 2)->where('helpSections.1.heading', 'Submit completion evidence'));
+    $this->actingAs($this->manager)->get($page)->assertInertia(fn (AssertableInertia $p) => $p->has('helpSections', 2)->where('helpSections.1.heading', 'Verify the fix')->where('helpSections.1.anchor', 'section-7'));
+    $this->get(route('help.staff', [$this->org, 'section' => 'section-7']))->assertInertia(fn (AssertableInertia $p) => $p->has('sections', 1)->where('sections.0.heading', 'Verify the fix'));
+    $this->post($url, ['revision' => 3, 'status' => 'Closed'])->assertSessionHasNoErrors();
+    $this->get($page)->assertInertia(fn (AssertableInertia $p) => $p->has('helpSections', 1)->where('helpSections.0.heading', 'Assign the corrective work'));
 });

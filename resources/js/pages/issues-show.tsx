@@ -2,6 +2,7 @@ import { Form, Head, Link } from '@inertiajs/react';
 import { useState } from 'react';
 import CompletionPhotoForm from '@/components/completion-photo-form';
 import { index as photoPublications } from '@/routes/issues/photos';
+import PageHelp, { type HelpLink } from '@/components/page-help';
 import Heading from '@/components/heading';
 import InputError from '@/components/input-error';
 import { Button } from '@/components/ui/button';
@@ -173,6 +174,7 @@ export default function IssuesShow({
     organizationId,
     issue,
     canAssign,
+    helpSections,
     sourceFeedbackId,
     csrfToken,
     requiresPhotoCode,
@@ -181,6 +183,7 @@ export default function IssuesShow({
     organizationId: number;
     issue: Issue;
     canAssign: boolean;
+    helpSections: HelpLink[];
     sourceFeedbackId: number | null;
     csrfToken: string;
     requiresPhotoCode: boolean;
@@ -300,6 +303,7 @@ export default function IssuesShow({
                     ))}
                 </ol>
             </section>
+            <PageHelp organizationId={organizationId} sections={helpSections} />
         </main>
     );
 }
