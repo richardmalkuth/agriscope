@@ -8,6 +8,7 @@ import type { DirectoryPage } from '@/components/directory-table';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
+import { create } from '@/routes/production/entry';
 import { history } from '@/routes/production';
 import type { CodedRecord } from '@/types';
 
@@ -24,6 +25,7 @@ type Row = {
     farm_week_boxes: Quantity;
 };
 type Props = {
+    canEnter: boolean;
     organization: { id: number; name: string };
     farms: CodedRecord[];
     rows: DirectoryPage<Row>;
@@ -45,6 +47,7 @@ const calendarFilters = [
     { field: 'week', label: 'ISO week', limit: 53 },
 ] as const;
 export default function WeeklyProductionHistory({
+    canEnter,
     organization,
     farms,
     rows,
@@ -59,6 +62,13 @@ export default function WeeklyProductionHistory({
                 title="Weekly production history"
                 description={organization.name + ' · Banana'}
             />
+            {canEnter && (
+                <Button asChild>
+                    <Link href={create(organization.id)}>
+                        Enter weekly production
+                    </Link>
+                </Button>
+            )}
             <Form
                 key={JSON.stringify([organization.id, filters])}
                 {...history.form(organization.id)}

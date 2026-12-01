@@ -66,6 +66,7 @@ class WeeklyProductionHistoryController
             ->simplePaginate(25)->withQueryString();
 
         return Inertia::render('weekly-production-history', [
+            'canEnter' => Gate::allows('enterWeeklyProduction', $organization),
             'organization' => $organization->only('id', 'name'), 'farms' => $farms, 'rows' => $rows, 'totalBoxes' => $total,
             'filters' => ['year' => $year, 'week' => $week, 'period' => $period, 'quarter' => $quarter, 'farm_id' => $farmId],
         ]);

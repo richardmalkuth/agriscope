@@ -21,6 +21,12 @@ class OrganizationPolicy
             && ($user->hasSystemAccess() || $user->organizations()->whereKey($organization->id)->wherePivot('portal_only', false)->exists());
     }
 
+    public function enterWeeklyProduction(User $user, Organization $organization): bool
+    {
+        return $this->viewProductionHistory($user, $organization)
+            && ($user->hasSystemAccess() || $user->can('production.enter'));
+    }
+
     public function manageProductCatalog(User $user, Organization $organization): bool
     {
         return getPermissionsTeamId() === $organization->getKey()
