@@ -3,6 +3,7 @@
 use App\Http\Controllers\CustomerController;
 use App\Http\Controllers\CustomerPortalController;
 use App\Http\Controllers\HelpGuideController;
+use App\Http\Controllers\HelpRevisionController;
 use App\Http\Controllers\OperationalSiteController;
 use App\Http\Controllers\OrganizationAccessRequestController;
 use App\Http\Controllers\OrganizationAccessReviewController;
@@ -19,11 +20,17 @@ Route::inertia('/', 'welcome')->name('home');
 Route::inertia('demo', 'demo')->name('demo');
 
 Route::middleware(['auth', 'verified'])->group(function () {
+    Route::prefix('help/revisions')->name('help.revisions.')->controller(HelpRevisionController::class)->group(function () {
+        Route::get('/', 'index')->name('index');
+        Route::get('{versionId}/create', 'create')->whereNumber('versionId')->name('create');
+        Route::post('{versionId}', 'store')->whereNumber('versionId')->name('store');
+    });
     Route::get('organizations/{organizationId}/help/feedback-follow-up', [HelpGuideController::class, 'staff'])->whereNumber('organizationId')->name('help.staff');
     Route::get('organizations/{organizationId}/customers/{customerId}/help/delivery-feedback-and-tasks', [HelpGuideController::class, 'customer'])->whereNumber(['organizationId', 'customerId'])->name('help.customer');
     Route::middleware(RequireSystemAdministrator::class)->group(function () {
         Route::get('platform/help', [PlatformHelpController::class, 'index'])->name('platform.help.index');
         Route::post('platform/help/{versionId}/publish', [PlatformHelpController::class, 'publish'])->whereNumber('versionId')->name('platform.help.publish');
+        Route::post('platform/help/{versionId}/decline', [PlatformHelpController::class, 'decline'])->whereNumber('versionId')->name('platform.help.decline');
         Route::get('platform/users', [PlatformUserController::class, 'index'])->name('platform.users.index');
         Route::get('platform/users/{userId}', [PlatformUserController::class, 'show'])->whereNumber('userId')->name('platform.users.show');
         Route::get('platform/organizations', [PlatformOrganizationController::class, 'index'])->name('platform.organizations.index');

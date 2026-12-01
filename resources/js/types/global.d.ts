@@ -13,6 +13,7 @@ declare module '@inertiajs/core' {
             auth: Auth;
             administration: {
                 systemAccess: 'ready' | 'enroll' | null;
+                canDraftHelp: boolean;
                 canManageProductCatalog: boolean;
                 canManageOperationalSites: boolean;
                 canViewAudit: boolean;

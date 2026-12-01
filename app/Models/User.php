@@ -17,7 +17,7 @@ use Laravel\Fortify\TwoFactorAuthenticatable;
 use Spatie\Permission\Traits\HasRoles;
 
 /**
- * @property int $id
+ * @property positive-int $id
  * @property string $name
  * @property string $email
  * @property CarbonImmutable|null $email_verified_at
@@ -44,6 +44,13 @@ class User extends Authenticatable implements MustVerifyEmail
     public function hasSystemAccess(): bool
     {
         return $this->hasVerifiedEmail() && $this->hasEnabledTwoFactorAuthentication() && $this->isSystemAdministrator();
+    }
+
+    public function canDraftHelp(?Organization $organization): bool
+    {
+        return $this->hasSystemAccess() || ($organization !== null && getPermissionsTeamId() === $organization->id
+            && $this->hasRole('Operations Manager')
+            && $this->organizations()->whereKey($organization->id)->wherePivot('portal_only', false)->exists());
     }
 
     /** @return Builder<Organization> */

@@ -73,3 +73,49 @@ test('customer guide rechecks membership, audience, workflow and write permissio
     DB::table('customer_users')->where('user_id', $this->viewer->id)->delete();
     $this->get($this->portalUrl)->assertNotFound();
 });
+
+test('an immutable revision stays private until approved and replaces the guide at its stable link', function () {
+    $base = HelpArticleVersion::where('slug', HelpArticleVersion::STAFF_GUIDE)->sole();
+    $this->actingAs($this->admin)->post(route('platform.help.publish', $base))->assertRedirect();
+    $this->actingAs($this->staff)->put(route('organizations.activate', $this->org));
+    $this->get(route('help.revisions.index'))->assertInertia(fn (AssertableInertia $p) => $p->has('guides', 1)->where('guides.0.pending', false));
+    $this->get(route('help.revisions.create', $base))->assertOk();
+    $submit = route('help.revisions.store', $base);
+    $data = ['title' => 'Updated follow-up guide', 'sections' => array_map(fn ($section) => ['heading' => $section['heading'], 'body' => $section['body']], $base->sections)];
+    $tampered = $data;
+    $tampered['sections'][0]['access'] = 'tasks';
+    $this->post($submit, $tampered)->assertSessionHasErrors('sections.0');
+    $this->post($submit, $data)->assertRedirect(route('help.revisions.index'));
+    $this->post($submit, $data)->assertRedirect(route('help.revisions.index'));
+    $draft = HelpArticleVersion::where('slug', $base->slug)->where('version', 2)->sole();
+    expect($draft->drafted_by)->toBe($this->staff->id)->and($draft->sections)->toEqual($base->sections);
+    $this->get($this->staffUrl)->assertInertia(fn (AssertableInertia $p) => $p->where('guide.version', 1));
+    $this->actingAs($this->viewer)->post($submit, $data)->assertForbidden();
+    $this->actingAs($this->staff)->post(route('platform.help.publish', $draft))->assertForbidden();
+    $this->actingAs($this->admin)->post(route('platform.help.publish', $draft))->assertRedirect();
+    $this->actingAs($this->staff)->get($this->staffUrl)->assertInertia(fn (AssertableInertia $p) => $p->where('guide.title', $data['title'])->where('guide.version', 2));
+    $this->post($submit, $data)->assertSessionHasErrors('revision');
+    expect($base->fresh()->title)->toBe($base->title);
+});
+
+test('declining a proposal keeps the live guide and allows a replacement proposal', function () {
+    $base = HelpArticleVersion::where('slug', HelpArticleVersion::CUSTOMER_GUIDE)->sole();
+    $this->actingAs($this->admin)->post(route('platform.help.publish', $base));
+    $data = ['title' => 'Updated customer guide', 'sections' => array_map(fn ($s) => ['heading' => $s['heading'], 'body' => $s['body']], $base->sections)];
+    $submit = route('help.revisions.store', $base);
+    $this->post($submit, $data)->assertRedirect(route('help.revisions.index'));
+    $draft = HelpArticleVersion::where('slug', $base->slug)->where('version', 2)->sole();
+    $this->post($submit, array_replace($data, ['title' => 'Another update']))->assertSessionHasErrors('revision');
+    $this->post(route('platform.help.decline', $draft))->assertRedirect();
+    $this->post(route('platform.help.publish', $draft))->assertRedirect();
+    expect($draft->fresh()->published_at)->toBeNull();
+    $this->post($submit, array_replace($data, ['title' => 'Another update']))->assertRedirect(route('help.revisions.index'));
+    $this->actingAs($this->viewer)->put(route('organizations.activate', $this->org));
+    $this->get($this->portalUrl)->assertInertia(fn (AssertableInertia $p) => $p->where('guide.version', 1));
+    $this->get(route('help.revisions.create', $base))->assertForbidden();
+    $this->actingAs($this->staff)->get(route('help.revisions.index'))->assertOk();
+    $foreign = Organization::factory()->create();
+    $this->staff->organizations()->attach($foreign);
+    $this->put(route('organizations.activate', $foreign))->assertRedirect();
+    $this->post($submit, $data)->assertForbidden();
+});

@@ -32,6 +32,7 @@ import { index as growers } from '@/routes/growers';
 import { index as sites } from '@/routes/operational-sites';
 import { index as productCatalog } from '@/routes/product-catalog';
 import { audit } from '@/routes/organizations';
+import { index as helpRevisions } from '@/routes/help/revisions';
 import { index as helpPublications } from '@/routes/platform/help';
 import { index as organizations } from '@/routes/platform/organizations';
 import { index as users } from '@/routes/platform/users';
@@ -80,6 +81,13 @@ export function AppSidebar() {
         });
     }
 
+    if (administration.canDraftHelp) {
+        mainNavItems.push({
+            title: 'Guide revisions',
+            href: helpRevisions(),
+            icon: BookOpen,
+        });
+    }
     const organizationNavItems: NavItem[] = [];
     if (activeId !== null) {
         if (administration.canManageProductCatalog) {

@@ -2,12 +2,13 @@ import { Form, Head } from '@inertiajs/react';
 import GuideSections, { type GuideSection } from '@/components/guide-sections';
 import Heading from '@/components/heading';
 import { Button } from '@/components/ui/button';
-import { publish } from '@/routes/platform/help';
+import { decline, publish } from '@/routes/platform/help';
 type Guide = {
     id: number;
     title: string;
     version: number;
     audience: string;
+    declined_at: string | null;
     published_at: string | null;
     sections: GuideSection[];
 };
@@ -32,18 +33,36 @@ export default function HelpPublications({ guides }: { guides: Guide[] }) {
                                 ? 'Staff'
                                 : 'Customer portal'}{' '}
                             · Version {guide.version} ·{' '}
-                            {guide.published_at ? 'Published' : 'Draft'}
+                            {guide.published_at
+                                ? 'Published'
+                                : guide.declined_at
+                                  ? 'Declined'
+                                  : 'Awaiting review'}
                         </span>
                     </summary>
                     <GuideSections sections={guide.sections} />
-                    {!guide.published_at && (
-                        <Form {...publish.form(guide.id)}>
-                            {({ processing }) => (
-                                <Button disabled={processing}>
-                                    Approve and publish
-                                </Button>
+                    {!guide.published_at && !guide.declined_at && (
+                        <div className="flex gap-2">
+                            <Form {...publish.form(guide.id)}>
+                                {({ processing }) => (
+                                    <Button disabled={processing}>
+                                        Approve and publish
+                                    </Button>
+                                )}
+                            </Form>
+                            {guide.version > 1 && (
+                                <Form {...decline.form(guide.id)}>
+                                    {({ processing }) => (
+                                        <Button
+                                            variant="outline"
+                                            disabled={processing}
+                                        >
+                                            Decline revision
+                                        </Button>
+                                    )}
+                                </Form>
                             )}
-                        </Form>
+                        </div>
                     )}
                 </details>
             ))}
