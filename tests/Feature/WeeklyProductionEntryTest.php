@@ -63,6 +63,8 @@ test('confirmation rejects all changes when quantities or catalog status change 
     $next = ($this->submitPreview)([$this->two->id => 10]);
     $this->two->forceFill(['enabled' => false])->save();
     $this->post(route('production.entry.confirm', [$this->org, $next]))->assertSessionHasErrors('entries');
+    $this->get(route('production.entry.review', [$this->org, $next]))->assertInertia(fn (AssertableInertia $p) => $p->where('draft.outdated', true));
+    $this->get(route('production.entry.create', [$this->org, 'edit' => $next]))->assertInertia(fn (AssertableInertia $p) => $p->has('items', 1)->where('items.0.id', $this->one->id));
     $this->assertDatabaseCount('weekly_production_records', 1);
 });
 
@@ -121,4 +123,34 @@ test('entry help and its validation excerpt require publication and entry access
     $this->get($section)->assertForbidden();
     $this->get($search)->assertInertia(fn (AssertableInertia $p) => $p->has('guides', 0));
     $this->get(route('help.production-report', $this->org))->assertOk();
+});
+
+test('a rejected preview preserves the newer total and requires fresh review before saving any corrections', function () {
+    $confirm = fn (string $token) => route('production.entry.confirm', [$this->org, $token]);
+    $initial = ($this->submitPreview)([$this->one->id => 100]);
+    $this->post($confirm($initial))->assertSessionHasNoErrors();
+    $proposed = [$this->one->id => 105, $this->two->id => 20];
+    $old = ($this->submitPreview)($proposed);
+    $record = DB::table('weekly_production_records')->where('product_specification_id', $this->one->id);
+    $record->update(['produced_boxes' => 110]);
+    $review = route('production.entry.review', [$this->org, $old]);
+    $this->post($confirm($old))->assertRedirect($review)->assertSessionHasErrors('entries');
+    $this->get($review)->assertInertia(fn (AssertableInertia $p) => $p->where('draft.outdated', true)->where('hasRecoveryGuide', false));
+    $this->assertDatabaseHas('weekly_production_records', ['product_specification_id' => $this->one->id, 'produced_boxes' => 110]);
+    $this->assertDatabaseCount('weekly_production_records', 1);
+    HelpArticleVersion::where('slug', HelpArticleVersion::PRODUCTION_ENTRY_GUIDE)->update(['published_at' => now()]);
+    $this->get($review)->assertInertia(fn (AssertableInertia $p) => $p->where('hasRecoveryGuide', true));
+    $this->get(route('help.production-entry', [$this->org, 'section' => 'section-4']))->assertInertia(fn (AssertableInertia $p) => $p->where('sections.0.heading', 'Recover from an outdated preview'));
+    $record->update(['produced_boxes' => 100]);
+    $this->post($confirm($old))->assertSessionHasErrors('entries');
+    $this->assertDatabaseHas('weekly_production_records', ['product_specification_id' => $this->one->id, 'produced_boxes' => 100]);
+    $record->update(['produced_boxes' => 110]);
+    $this->get(route('production.entry.create', [$this->org, 'edit' => $old]))->assertInertia(fn (AssertableInertia $p) => $p->where('initial.boxes.'.$this->one->id, '105'));
+    $fresh = ($this->submitPreview)($proposed);
+    $this->get(route('production.entry.review', [$this->org, $fresh]))->assertInertia(fn (AssertableInertia $p) => $p->where('draft.changes.0.before', '110')->where('draft.changes.0.after', '105'));
+    $this->assertDatabaseHas('weekly_production_records', ['product_specification_id' => $this->one->id, 'produced_boxes' => 110]);
+    $this->post($confirm($old))->assertNotFound();
+    $this->post($confirm($fresh))->assertSessionHasNoErrors();
+    $this->assertDatabaseHas('weekly_production_records', ['product_specification_id' => $this->one->id, 'produced_boxes' => 105]);
+    $this->assertDatabaseHas('weekly_production_records', ['product_specification_id' => $this->two->id, 'produced_boxes' => 20]);
 });

@@ -4,13 +4,16 @@ import Heading from '@/components/heading';
 import InputError from '@/components/input-error';
 import { Button } from '@/components/ui/button';
 import { confirm, create } from '@/routes/production/entry';
+import { productionEntry } from '@/routes/help';
 import { history } from '@/routes/production';
 import type { CodedRecord } from '@/types';
 
 type Props = {
     organization: { id: number; name: string };
     farm: CodedRecord;
+    hasRecoveryGuide: boolean;
     draft: {
+        outdated?: boolean;
         token: string;
         year: number;
         week: number;
@@ -26,6 +29,7 @@ type Props = {
 export default function WeeklyProductionReview({
     organization,
     farm,
+    hasRecoveryGuide,
     draft,
 }: Props) {
     return (
@@ -35,8 +39,36 @@ export default function WeeklyProductionReview({
                 title="Review weekly production"
                 description={`${organization.name} · ${farm.code} · ${farm.name} · ${draft.year}-W${String(draft.week).padStart(2, '0')}`}
             />
+            {draft.outdated && (
+                <section aria-label="Outdated preview" className="space-y-2">
+                    <h2 className="font-semibold">
+                        This preview is out of date
+                    </h2>
+                    <p>
+                        A recorded quantity or catalog item changed. None of
+                        your proposed changes were saved. Select Edit entries,
+                        then preview again to compare your totals with the
+                        latest records.
+                    </p>
+                    {hasRecoveryGuide && (
+                        <a
+                            className="underline"
+                            href={productionEntry.url(organization.id, {
+                                query: { section: 'section-4' },
+                            })}
+                            target="_blank"
+                            rel="noopener"
+                        >
+                            How to recover from an outdated preview{' '}
+                            <span className="sr-only">
+                                (opens in a new tab)
+                            </span>
+                        </a>
+                    )}
+                </section>
+            )}
             <DirectoryTable
-                label="Proposed changes"
+                label={draft.outdated ? 'Previous preview' : 'Proposed changes'}
                 columns={['Item', 'Grade', 'Recorded boxes', 'Proposed boxes']}
             >
                 {draft.changes.map((row) => (
@@ -52,12 +84,17 @@ export default function WeeklyProductionReview({
                 {({ errors, processing }) => (
                     <div className="space-y-3">
                         <InputError
-                            message={errors.entries ?? errors.farm_id}
+                            message={
+                                errors.farm_id ??
+                                (draft.outdated ? undefined : errors.entries)
+                            }
                         />
                         <div className="flex flex-wrap items-center gap-3">
-                            <Button disabled={processing}>
-                                Confirm production
-                            </Button>
+                            {!draft.outdated && (
+                                <Button disabled={processing}>
+                                    Confirm production
+                                </Button>
+                            )}
                             <Link
                                 href={create(organization.id, {
                                     query: { edit: draft.token },

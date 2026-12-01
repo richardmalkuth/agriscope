@@ -89,6 +89,7 @@ class WeeklyProductionEntryController
             'organization' => $organization->only('id', 'name'),
             'farm' => $organization->operationalSites()->whereRelation('type', 'name', 'Farm')->findOrFail((int) $draft['farm_id'], ['id', 'code', 'name']),
             'draft' => $draft,
+            'hasRecoveryGuide' => ($draft['outdated'] ?? false) && isset(HelpArticleVersion::published(HelpArticleVersion::PRODUCTION_ENTRY_GUIDE, 'staff')->first()?->sections[3]),
         ]);
     }
 
@@ -98,7 +99,21 @@ class WeeklyProductionEntryController
         $key = $this->draftKey($request, $organizationId);
         $draft = $request->session()->get($key);
         abort_unless($draft && $draft['token'] === $token, 404);
-        $production->confirm($organization, $request->user()->id, $draft['farm_id'], $draft['year'], $draft['week'], $draft['changes']);
+        $review = to_route('production.entry.review', [$organizationId, $token]);
+        if ($draft['outdated'] ?? false) {
+            return $review->withErrors(['entries' => 'Edit the entries and preview them again before confirming.']);
+        }
+        try {
+            $production->confirm($organization, $request->user()->id, $draft['farm_id'], $draft['year'], $draft['week'], $draft['changes']);
+        } catch (ValidationException $exception) {
+            if (! isset($exception->errors()['entries'])) {
+                throw $exception;
+            }
+            $draft['outdated'] = true;
+            $request->session()->put($key, $draft);
+
+            return $review->withErrors($exception->errors());
+        }
         $request->session()->forget($key);
 
         return to_route('production.history', ['organizationId' => $organizationId, 'year' => $draft['year'], 'week' => $draft['week'], 'farm_id' => $draft['farm_id']]);
