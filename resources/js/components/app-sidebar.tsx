@@ -32,6 +32,7 @@ import { index as growers } from '@/routes/growers';
 import { index as sites } from '@/routes/operational-sites';
 import { index as productCatalog } from '@/routes/product-catalog';
 import { audit } from '@/routes/organizations';
+import { index as helpPublications } from '@/routes/platform/help';
 import { index as organizations } from '@/routes/platform/organizations';
 import { index as users } from '@/routes/platform/users';
 import type { NavItem } from '@/types';
@@ -135,6 +136,11 @@ export function AppSidebar() {
                                 title: 'Manage organizations',
                                 href: organizations(),
                                 icon: Building2,
+                            },
+                            {
+                                title: 'Help publications',
+                                href: helpPublications(),
+                                icon: BookOpen,
                             },
                             {
                                 title: 'Manage users',

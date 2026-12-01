@@ -1,5 +1,6 @@
 import DirectoryTable from '@/components/directory-table';
 import { Head, Link } from '@inertiajs/react';
+import { customer as guide } from '@/routes/help';
 import Heading from '@/components/heading';
 import { index as tasks } from '@/routes/portal-tasks';
 import { index as feedback } from '@/routes/portal-feedback';
@@ -7,6 +8,7 @@ import { Button } from '@/components/ui/button';
 import { dashboard } from '@/routes';
 
 type Props = {
+    helpContext: { organizationId: number; customerId: number } | null;
     taskContext: { organizationId: number; customerId: number } | null;
     feedbackContext: { organizationId: number; customerId: number } | null;
     customer: string;
@@ -20,11 +22,23 @@ export default function CustomerPortal({
     sites,
     feedbackContext,
     taskContext,
+    helpContext,
 }: Props) {
     return (
         <main className="max-w-2xl space-y-6 p-6">
             <Head title={customer} />
             <Heading title={customer} description={role} />
+            {helpContext && (
+                <Link
+                    className="block underline"
+                    href={guide([
+                        helpContext.organizationId,
+                        helpContext.customerId,
+                    ])}
+                >
+                    Guide to delivery feedback and corrective tasks
+                </Link>
+            )}
             {taskContext && (
                 <Button asChild variant="outline">
                     <Link

@@ -1,4 +1,5 @@
 import { Head, Link } from '@inertiajs/react';
+import { staff as guide } from '@/routes/help';
 import Heading from '@/components/heading';
 import DirectoryTable, {
     DirectoryPagination,
@@ -21,9 +22,11 @@ export default function IssuesIndex({
     organizationId,
     canRecord,
     records,
+    hasStaffGuide,
 }: {
     organizationId: number;
     canRecord: boolean;
+    hasStaffGuide?: boolean;
     records: DirectoryPage<IssueRow>;
 }) {
     return (
@@ -42,6 +45,11 @@ export default function IssuesIndex({
                     </Button>
                 )}
             </div>
+            {hasStaffGuide && (
+                <Link className="block underline" href={guide(organizationId)}>
+                    Guide to feedback and corrective actions
+                </Link>
+            )}
             <DirectoryTable
                 label="Operational issues"
                 columns={[

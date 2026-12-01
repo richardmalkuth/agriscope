@@ -2,6 +2,7 @@
 
 namespace Modules\Inspections\Http\Controllers;
 
+use App\Models\HelpArticleVersion;
 use App\Models\Organization;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -20,6 +21,7 @@ class OperationalIssueController
     {
         return Inertia::render('issues-index', ['organizationId' => $organizationId,
             'canRecord' => $request->user()->hasSystemAccess() || $request->user()->can('inspection.work'),
+            'hasStaffGuide' => HelpArticleVersion::published(HelpArticleVersion::STAFF_GUIDE, 'staff')->exists(),
             'records' => OperationalIssue::where('organization_id', $organizationId)->with('site:id,name,code')
                 ->withCount(['tasks', 'tasks as outstanding_tasks_count' => fn ($query) => $query->where('status', '!=', 'Closed')])
                 ->latest('id')->simplePaginate(25)]);

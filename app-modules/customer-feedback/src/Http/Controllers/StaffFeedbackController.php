@@ -2,6 +2,7 @@
 
 namespace Modules\CustomerFeedback\Http\Controllers;
 
+use App\Models\HelpArticleVersion;
 use App\Models\Organization;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -29,6 +30,7 @@ class StaffFeedbackController
         $org = $this->organization($request, $organizationId);
 
         return Inertia::render('feedback-index', ['organizationId' => $org->id, 'customer' => null, 'canSubmit' => false,
+            'hasStaffGuide' => HelpArticleVersion::published(HelpArticleVersion::STAFF_GUIDE, 'staff')->exists(),
             'records' => DeliveryFeedback::forOrganization($org)->latest('id')->simplePaginate(25, DeliveryFeedback::LIST_FIELDS)]);
     }
 

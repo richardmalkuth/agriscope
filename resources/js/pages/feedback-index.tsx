@@ -1,4 +1,5 @@
 import { Head, Link } from '@inertiajs/react';
+import { staff as guide } from '@/routes/help';
 import Heading from '@/components/heading';
 import { Button } from '@/components/ui/button';
 import DirectoryTable, {
@@ -13,10 +14,12 @@ export default function FeedbackIndex({
     customer,
     canSubmit,
     records,
+    hasStaffGuide,
 }: {
     organizationId: number;
     customer: FeedbackCustomer | null;
     canSubmit: boolean;
+    hasStaffGuide?: boolean;
     records: DirectoryPage<FeedbackRow>;
 }) {
     return (
@@ -34,6 +37,11 @@ export default function FeedbackIndex({
                         Submit delivery feedback
                     </Link>
                 </Button>
+            )}
+            {hasStaffGuide && (
+                <Link className="block underline" href={guide(organizationId)}>
+                    Guide to feedback and corrective actions
+                </Link>
             )}
             <DirectoryTable
                 label="Delivery feedback"

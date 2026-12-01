@@ -4,6 +4,7 @@ namespace App\Http\Controllers;
 
 use App\Actions\CustomerPortalAccess;
 use App\Models\Customer;
+use App\Models\HelpArticleVersion;
 use App\Models\Organization;
 use App\Models\User;
 use App\Notifications\OrganizationInvitationIssued;
@@ -132,6 +133,7 @@ class CustomerPortalController extends Controller
 
         return Inertia::render('customer-portal', [
             'customer' => $customer->name, 'role' => $access->role,
+            'helpContext' => array_intersect(['inspection', 'customer-feedback'], $customer->organization->enabled_workflows) && HelpArticleVersion::published(HelpArticleVersion::CUSTOMER_GUIDE, 'customer')->exists() ? ['organizationId' => $organizationId, 'customerId' => $customerId] : null,
             'taskContext' => in_array('inspection', $customer->organization->enabled_workflows, true) ? ['organizationId' => $organizationId, 'customerId' => $customerId] : null,
             'feedbackContext' => in_array('customer-feedback', $customer->organization->enabled_workflows, true) ? ['organizationId' => $organizationId, 'customerId' => $customerId] : null,
             'sites' => $access->sites()->orderBy('name')->orderBy('id')->get(['id', 'name', 'code']),
