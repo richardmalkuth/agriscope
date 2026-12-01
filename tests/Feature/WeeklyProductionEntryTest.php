@@ -1,6 +1,7 @@
 <?php
 
 use App\Actions\ConfigureOrganizationRoles;
+use App\Models\HelpArticleVersion;
 use App\Models\OperationalSite;
 use App\Models\Organization;
 use App\Models\ProductSpecification;
@@ -87,4 +88,37 @@ test('entry validates ISO weeks, item and farm scope, authorization and the prev
     $this->get(route('production.entry.create', $this->org))->assertForbidden();
     $this->post(route('production.entry.confirm', [$this->org, $token]))->assertForbidden();
     $this->assertDatabaseCount('weekly_production_records', 0);
+});
+
+test('blank or identical totals trigger the documented no-change error', function () {
+    $message = ['unchanged_quantities' => 'Enter at least one new or changed quantity. Blank quantities preserve the recorded values.'];
+    $this->post($this->previewUrl, $this->input + ['boxes' => [$this->one->id => '']])->assertSessionHasErrors($message);
+    $token = ($this->submitPreview)([$this->one->id => 100]);
+    $this->post(route('production.entry.confirm', [$this->org, $token]))->assertSessionHasNoErrors();
+    $this->post($this->previewUrl, $this->input + ['boxes' => [$this->one->id => 100]])->assertSessionHasErrors($message);
+});
+
+test('entry help and its validation excerpt require publication and entry access in the active organization', function () {
+    $form = route('production.entry.create', $this->org);
+    $section = route('help.production-entry', [$this->org, 'section' => 'section-2']);
+    $search = route('help.index', [$this->org, 'q' => 'blank preserves']);
+    $this->get($form)->assertInertia(fn (AssertableInertia $p) => $p->where('hasEntryGuide', false));
+    $this->get($section)->assertNotFound();
+    $this->get($search)->assertInertia(fn (AssertableInertia $p) => $p->has('guides', 0));
+    HelpArticleVersion::query()->update(['published_at' => now()]);
+    $this->get($form)->assertInertia(fn (AssertableInertia $p) => $p->where('hasEntryGuide', true));
+    $this->get($section)->assertInertia(fn (AssertableInertia $p) => $p->has('sections', 1)->where('sections.0.heading', 'Why does preview ask for a new or changed quantity?'));
+    $this->get($search)->assertInertia(fn (AssertableInertia $p) => $p->has('guides', 1)->where('guides.0.results.0.anchor', 'section-2'));
+    $this->get(route('help.production-entry', Organization::factory()->create()))->assertNotFound();
+    $this->org->forceFill(['enabled_workflows' => []])->save();
+    $this->get($section)->assertForbidden();
+    $this->org->forceFill(['enabled_workflows' => ['production']])->save();
+    $reader = User::factory()->create();
+    $reader->organizations()->attach($this->org);
+    setPermissionsTeamId($this->org->id);
+    $reader->givePermissionTo('production.view');
+    $this->actingAs($reader)->put(route('organizations.activate', $this->org))->assertRedirect();
+    $this->get($section)->assertForbidden();
+    $this->get($search)->assertInertia(fn (AssertableInertia $p) => $p->has('guides', 0));
+    $this->get(route('help.production-report', $this->org))->assertOk();
 });

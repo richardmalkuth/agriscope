@@ -5,6 +5,7 @@ import InputError from '@/components/input-error';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
+import { productionEntry } from '@/routes/help';
 import { history } from '@/routes/production';
 import { preview } from '@/routes/production/entry';
 import type { CodedRecord } from '@/types';
@@ -12,6 +13,7 @@ import type { CodedRecord } from '@/types';
 type Props = {
     organization: { id: number; name: string };
     farms: CodedRecord[];
+    hasEntryGuide: boolean;
     items: { id: number; code: string; description: string; grade: string }[];
     initial: {
         farm_id: number | null;
@@ -23,6 +25,7 @@ type Props = {
 export default function WeeklyProductionEntry({
     organization,
     farms,
+    hasEntryGuide,
     items,
     initial,
 }: Props) {
@@ -33,6 +36,17 @@ export default function WeeklyProductionEntry({
                 title="Enter weekly production"
                 description={organization.name + ' · Banana'}
             />
+            {hasEntryGuide && (
+                <a
+                    className="underline"
+                    href={productionEntry.url(organization.id)}
+                    target="_blank"
+                    rel="noopener"
+                >
+                    Guide to weekly production entry{' '}
+                    <span className="sr-only">(opens in a new tab)</span>
+                </a>
+            )}
             <Form {...preview.form(organization.id)} className="space-y-4">
                 {({ errors, processing }) => (
                     <>
@@ -91,6 +105,22 @@ export default function WeeklyProductionEntry({
                             a quantity blank to keep its recorded value, or
                             enter 0 to record zero boxes.
                         </p>
+                        <InputError message={errors.unchanged_quantities} />
+                        {errors.unchanged_quantities && hasEntryGuide && (
+                            <a
+                                className="underline"
+                                href={productionEntry.url(organization.id, {
+                                    query: { section: 'section-2' },
+                                })}
+                                target="_blank"
+                                rel="noopener"
+                            >
+                                Why am I seeing this?{' '}
+                                <span className="sr-only">
+                                    (opens in a new tab)
+                                </span>
+                            </a>
+                        )}
                         <InputError message={errors.entries ?? errors.boxes} />
                         <DirectoryTable
                             label="Enabled product specifications"

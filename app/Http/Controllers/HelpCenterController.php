@@ -28,6 +28,9 @@ class HelpCenterController
         if (Gate::allows('viewProductionHistory', $org)) {
             $this->includeGuide($guides, HelpArticleVersion::published(HelpArticleVersion::PRODUCTION_REPORT_GUIDE, 'staff')->first(), ['report' => true], route('help.production-report', $org), $query);
         }
+        if (Gate::allows('enterWeeklyProduction', $org)) {
+            $this->includeGuide($guides, HelpArticleVersion::published(HelpArticleVersion::PRODUCTION_ENTRY_GUIDE, 'staff')->first(), ['entry' => true], route('help.production-entry', $org), $query);
+        }
         $memberships = CustomerPortalAccess::forOrganization($org, $actor);
         if ($memberships !== []) {
             $article = HelpArticleVersion::published(HelpArticleVersion::CUSTOMER_GUIDE, 'customer')->first();

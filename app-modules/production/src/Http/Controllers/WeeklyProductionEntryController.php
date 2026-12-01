@@ -3,6 +3,7 @@
 namespace Modules\Production\Http\Controllers;
 
 use App\Actions\ReportingCalendar;
+use App\Models\HelpArticleVersion;
 use App\Models\Organization;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -38,6 +39,7 @@ class WeeklyProductionEntryController
 
         return Inertia::render('weekly-production-entry', [
             'organization' => $organization->only('id', 'name'),
+            'hasEntryGuide' => HelpArticleVersion::published(HelpArticleVersion::PRODUCTION_ENTRY_GUIDE, 'staff')->exists(),
             'farms' => $organization->operationalSites()->whereRelation('type', 'name', 'Farm')->orderBy('name')->get(['id', 'name', 'code']),
             'items' => $organization->productSpecifications()->where('enabled', true)->orderBy('code')->get(['id', 'code', 'description', 'grade']),
             'initial' => ['farm_id' => $editing ? $draft['farm_id'] : null, 'year' => $editing ? $draft['year'] : (int) now()->format('o'),
@@ -67,7 +69,7 @@ class WeeklyProductionEntryController
         }
         $changes = DB::transaction(fn (): array => $production->preview($organization, $farmId, $year, $week, $quantities));
         if ($changes === []) {
-            throw ValidationException::withMessages(['entries' => 'Enter at least one new or changed quantity. Blank quantities preserve the recorded values.']);
+            throw ValidationException::withMessages(['unchanged_quantities' => 'Enter at least one new or changed quantity. Blank quantities preserve the recorded values.']);
         }
         $token = (string) Str::uuid();
         $request->session()->put($this->draftKey($request, $organizationId), [

@@ -32,6 +32,14 @@ class HelpGuideController
         return $this->guide($request, HelpArticleVersion::STAFF_GUIDE, 'staff', $access, $inbox ? route('staff-feedback.index', $org) : route('issues.index', $org), $inbox ? 'Customer feedback inbox' : 'Operational issues');
     }
 
+    public function productionEntry(Request $request, int $organizationId): Response
+    {
+        $org = $this->organization($request, $organizationId);
+        Gate::authorize('enterWeeklyProduction', $org);
+
+        return $this->guide($request, HelpArticleVersion::PRODUCTION_ENTRY_GUIDE, 'staff', ['entry' => true], route('production.entry.create', $org), 'Enter weekly production');
+    }
+
     public function productionReport(Request $request, int $organizationId): Response
     {
         $org = $this->organization($request, $organizationId);
