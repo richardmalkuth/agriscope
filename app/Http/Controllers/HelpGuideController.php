@@ -37,6 +37,14 @@ class HelpGuideController
         ], $inbox ? route('staff-feedback.index', $org) : route('issues.index', $org), $inbox ? 'Customer feedback inbox' : 'Operational issues');
     }
 
+    public function productionReport(Request $request, int $organizationId): Response
+    {
+        $org = $this->organization($request, $organizationId);
+        Gate::authorize('viewProductionHistory', $org);
+
+        return $this->guide($request, HelpArticleVersion::PRODUCTION_REPORT_GUIDE, 'staff', ['report' => true], route('production.report.show', $org), 'Weekly farm production report');
+    }
+
     public function customer(Request $request, int $organizationId, int $customerId): Response
     {
         $org = $this->organization($request, $organizationId);
@@ -78,8 +86,7 @@ class HelpGuideController
 
         return Inertia::render('help-guide', [
             'guide' => $article->only('slug', 'title', 'version'),
-            'organizationId' => (int) $request->route('organizationId'),
-            'customerId' => $request->route('customerId') === null ? null : (int) $request->route('customerId'),
+            'guideUrl' => $request->url(),
             'sections' => $query === '' ? $sections : [],
             'query' => $query,
             'results' => $results,

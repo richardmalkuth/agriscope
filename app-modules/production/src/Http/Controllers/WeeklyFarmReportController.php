@@ -4,6 +4,7 @@ namespace Modules\Production\Http\Controllers;
 
 use App\Actions\ReportingCalendar;
 use App\Actions\VerifySensitiveActionCode;
+use App\Models\HelpArticleVersion;
 use App\Models\OperationalSite;
 use App\Models\Organization;
 use Illuminate\Http\RedirectResponse;
@@ -65,6 +66,7 @@ class WeeklyFarmReportController
 
         return Inertia::render('weekly-farm-report', [
             'organization' => $org->only('id', 'name'), 'farms' => $org->operationalSites()->whereRelation('type', 'name', 'Farm')->orderBy('name')->orderBy('id')->get(['id', 'name', 'code']),
+            'hasReportGuide' => HelpArticleVersion::published(HelpArticleVersion::PRODUCTION_REPORT_GUIDE, 'staff')->exists(),
             'report' => $report, 'currentYear' => (int) now()->format('o'), 'currentWeek' => (int) now()->format('W'),
             'canExport' => Gate::allows('exportWeeklyProduction', $org), 'requiresCode' => $request->user()->hasEnabledTwoFactorAuthentication(),
             'csrfToken' => $request->session()->token(),

@@ -5,6 +5,7 @@ import DirectoryTable from '@/components/directory-table';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
+import { productionReport } from '@/routes/help';
 import { history } from '@/routes/production';
 import { show, download } from '@/routes/production/report';
 import type { CodedRecord } from '@/types';
@@ -27,6 +28,7 @@ type Props = {
     organization: { id: number; name: string };
     farms: CodedRecord[];
     report: Report | null;
+    hasReportGuide: boolean;
     currentYear: number;
     currentWeek: number;
     canExport: boolean;
@@ -41,6 +43,7 @@ export default function WeeklyFarmReport({
     organization,
     farms,
     report,
+    hasReportGuide,
     currentYear,
     currentWeek,
     canExport,
@@ -55,6 +58,14 @@ export default function WeeklyFarmReport({
                 title="Weekly farm production report"
                 description={organization.name + ' · Banana'}
             />
+            {hasReportGuide && (
+                <Link
+                    className="underline"
+                    href={productionReport(organization.id)}
+                >
+                    How to report production for one farm
+                </Link>
+            )}
             <Form
                 {...show.form(organization.id)}
                 key={JSON.stringify([

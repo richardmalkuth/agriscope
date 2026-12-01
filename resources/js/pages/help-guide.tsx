@@ -3,7 +3,6 @@ import GuideSections, { type GuideSection } from '@/components/guide-sections';
 import Heading from '@/components/heading';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
-import { customer, staff } from '@/routes/help';
 
 export default function HelpGuide({
     guide,
@@ -11,8 +10,7 @@ export default function HelpGuide({
     query,
     sectionSelected,
     results,
-    organizationId,
-    customerId,
+    guideUrl,
     backLabel,
     backUrl,
 }: {
@@ -21,15 +19,10 @@ export default function HelpGuide({
     query: string;
     sectionSelected: boolean;
     results: { anchor: string; heading: string; excerpt: string }[];
-    organizationId: number;
-    customerId: number | null;
+    guideUrl: string;
     backLabel: string;
     backUrl: string;
 }) {
-    const source =
-        customerId === null
-            ? staff.url(organizationId)
-            : customer.url([organizationId, customerId]);
     return (
         <main className="max-w-3xl space-y-6 p-6">
             <Head title={guide.title} />
@@ -41,7 +34,7 @@ export default function HelpGuide({
                 description={`AgriScope help · Version ${guide.version}`}
             />
             <form
-                action={source}
+                action={guideUrl}
                 method="get"
                 role="search"
                 className="space-y-2"
@@ -61,7 +54,7 @@ export default function HelpGuide({
                 </div>
             </form>
             {sectionSelected && !query && (
-                <Link href={source} className="underline">
+                <Link href={guideUrl} className="underline">
                     View full guide
                 </Link>
             )}
@@ -76,7 +69,7 @@ export default function HelpGuide({
                             <li key={result.anchor}>
                                 <a
                                     className="font-medium underline"
-                                    href={source + '#' + result.anchor}
+                                    href={guideUrl + '#' + result.anchor}
                                 >
                                     {result.heading}
                                 </a>
@@ -84,7 +77,7 @@ export default function HelpGuide({
                             </li>
                         ))}
                     </ul>
-                    <Link href={source} className="underline">
+                    <Link href={guideUrl} className="underline">
                         View full guide
                     </Link>
                 </section>

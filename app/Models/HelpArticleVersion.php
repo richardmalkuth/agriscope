@@ -11,6 +11,8 @@ class HelpArticleVersion extends Model
 {
     public const STAFF_GUIDE = 'feedback-follow-up';
 
+    public const PRODUCTION_REPORT_GUIDE = 'weekly-farm-report';
+
     public const CUSTOMER_GUIDE = 'delivery-feedback-and-tasks';
 
     // Published revisions retain the original section order and anchors.

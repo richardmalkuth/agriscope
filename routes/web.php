@@ -25,6 +25,7 @@ Route::middleware(['auth', 'verified'])->group(function () {
         Route::get('{versionId}/create', 'create')->whereNumber('versionId')->name('create');
         Route::post('{versionId}', 'store')->whereNumber('versionId')->name('store');
     });
+    Route::get('organizations/{organizationId}/help/weekly-farm-report', [HelpGuideController::class, 'productionReport'])->whereNumber('organizationId')->name('help.production-report');
     Route::get('organizations/{organizationId}/help/feedback-follow-up', [HelpGuideController::class, 'staff'])->whereNumber('organizationId')->name('help.staff');
     Route::get('organizations/{organizationId}/customers/{customerId}/help/delivery-feedback-and-tasks', [HelpGuideController::class, 'customer'])->whereNumber(['organizationId', 'customerId'])->name('help.customer');
     Route::middleware(RequireSystemAdministrator::class)->group(function () {

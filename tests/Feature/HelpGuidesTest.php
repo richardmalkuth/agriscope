@@ -35,7 +35,7 @@ test('draft guides are private until a system administrator approves their exact
     $this->get(route('staff-feedback.index', $this->org))->assertInertia(fn (AssertableInertia $p) => $p->where('hasStaffGuide', false));
     $this->get(route('platform.help.index'))->assertForbidden();
     $this->post($publish)->assertForbidden();
-    $this->actingAs($this->admin)->get(route('platform.help.index'))->assertInertia(fn (AssertableInertia $p) => $p->has('guides', 2));
+    $this->actingAs($this->admin)->get(route('platform.help.index'))->assertInertia(fn (AssertableInertia $p) => $p->has('guides', 3));
     $this->post($publish)->assertRedirect(route('platform.help.index'));
     $this->assertDatabaseHas('help_article_versions', ['id' => $guide->id, 'published_by' => $this->admin->id]);
     $draft = $guide->replicate();
@@ -176,4 +176,22 @@ test('delivery feedback links only to published instructions available to the cu
     $this->get(route('help.customer', [$this->org, $other, 'section' => 'section-1']))->assertNotFound();
     $this->org->forceFill(['enabled_workflows' => ['inspection']])->save();
     $this->get($this->portalUrl.'?section=section-1')->assertNotFound();
+});
+
+test('the farm report guide is published, searched and opened within the same scope as the report', function () {
+    $this->org->forceFill(['enabled_workflows' => ['production']])->save();
+    $url = route('help.production-report', $this->org);
+    $report = route('production.report.show', $this->org);
+    $this->actingAs($this->staff)->put(route('organizations.activate', $this->org));
+    $this->get($report)->assertInertia(fn (AssertableInertia $p) => $p->where('hasReportGuide', false));
+    $this->get($url)->assertNotFound();
+    $draft = HelpArticleVersion::where('slug', HelpArticleVersion::PRODUCTION_REPORT_GUIDE)->sole();
+    $this->actingAs($this->admin)->post(route('platform.help.publish', $draft))->assertRedirect();
+    $this->actingAs($this->staff)->get($report)->assertInertia(fn (AssertableInertia $p) => $p->where('hasReportGuide', true));
+    $this->get($url)->assertInertia(fn (AssertableInertia $p) => $p->where('backUrl', $report)->has('sections', 3));
+    $this->get($url.'?q=week+53')->assertInertia(fn (AssertableInertia $p) => $p->where('guideUrl', $url)->where('results.0.heading', 'Include ISO week 53 in period 13'));
+    $this->get(route('help.production-report', Organization::factory()->create()))->assertNotFound();
+    $this->actingAs($this->viewer)->get($url)->assertForbidden();
+    $this->org->forceFill(['enabled_workflows' => ['inspection']])->save();
+    $this->actingAs($this->staff)->get($url.'?section=section-3')->assertForbidden();
 });
