@@ -37,6 +37,6 @@ class PortalTaskController
     public function show(Request $request, int $organizationId, int $customerId, int $taskId): Response
     {
         return Inertia::render('portal-task-show', ['organizationId' => $organizationId, 'customerId' => $customerId,
-            'task' => $this->publishedTasks($request, $organizationId, $customerId)->where('tasks.id',$taskId)->firstOrFail()]);
+            'task' => $this->publishedTasks($request, $organizationId, $customerId)->where('tasks.id', $taskId)->firstOrFail()]);
     }
 }

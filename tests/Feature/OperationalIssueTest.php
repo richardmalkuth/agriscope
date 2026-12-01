@@ -87,6 +87,6 @@ test('internal issues and task writes remain scoped across tenants customers and
     $this->actingAs($this->manager)->put(route('organizations.activate', $this->org));
     $this->org->forceFill(['enabled_workflows' => []])->save();
     $this->get(route('issues.show', $this->scope))->assertForbidden();
-    $this->post(route('issues.tasks.store',$this->scope),$this->taskData)->assertForbidden();
-    expect(DB::table('audit_events')->where('operational_issue_id',$this->issue->id)->count())->toBe(2);
+    $this->post(route('issues.tasks.store', $this->scope), $this->taskData)->assertForbidden();
+    expect(DB::table('audit_events')->where('operational_issue_id', $this->issue->id)->count())->toBe(2);
 });

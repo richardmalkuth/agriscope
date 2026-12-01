@@ -65,6 +65,6 @@ class TaskPublicationController
             }
         });
 
-        return to_route('issues.tasks.publications.index',[$organizationId, $issueId, $taskId]);
+        return to_route('issues.tasks.publications.index', [$organizationId, $issueId, $taskId]);
     }
 }

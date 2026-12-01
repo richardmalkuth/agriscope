@@ -108,6 +108,6 @@ class WeeklyFarmReportController
 
     private function csvText(string $value): string
     {
-        return preg_match('/^(?:[\x00-\x20]*[=+@-]|[\t\r\n])/u',$value) ? "'".$value : $value;
+        return preg_match('/^(?:[\x00-\x20]*[=+@-]|[\t\r\n])/u', $value) ? "'".$value : $value;
     }
 }

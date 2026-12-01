@@ -14,6 +14,6 @@ final class WeeklyProductionQuery
             ->join('operational_sites as f', 'f.id', '=', 'r.farm_id')
             ->join('product_specifications as s', 's.id', '=', 'r.product_specification_id')
             ->join('commodities as c', 'c.id', '=', 'r.commodity_id')
-            ->where('r.organization_id', $organization->id)->where('r.iso_year', $year)->where('c.code','banana');
+            ->where('r.organization_id', $organization->id)->where('r.iso_year', $year)->where('c.code', 'banana');
     }
 }

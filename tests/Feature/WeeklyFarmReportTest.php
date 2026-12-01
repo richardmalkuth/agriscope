@@ -83,5 +83,5 @@ test('farm report and download enforce tenant farm workflow and staff permission
     setPermissionsTeamId($this->org->id);
     $viewer->givePermissionTo('production.export');
     $this->get($this->report)->assertForbidden();
-    $this->post($this->download,$this->selection)->assertForbidden();
+    $this->post($this->download, $this->selection)->assertForbidden();
 });

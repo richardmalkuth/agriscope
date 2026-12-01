@@ -71,6 +71,6 @@ class CorrectiveTaskController
             $issue->audit($actor, 'corrective_task.transitioned', ['task_id' => $task->id, 'from' => $previous, 'to' => $task->status, 'note' => $data['note'] ?? null]);
         });
 
-        return to_route('issues.show',[$organizationId, $issueId]);
+        return to_route('issues.show', [$organizationId, $issueId]);
     }
 }
