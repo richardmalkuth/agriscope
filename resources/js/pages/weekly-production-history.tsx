@@ -9,6 +9,7 @@ import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { create } from '@/routes/production/entry';
+import { show as weeklyReport } from '@/routes/production/report';
 import { history } from '@/routes/production';
 import type { CodedRecord } from '@/types';
 
@@ -62,13 +63,31 @@ export default function WeeklyProductionHistory({
                 title="Weekly production history"
                 description={organization.name + ' · Banana'}
             />
-            {canEnter && (
-                <Button asChild>
-                    <Link href={create(organization.id)}>
-                        Enter weekly production
+            <div className="flex flex-wrap gap-3">
+                <Button asChild variant="outline">
+                    <Link
+                        href={weeklyReport(organization.id, {
+                            query:
+                                filters.farm_id && filters.week
+                                    ? {
+                                          farm_id: filters.farm_id,
+                                          year: filters.year,
+                                          week: filters.week,
+                                      }
+                                    : {},
+                        })}
+                    >
+                        Weekly farm report
                     </Link>
                 </Button>
-            )}
+                {canEnter && (
+                    <Button asChild>
+                        <Link href={create(organization.id)}>
+                            Enter weekly production
+                        </Link>
+                    </Button>
+                )}
+            </div>
             <Form
                 key={JSON.stringify([organization.id, filters])}
                 {...history.form(organization.id)}

@@ -5,11 +5,11 @@ namespace Modules\Production\Http\Controllers;
 use App\Actions\ReportingCalendar;
 use App\Models\Organization;
 use Illuminate\Http\Request;
-use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Gate;
 use Illuminate\Validation\ValidationException;
 use Inertia\Inertia;
 use Inertia\Response;
+use Modules\Production\Actions\WeeklyProductionQuery;
 
 class WeeklyProductionHistoryController
 {
@@ -39,11 +39,7 @@ class WeeklyProductionHistoryController
             throw ValidationException::withMessages(['farm_id' => 'Select a farm in the active organization.']);
         }
 
-        $query = DB::table('weekly_production_records as r')
-            ->join('operational_sites as f', 'f.id', '=', 'r.farm_id')
-            ->join('product_specifications as s', 's.id', '=', 'r.product_specification_id')
-            ->join('commodities as c', 'c.id', '=', 'r.commodity_id')
-            ->where('r.organization_id', $organizationId)->where('r.iso_year', $year)->where('c.code', 'banana');
+        $query = WeeklyProductionQuery::forYear($organization, $year);
         if ($farmId !== null) {
             $query->where('r.farm_id', $farmId);
         }
