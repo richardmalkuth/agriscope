@@ -8,6 +8,8 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
 
 class CorrectiveTask extends Model
 {
+    public const WORK_STATUSES = ['Open', 'Reopened', 'In Progress'];
+
     /** @return BelongsTo<User,$this> */
     public function assignee(): BelongsTo
     {
@@ -17,7 +19,7 @@ class CorrectiveTask extends Model
     /** @return list<string> */
     public function nextStatuses(User $actor): array
     {
-        if (in_array($this->status, ['Open', 'Reopened', 'In Progress'], true)) {
+        if (in_array($this->status, self::WORK_STATUSES, true)) {
             if ($actor->id !== $this->assignee_id || ! $actor->can('inspection.work')) {
                 return [];
             }

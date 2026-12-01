@@ -11,6 +11,7 @@ Route::middleware(['web', 'auth', 'verified', RequireInspectionAccess::class])
     ->prefix('organizations/{organizationId}/operational-issues')->name('issues.')
     ->where(['organizationId' => '[0-9]+', 'issueId' => '[0-9]+', 'taskId' => '[0-9]+'])->group(function () {
         Route::get('/', [OperationalIssueController::class, 'index'])->name('index');
+        Route::get('tasks', [CorrectiveTaskController::class, 'index'])->name('tasks.index');
         Route::get('create', [OperationalIssueController::class, 'create'])->name('create');
         Route::post('/', [OperationalIssueController::class, 'store'])->name('store');
         Route::get('from-feedback/{feedbackId}', [OperationalIssueController::class, 'create'])->whereNumber('feedbackId')->name('feedback.create');

@@ -4,6 +4,7 @@ import type { LucideIcon } from 'lucide-react';
 import Heading from '@/components/heading';
 import { Button } from '@/components/ui/button';
 import { Card, CardDescription } from '@/components/ui/card';
+import { index as taskRegister } from '@/routes/issues/tasks';
 import { index as operationalIssues } from '@/routes/issues';
 import { index as feedbackInbox } from '@/routes/staff-feedback';
 import { history as productionHistory } from '@/routes/production';
@@ -155,6 +156,16 @@ export default function Dashboard({
                                                     name
                                                 )}
                                             </h3>
+                                            {name === 'Inspection' && (
+                                                <Link
+                                                    className="text-sm underline"
+                                                    href={taskRegister(
+                                                        activeOrganization.id,
+                                                    )}
+                                                >
+                                                    Corrective task register
+                                                </Link>
+                                            )}
                                             {details && (
                                                 <CardDescription>
                                                     {details.description}

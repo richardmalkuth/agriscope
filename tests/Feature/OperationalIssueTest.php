@@ -90,3 +90,32 @@ test('internal issues and task writes remain scoped across tenants customers and
     $this->post(route('issues.tasks.store', $this->scope), $this->taskData)->assertForbidden();
     expect(DB::table('audit_events')->where('operational_issue_id', $this->issue->id)->count())->toBe(2);
 });
+
+test('the corrective task register scopes personal work, independent reviews and overdue dates', function () {
+    $this->travelTo(now()->setDate(2027, 2, 10)->startOfDay());
+    $rows = [
+        ['Overdue repair', $this->worker, 'Reopened', '2027-02-09'],
+        ['Review own submission', $this->manager, 'Pending Verification', '2027-02-09'],
+        ['Awaiting review', $this->worker, 'Pending Verification', '2027-02-09'],
+        ['Completed repair', $this->worker, 'Closed', '2027-02-09'],
+        ['Due today', $this->worker, 'In Progress', '2027-02-10'],
+        ['Future work', $this->manager, 'Open', '2027-02-11'],
+    ];
+    foreach ($rows as [$action, $assignee, $status, $due]) {
+        DB::table('corrective_tasks')->insert(['operational_issue_id' => $this->issue->id, 'assignee_id' => $assignee->id,
+            'required_action' => $action, 'status' => $status, 'due_date' => $due]);
+    }
+    $url = route('issues.tasks.index', $this->org);
+    $this->get($url.'?scope=mine')->assertInertia(fn (AssertableInertia $p) => $p->has('records.data', 4)->where('canReview', false));
+    $this->get($url.'?scope=review')->assertForbidden();
+    $this->get($url.'?scope=mine&overdue=1')->assertInertia(fn (AssertableInertia $p) => $p->has('records.data', 1)->where('records.data.0.required_action', 'Overdue repair'));
+    $this->actingAs($this->manager)->get($url)->assertInertia(fn (AssertableInertia $p) => $p->has('records.data', 6)->where('records.data.0.operational_issue_id', $this->issue->id)->where('records.data.0.assignee_name', $this->worker->name)->where('records.data.0.site_name', $this->issue->site->name));
+    $this->get($url.'?scope=review')->assertInertia(fn (AssertableInertia $p) => $p->has('records.data', 1)->where('records.data.0.required_action', 'Awaiting review'));
+    $this->actingAs($this->portal)->get($url)->assertForbidden();
+    $this->actingAs($this->outsider)->put(route('organizations.activate', $this->other));
+    $this->get($url)->assertNotFound();
+    $this->get(route('issues.tasks.index', $this->other))->assertInertia(fn (AssertableInertia $p) => $p->has('records.data', 0));
+    $this->actingAs($this->manager)->put(route('organizations.activate', $this->org));
+    $this->org->forceFill(['enabled_workflows' => []])->save();
+    $this->get($url)->assertForbidden();
+});

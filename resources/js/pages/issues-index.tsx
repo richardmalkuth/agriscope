@@ -5,6 +5,7 @@ import DirectoryTable, {
     type DirectoryPage,
 } from '@/components/directory-table';
 import { Button } from '@/components/ui/button';
+import { index as taskRegister } from '@/routes/issues/tasks';
 import { create, show } from '@/routes/issues';
 import type { CodedRecord } from '@/types';
 
@@ -29,11 +30,18 @@ export default function IssuesIndex({
         <main className="max-w-5xl space-y-6 p-6">
             <Head title="Operational issues" />
             <Heading title="Operational issues" />
-            {canRecord && (
-                <Button asChild>
-                    <Link href={create(organizationId)}>Record issue</Link>
+            <div className="flex flex-wrap gap-2">
+                <Button asChild variant="outline">
+                    <Link href={taskRegister(organizationId)}>
+                        Corrective task register
+                    </Link>
                 </Button>
-            )}
+                {canRecord && (
+                    <Button asChild>
+                        <Link href={create(organizationId)}>Record issue</Link>
+                    </Button>
+                )}
+            </div>
             <DirectoryTable
                 label="Operational issues"
                 columns={[
