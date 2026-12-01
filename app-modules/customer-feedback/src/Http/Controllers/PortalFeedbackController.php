@@ -3,6 +3,7 @@
 namespace Modules\CustomerFeedback\Http\Controllers;
 
 use App\Actions\CustomerPortalAccess;
+use App\Models\HelpArticleVersion;
 use App\Models\Organization;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -30,8 +31,13 @@ class PortalFeedbackController
     {
         $access = $this->access($request, $organizationId, $customerId);
 
+        $guide = HelpArticleVersion::published(HelpArticleVersion::CUSTOMER_GUIDE, 'customer')->first();
+        $canSubmit = $access->canSubmitFeedback();
+
         return Inertia::render('feedback-index', [
-            'organizationId' => $organizationId, 'customer' => $access->customer->only('id', 'name'), 'canSubmit' => $access->canSubmitFeedback(),
+            'helpSections' => $guide?->visibleSections(['submit' => $canSubmit, 'feedback' => true])
+                ->select(['anchor', 'heading']) ?? [],
+            'organizationId' => $organizationId, 'customer' => $access->customer->only('id', 'name'), 'canSubmit' => $canSubmit,
             'records' => DeliveryFeedback::forPortal($access)->latest('id')->simplePaginate(25, DeliveryFeedback::LIST_FIELDS),
         ]);
     }

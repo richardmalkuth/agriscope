@@ -52,9 +52,13 @@ class HelpGuideController
     private function guide(Request $request, string $slug, string $audience, array $access, string $backUrl, string $backLabel): Response
     {
         $article = HelpArticleVersion::published($slug, $audience)->firstOrFail();
-        $sections = collect($article->sections)->filter(fn (array $section) => $access[$section['access']] ?? false)
-            ->map(fn (array $section, int $index) => ['anchor' => 'section-'.($index + 1), 'heading' => $section['heading'], 'body' => $section['body']])->values();
+        $sections = $article->visibleSections($access);
         abort_if($sections->isEmpty(), 403);
+        $selectedAnchor = $request->query('section');
+        if ($selectedAnchor !== null) {
+            $sections = $sections->whereStrict('anchor', $selectedAnchor)->values();
+            abort_if($sections->isEmpty(), 404);
+        }
 
         $query = $request->query('q') ?? '';
         abort_unless(is_string($query) && mb_strlen($query) <= 160, 422);
@@ -79,6 +83,7 @@ class HelpGuideController
             'sections' => $query === '' ? $sections : [],
             'query' => $query,
             'results' => $results,
+            'sectionSelected' => $selectedAnchor !== null,
             'backUrl' => $backUrl,
             'backLabel' => $backLabel,
         ]);

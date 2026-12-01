@@ -157,3 +157,23 @@ test('help search follows the currently published revision for section text and 
     $this->get($this->staffUrl.'?q=handbook')->assertInertia(fn (AssertableInertia $p) => $p->has('results', 1));
     $this->get($this->staffUrl.'?q%5B%5D=foo')->assertUnprocessable();
 });
+
+test('delivery feedback links only to published instructions available to the current customer member', function () {
+    $page = route('portal-feedback.index', [$this->org, $this->customer]);
+    $this->actingAs($this->viewer)->put(route('organizations.activate', $this->org));
+    $this->get($page)->assertInertia(fn (AssertableInertia $p) => $p->has('helpSections', 0));
+    $guide = HelpArticleVersion::where('slug', HelpArticleVersion::CUSTOMER_GUIDE)->sole();
+    $this->actingAs($this->admin)->post(route('platform.help.publish', $guide))->assertRedirect();
+    $this->actingAs($this->viewer)->get($page)->assertInertia(fn (AssertableInertia $p) => $p->has('helpSections', 1)->where('helpSections.0.anchor', 'section-2')->where('helpSections.0.heading', 'Read the staff response')->missing('helpSections.0.body'));
+    $this->get($this->portalUrl.'?section=section-2')->assertInertia(fn (AssertableInertia $p) => $p->has('sections', 1)->where('sections.0.anchor', 'section-2'));
+    $this->get($this->portalUrl.'?section=section-1')->assertNotFound();
+    setPermissionsTeamId($this->org->id);
+    $this->viewer->assignRole(Customer::ADMINISTRATOR);
+    DB::table('customer_users')->where('user_id', $this->viewer->id)->update(['role' => Customer::ADMINISTRATOR]);
+    $this->get($page)->assertInertia(fn (AssertableInertia $p) => $p->has('helpSections', 2)->where('helpSections.0.heading', 'Report a delivery issue'));
+    $this->get($this->portalUrl.'?section=section-1')->assertInertia(fn (AssertableInertia $p) => $p->has('sections', 1)->where('sections.0.anchor', 'section-1'));
+    $other = Customer::factory()->for($this->org)->create();
+    $this->get(route('help.customer', [$this->org, $other, 'section' => 'section-1']))->assertNotFound();
+    $this->org->forceFill(['enabled_workflows' => ['inspection']])->save();
+    $this->get($this->portalUrl.'?section=section-1')->assertNotFound();
+});

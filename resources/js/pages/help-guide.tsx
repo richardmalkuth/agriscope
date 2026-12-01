@@ -9,6 +9,7 @@ export default function HelpGuide({
     guide,
     sections,
     query,
+    sectionSelected,
     results,
     organizationId,
     customerId,
@@ -18,6 +19,7 @@ export default function HelpGuide({
     guide: { title: string; version: number };
     sections: GuideSection[];
     query: string;
+    sectionSelected: boolean;
     results: { anchor: string; heading: string; excerpt: string }[];
     organizationId: number;
     customerId: number | null;
@@ -58,6 +60,11 @@ export default function HelpGuide({
                     <Button type="submit">Search</Button>
                 </div>
             </form>
+            {sectionSelected && !query && (
+                <Link href={source} className="underline">
+                    View full guide
+                </Link>
+            )}
             {query ? (
                 <section className="space-y-4">
                     <h2 className="font-semibold">Results for “{query}”</h2>

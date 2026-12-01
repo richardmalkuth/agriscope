@@ -4,6 +4,7 @@ namespace App\Models;
 
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Model;
+use Illuminate\Support\Collection;
 
 /** @property list<array{access:string,heading:string,body:string}> $sections */
 class HelpArticleVersion extends Model
@@ -17,6 +18,16 @@ class HelpArticleVersion extends Model
     protected function casts(): array
     {
         return ['sections' => 'array', 'published_at' => 'immutable_datetime'];
+    }
+
+    /**
+     * @param  array<string,bool>  $access
+     * @return Collection<int,array{anchor:string,heading:string,body:string}>
+     */
+    public function visibleSections(array $access): Collection
+    {
+        return collect($this->sections)->filter(fn (array $section) => $access[$section['access']] ?? false)
+            ->map(fn (array $section, int $index) => ['anchor' => 'section-'.($index + 1), 'heading' => $section['heading'], 'body' => $section['body']])->values();
     }
 
     /** @return Builder<self> */
