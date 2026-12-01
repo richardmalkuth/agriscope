@@ -4,6 +4,7 @@ import Heading from '@/components/heading';
 import InputError from '@/components/input-error';
 import { Button } from '@/components/ui/button';
 import { Label } from '@/components/ui/label';
+import { show as feedback } from '@/routes/staff-feedback';
 import { index } from '@/routes/issues';
 import { index as publications } from '@/routes/issues/tasks/publications';
 import { create, transition } from '@/routes/issues/tasks';
@@ -128,11 +129,13 @@ export default function IssuesShow({
     organizationId,
     issue,
     canAssign,
+    sourceFeedbackId,
     history,
 }: {
     organizationId: number;
     issue: Issue;
     canAssign: boolean;
+    sourceFeedbackId: number | null;
     history: Event[];
 }) {
     return (
@@ -149,6 +152,14 @@ export default function IssuesShow({
                 {issue.category} · {issue.severity} severity · Reported by{' '}
                 {issue.reporter.name}
             </p>
+            {sourceFeedbackId && (
+                <Link
+                    className="underline"
+                    href={feedback([organizationId, sourceFeedbackId])}
+                >
+                    View source feedback #{sourceFeedbackId}
+                </Link>
+            )}
             <p className="whitespace-pre-wrap">{issue.description}</p>
             <section className="space-y-4">
                 <Heading variant="small" title="Corrective tasks" />

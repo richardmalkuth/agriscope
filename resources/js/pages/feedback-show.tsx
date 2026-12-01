@@ -3,6 +3,8 @@ import Heading from '@/components/heading';
 import InputError from '@/components/input-error';
 import { Button } from '@/components/ui/button';
 import { Label } from '@/components/ui/label';
+import { create as createIssue } from '@/routes/issues/feedback';
+import { show as showIssue } from '@/routes/issues';
 import { index as portalIndex } from '@/routes/portal-feedback';
 import { index as staffIndex, respond } from '@/routes/staff-feedback';
 import type { FeedbackCustomer, FeedbackRow } from '@/types/feedback';
@@ -11,11 +13,15 @@ export default function FeedbackShow({
     customer,
     record,
     canRespond,
+    linkedIssueId,
+    canCreateIssue,
 }: {
     organizationId: number;
     customer: FeedbackCustomer | null;
     record: FeedbackRow & { description: string; response: string | null };
     canRespond: boolean;
+    linkedIssueId?: number | null;
+    canCreateIssue?: boolean;
 }) {
     const title = `Delivery feedback #${record.id}`;
     return (
@@ -43,6 +49,21 @@ export default function FeedbackShow({
                     {record.description}
                 </p>
             </section>
+            {!customer && (linkedIssueId || canCreateIssue) && (
+                <Button asChild variant="outline">
+                    <Link
+                        href={
+                            linkedIssueId
+                                ? showIssue([organizationId, linkedIssueId])
+                                : createIssue([organizationId, record.id])
+                        }
+                    >
+                        {linkedIssueId
+                            ? 'View linked issue'
+                            : 'Create operational issue'}
+                    </Link>
+                </Button>
+            )}
             {record.responded_at ? (
                 <section className="space-y-2">
                     <Heading

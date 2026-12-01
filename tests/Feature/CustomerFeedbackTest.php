@@ -88,3 +88,48 @@ test('direct feedback requests revalidate tenant and workflow on reads and write
     $this->get(route('staff-feedback.show', [$foreign, $id]))->assertNotFound();
     $this->post(route('staff-feedback.respond', [$foreign, $id]), ['response' => 'Denied'])->assertNotFound();
 });
+
+test('staff review feedback and two staff submissions resolve to one audited issue', function () {
+    $this->post(route('portal-feedback.store', $this->portal), $this->payload);
+    $id = DB::table('customer_feedback')->sole()->id;
+    $params = [$this->org, $id];
+    $this->org->forceFill(['enabled_workflows' => ['customer-feedback', 'inspection']])->save();
+    $colleague = User::factory()->create();
+    $colleague->organizations()->attach($this->org);
+    setPermissionsTeamId($this->org->id);
+    $colleague->assignRole('Operations Manager');
+    $review = route('issues.feedback.create', $params);
+    $submit = route('issues.feedback.store', $params);
+    $data = array_replace($this->payload, ['description' => 'Four bruised cartons on arrival.', 'severity' => 'High', 'category' => 'Handling']);
+    foreach ([$this->staff, $colleague] as $user) {
+        $this->actingAs($user)->get($review)->assertInertia(fn (AssertableInertia $p) => $p->where('source.description', $this->payload['description'])->has('sites', 1)->where('sites.0.id', $this->site->id));
+    }
+    $this->post($submit, array_replace($data, ['operational_site_id' => $this->otherSite->id]))->assertSessionHasErrors('operational_site_id');
+    $this->post($submit, $data)->assertSessionHasNoErrors();
+    $issue = DB::table('operational_issues')->sole();
+    expect($issue->source_feedback_id)->toBe($id)->and($issue->reported_by)->toBe($colleague->id)->and($issue->description)->toBe($data['description']);
+    $target = route('issues.show', [$this->org, $issue->id]);
+    $this->actingAs($this->staff)->post($submit, array_replace($data, ['severity' => 'Low']))->assertRedirect($target);
+    $this->get($review)->assertRedirect($target);
+    $this->get($target)->assertInertia(fn (AssertableInertia $p) => $p->where('sourceFeedbackId', $id)->where('issue.severity', 'High'));
+    $this->get(route('staff-feedback.show', $params))->assertInertia(fn (AssertableInertia $p) => $p->where('linkedIssueId', $issue->id));
+    expect(DB::table('operational_issues')->count())->toBe(1)->and(DB::table('audit_events')->where('action', 'operational_issue.recorded')->count())->toBe(1);
+    $this->actingAs($this->member)->get(route('portal-feedback.show', [...$this->portal, $id]))->assertInertia(fn (AssertableInertia $p) => $p->where('record.description', $this->payload['description'])->missing('linkedIssueId')->missing('sourceFeedbackId'));
+    $this->get($target)->assertForbidden();
+    $this->post($submit, $data)->assertForbidden();
+});
+
+test('linking requires both enabled workflows and access to the source feedback in the active organization', function () {
+    $this->post(route('portal-feedback.store', $this->portal), $this->payload);
+    $id = DB::table('customer_feedback')->sole()->id;
+    $url = route('issues.feedback.store', [$this->org, $id]);
+    $this->actingAs($this->staff)->post($url)->assertForbidden();
+    $this->org->forceFill(['enabled_workflows' => ['inspection']])->save();
+    $this->post($url)->assertForbidden();
+    $otherOrg = Organization::factory()->create(['enabled_workflows' => ['inspection', 'customer-feedback']]);
+    app(ConfigureOrganizationRoles::class)->handle($otherOrg, $this->staff);
+    $this->put(route('organizations.activate', $otherOrg));
+    $this->post(route('issues.feedback.store', [$otherOrg, $id]))->assertNotFound();
+    $this->get(route('issues.feedback.create', [$otherOrg, $id]))->assertNotFound();
+    expect(DB::table('operational_issues')->count())->toBe(0);
+});

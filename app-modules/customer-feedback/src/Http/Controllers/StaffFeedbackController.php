@@ -11,6 +11,7 @@ use Illuminate\Validation\ValidationException;
 use Inertia\Inertia;
 use Inertia\Response;
 use Modules\CustomerFeedback\Models\DeliveryFeedback;
+use Modules\Inspections\Models\OperationalIssue;
 
 class StaffFeedbackController
 {
@@ -35,7 +36,11 @@ class StaffFeedbackController
     {
         $org = $this->organization($request, $organizationId);
 
-        return Inertia::render('feedback-show', ['organizationId' => $org->id, 'customer' => null, 'canRespond' => Gate::allows('respondToFeedback', $org),
+        $canViewIssues = Gate::allows('viewOperationalIssues', $org);
+        $linkedIssueId = $canViewIssues ? OperationalIssue::where('organization_id', $organizationId)->where('source_feedback_id', $feedbackId)->value('id') : null;
+
+        return Inertia::render('feedback-show', ['organizationId' => $org->id, 'customer' => null, 'linkedIssueId' => $linkedIssueId, 'canCreateIssue' => $canViewIssues && ($request->user()->hasSystemAccess() || $request->user()->can('inspection.work')),
+            'canRespond' => Gate::allows('respondToFeedback', $org),
             'record' => DeliveryFeedback::forOrganization($org)->findOrFail($feedbackId, DeliveryFeedback::DETAIL_FIELDS)]);
     }
 

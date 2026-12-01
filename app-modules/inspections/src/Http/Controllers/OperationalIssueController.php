@@ -6,9 +6,11 @@ use App\Models\Organization;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Gate;
 use Illuminate\Validation\Rule;
 use Inertia\Inertia;
 use Inertia\Response;
+use Modules\CustomerFeedback\Models\DeliveryFeedback;
 use Modules\Inspections\Models\CorrectiveTask;
 use Modules\Inspections\Models\OperationalIssue;
 
@@ -23,22 +25,52 @@ class OperationalIssueController
                 ->latest('id')->simplePaginate(25)]);
     }
 
-    public function create(Request $request, int $organizationId): Response
+    public function create(Request $request, int $organizationId, ?int $feedbackId = null): Response|RedirectResponse
     {
         abort_unless($request->user()->hasSystemAccess() || $request->user()->can('inspection.work'), 403);
 
+        $organization = Organization::findOrFail($organizationId);
+        $sites = $organization->operationalSites()->orderBy('name');
+        $source = null;
+        if ($feedbackId !== null) {
+            Gate::authorize('viewFeedbackInbox', $organization);
+            $source = DeliveryFeedback::forOrganization($organization)->findOrFail($feedbackId);
+            $linked = OperationalIssue::where('organization_id', $organizationId)->where('source_feedback_id', $feedbackId)->first();
+            if ($linked) {
+                return to_route('issues.show', [$organizationId, $linked->id]);
+            }
+            $sites->whereKey($source->operational_site_id);
+        }
+
         return Inertia::render('issues-create', ['organizationId' => $organizationId, 'categories' => OperationalIssue::CATEGORIES,
-            'severities' => OperationalIssue::SEVERITIES, 'sites' => Organization::findOrFail($organizationId)->operationalSites()->orderBy('name')->get(['id', 'code', 'name'])]);
+            'severities' => OperationalIssue::SEVERITIES, 'sites' => $sites->get(['id', 'code', 'name']), 'source' => $source?->only('id', 'description', 'operational_site_id')]);
     }
 
-    public function store(Request $request, int $organizationId): RedirectResponse
+    public function store(Request $request, int $organizationId, ?int $feedbackId = null): RedirectResponse
     {
         $actor = $request->user();
         abort_unless($actor->hasSystemAccess() || $actor->can('inspection.work'), 403);
-        $data = $request->validate(['operational_site_id' => ['required', 'integer', Rule::exists('operational_sites', 'id')->where('organization_id', $organizationId)],
-            'category' => ['required', Rule::in(OperationalIssue::CATEGORIES)], 'severity' => ['required', Rule::in(OperationalIssue::SEVERITIES)], 'description' => ['required', 'string', 'max:4000']]);
-        $issue = DB::transaction(function () use ($data, $organizationId, $actor) {
+        $issue = DB::transaction(function () use ($request, $organizationId, $actor, $feedbackId) {
+            $source = null;
+            $siteRules = ['required', 'integer', Rule::exists('operational_sites', 'id')->where('organization_id', $organizationId)];
+            if ($feedbackId !== null) {
+                $organization = Organization::findOrFail($organizationId);
+                Gate::authorize('viewFeedbackInbox', $organization);
+                $source = DeliveryFeedback::where('organization_id', $organizationId)->lockForUpdate()->findOrFail($feedbackId);
+                $linked = OperationalIssue::where('organization_id', $organizationId)->where('source_feedback_id', $feedbackId)->first();
+                if ($linked) {
+                    return $linked;
+                }
+                $siteRules[] = Rule::in([$source->operational_site_id]);
+            }
+            $data = $request->validate([
+                'operational_site_id' => $siteRules,
+                'category' => ['required', Rule::in(OperationalIssue::CATEGORIES)],
+                'severity' => ['required', Rule::in(OperationalIssue::SEVERITIES)],
+                'description' => ['required', 'string', 'max:4000'],
+            ]);
             $issue = new OperationalIssue;
+            $issue->source_feedback_id = $source?->id;
             $issue->forceFill($data + ['organization_id' => $organizationId, 'reported_by' => $actor->id])->save();
             $issue->audit($actor, 'operational_issue.recorded');
 
@@ -51,6 +83,7 @@ class OperationalIssueController
     public function show(Request $request, int $organizationId, int $issueId): Response
     {
         $issue = OperationalIssue::where('organization_id', $organizationId)->with(['site:id,code,name', 'reporter:id,name', 'tasks' => fn ($tasks) => $tasks->with('assignee:id,name')->orderBy('id')])->findOrFail($issueId);
+        $sourceFeedbackId = Gate::allows('viewFeedbackInbox', $request->attributes->get('activeOrganization')) ? $issue->source_feedback_id : null;
         $actor = $request->user();
         $issue->tasks->each(fn (CorrectiveTask $task) => $task->setAttribute('next_statuses', $task->nextStatuses($actor)));
         $history = DB::table('audit_events as event')->leftJoin('users', 'users.id', '=', 'event.user_id')
@@ -62,7 +95,7 @@ class OperationalIssueController
                 return $event;
             });
 
-        return Inertia::render('issues-show', ['organizationId' => $organizationId, 'issue' => $issue, 'history' => $history,
+        return Inertia::render('issues-show', ['organizationId' => $organizationId, 'issue' => $issue, 'history' => $history, 'sourceFeedbackId' => $sourceFeedbackId,
             'canAssign' => $actor->hasSystemAccess() || $actor->can('inspection.manage-tasks')]);
     }
 }

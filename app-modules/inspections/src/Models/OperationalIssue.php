@@ -4,11 +4,13 @@ namespace Modules\Inspections\Models;
 
 use App\Models\OperationalSite;
 use App\Models\User;
+use Illuminate\Database\Eloquent\Attributes\Hidden;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Support\Facades\DB;
 
+#[Hidden(['source_feedback_id'])]
 class OperationalIssue extends Model
 {
     public const CATEGORIES = ['Product quality', 'Handling', 'Equipment', 'Other'];

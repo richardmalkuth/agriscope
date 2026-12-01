@@ -3,6 +3,8 @@ import Heading from '@/components/heading';
 import InputError from '@/components/input-error';
 import { Button } from '@/components/ui/button';
 import { Label } from '@/components/ui/label';
+import { store as storeFromFeedback } from '@/routes/issues/feedback';
+import { show as feedback } from '@/routes/staff-feedback';
 import { index, store } from '@/routes/issues';
 import type { CodedRecord } from '@/types';
 export default function IssuesCreate({
@@ -10,18 +12,34 @@ export default function IssuesCreate({
     sites,
     categories,
     severities,
+    source,
 }: {
     organizationId: number;
     sites: CodedRecord[];
     categories: string[];
     severities: string[];
+    source: {
+        id: number;
+        description: string;
+        operational_site_id: number;
+    } | null;
 }) {
     return (
         <main className="max-w-2xl space-y-6 p-6">
             <Head title="Record operational issue" />
-            <Heading title="Record operational issue" />
+            <Heading
+                title="Record operational issue"
+                description={
+                    source ? `From customer feedback #${source.id}` : undefined
+                }
+            />
             {sites.length ? (
-                <Form {...store.form(organizationId)} className="grid gap-3">
+                <Form
+                    {...(source
+                        ? storeFromFeedback.form([organizationId, source.id])
+                        : store.form(organizationId))}
+                    className="grid gap-3"
+                >
                     {({ errors, processing }) => (
                         <>
                             <Label htmlFor="site">Operational Site</Label>
@@ -30,7 +48,7 @@ export default function IssuesCreate({
                                 name="operational_site_id"
                                 className="rounded-md border bg-background p-2"
                                 required
-                                defaultValue=""
+                                defaultValue={source?.operational_site_id ?? ''}
                             >
                                 <option disabled value="">
                                     Select a site
@@ -80,6 +98,7 @@ export default function IssuesCreate({
                                 className="rounded-md border p-2"
                                 name="description"
                                 id="description"
+                                defaultValue={source?.description}
                                 rows={4}
                                 maxLength={4000}
                                 required
@@ -94,8 +113,15 @@ export default function IssuesCreate({
             ) : (
                 <p>Add an Operational Site before recording an issue.</p>
             )}
-            <Link className="underline" href={index(organizationId)}>
-                Back to operational issues
+            <Link
+                className="underline"
+                href={
+                    source
+                        ? feedback([organizationId, source.id])
+                        : index(organizationId)
+                }
+            >
+                {source ? 'Back to feedback' : 'Back to operational issues'}
             </Link>
         </main>
     );
