@@ -20,7 +20,7 @@ class OperationalIssue extends Model
     /** @return BelongsTo<OperationalSite,$this> */
     public function site(): BelongsTo
     {
-        return $this->belongsTo(OperationalSite::class, 'operational_site_id');
+        return $this->belongsTo(OperationalSite::class, 'operational_site_id')->withTrashed();
     }
 
     /** @return BelongsTo<User,$this> */

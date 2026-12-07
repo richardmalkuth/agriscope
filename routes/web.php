@@ -2,6 +2,7 @@
 
 use App\Http\Controllers\CustomerController;
 use App\Http\Controllers\CustomerPortalController;
+use App\Http\Controllers\DirectoryArchiveController;
 use App\Http\Controllers\HelpCenterController;
 use App\Http\Controllers\HelpGuideController;
 use App\Http\Controllers\HelpRevisionController;
@@ -21,6 +22,8 @@ Route::inertia('/', 'welcome')->name('home');
 Route::inertia('demo', 'demo')->name('demo');
 
 Route::middleware(['auth', 'verified'])->group(function () {
+    Route::put('organizations/{organizationId}/{directory}/{recordId}/archive', DirectoryArchiveController::class)
+        ->whereNumber(['organizationId', 'recordId'])->whereIn('directory', ['customers', 'growers', 'operational-sites'])->name('directory.archive');
     Route::get('organizations/{organizationId}/help', HelpCenterController::class)->whereNumber('organizationId')->name('help.index');
     Route::prefix('help/revisions')->name('help.revisions.')->controller(HelpRevisionController::class)->group(function () {
         Route::get('/', 'index')->name('index');

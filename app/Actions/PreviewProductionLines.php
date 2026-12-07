@@ -31,6 +31,7 @@ final class PreviewProductionLines
             $assignments = DB::table('farm_facility_assignments as a')
                 ->join('operational_sites as farm', 'farm.id', '=', 'a.farm_id')
                 ->join('operational_sites as facility', 'facility.id', '=', 'a.facility_id')
+                ->whereNull('farm.archived_at')->whereNull('facility.archived_at')
                 ->where('a.organization_id', $organization->id)->whereIn('a.packing_house_code', $codes)
                 ->get(['a.packing_house_code', 'a.production_ph_code', 'a.farm_id', 'a.facility_id',
                     'farm.code as farm_code', 'farm.name as farm_name', 'facility.code as facility_code', 'facility.name as facility_name']);

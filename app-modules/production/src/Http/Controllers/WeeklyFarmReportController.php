@@ -39,7 +39,7 @@ class WeeklyFarmReportController
         if ($week > $calendar->weekCount) {
             throw ValidationException::withMessages(['week' => "ISO year {$year} has {$calendar->weekCount} weeks."]);
         }
-        $farm = $org->operationalSites()->whereRelation('type', 'name', 'Farm')->findOrFail($request->integer('farm_id'), ['id', 'code', 'name']);
+        $farm = $org->operationalSites()->withTrashed()->whereRelation('type', 'name', 'Farm')->findOrFail($request->integer('farm_id'), ['id', 'code', 'name']);
         $range = $calendar->week($week);
 
         return ['farm' => $farm, 'year' => $year, 'week' => $week, 'start' => $range->start->format('Y-m-d'), 'end' => $range->lastDay()->format('Y-m-d')];
@@ -65,7 +65,7 @@ class WeeklyFarmReportController
         }
 
         return Inertia::render('weekly-farm-report', [
-            'organization' => $org->only('id', 'name'), 'farms' => $org->operationalSites()->whereRelation('type', 'name', 'Farm')->orderBy('name')->orderBy('id')->get(['id', 'name', 'code']),
+            'organization' => $org->only('id', 'name'), 'farms' => $org->operationalSites()->withTrashed()->whereRelation('type', 'name', 'Farm')->orderBy('name')->orderBy('id')->get(['id', 'name', 'code']),
             'hasReportGuide' => HelpArticleVersion::published(HelpArticleVersion::PRODUCTION_REPORT_GUIDE, 'staff')->exists(),
             'report' => $report, 'currentYear' => (int) now()->format('o'), 'currentWeek' => (int) now()->format('W'),
             'canExport' => Gate::allows('exportWeeklyProduction', $org), 'requiresCode' => $request->user()->hasEnabledTwoFactorAuthentication(),

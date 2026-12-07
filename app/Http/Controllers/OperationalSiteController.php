@@ -31,7 +31,7 @@ class OperationalSiteController extends Controller
 
         return Inertia::render('operational-sites', [
             'organization' => $organization->only('id', 'name'),
-            'sites' => $organization->operationalSites()->with('type:id,name', 'grower:id,name,code', 'farms:id,name', 'facilities:id,name')
+            'sites' => $organization->operationalSites()->withTrashed()->with(['grower' => fn ($query) => $query->withTrashed()->select('id', 'name', 'code')])->with('type:id,name', 'farms:id,name', 'facilities:id,name')
                 ->orderBy('name')->orderBy('id')->simplePaginate(25),
         ]);
     }
@@ -63,7 +63,7 @@ class OperationalSiteController extends Controller
 
         return Inertia::render('growers', [
             'organization' => $organization->only('id', 'name'),
-            'growers' => $organization->growers()->orderBy('name')->orderBy('id')->simplePaginate(25, ['id', 'name', 'code']),
+            'growers' => $organization->growers()->withTrashed()->orderBy('name')->orderBy('id')->simplePaginate(25, ['id', 'name', 'code', 'archived_at']),
         ]);
     }
 
@@ -152,7 +152,7 @@ class OperationalSiteController extends Controller
                 throw ValidationException::withMessages(['grower_id' => 'Select a grower in this organization.']);
             }
 
-            if ($grower->sites()->where('operational_site_type_id', $data['operational_site_type_id'])->where('code', $data['code'])->exists()) {
+            if ($grower->sites()->withTrashed()->where('operational_site_type_id', $data['operational_site_type_id'])->where('code', $data['code'])->exists()) {
                 throw ValidationException::withMessages(['code' => 'This site code is already used for this type under the grower.']);
             }
             $site = $organization->operationalSites()->create($data);
@@ -185,7 +185,7 @@ class OperationalSiteController extends Controller
 
         DB::transaction(function () use ($request, $organization, $site): void {
             $grower = $organization->growers()->lockForUpdate()->findOrFail($site->grower_id);
-            $site->refresh();
+            $site = $organization->operationalSites()->lockForUpdate()->findOrFail($site->id);
             $data = $request->validateWithBag('editSite', [
                 'name' => ['required', 'string', 'max:255'],
                 'code' => ['required', 'string', 'max:64', Rule::unique('operational_sites')

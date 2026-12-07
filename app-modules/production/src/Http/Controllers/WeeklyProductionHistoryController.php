@@ -33,7 +33,7 @@ class WeeklyProductionHistoryController
         if ($week !== null && $week > $calendar->weekCount) {
             throw ValidationException::withMessages(['week' => "ISO year {$year} has {$calendar->weekCount} weeks."]);
         }
-        $farms = $organization->operationalSites()->whereRelation('type', 'name', 'Farm')->orderBy('name')->orderBy('id')->get(['id', 'name', 'code']);
+        $farms = $organization->operationalSites()->withTrashed()->whereRelation('type', 'name', 'Farm')->orderBy('name')->orderBy('id')->get(['id', 'name', 'code']);
         $farmId = $request->integer('farm_id') ?: null;
         if ($farmId !== null && ! $farms->contains('id', $farmId)) {
             throw ValidationException::withMessages(['farm_id' => 'Select a farm in the active organization.']);

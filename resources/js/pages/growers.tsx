@@ -3,6 +3,7 @@ import Heading from '@/components/heading';
 import { Button } from '@/components/ui/button';
 import DirectoryTable, {
     DirectoryActions,
+    DirectoryArchiveAction,
     DirectoryPagination,
 } from '@/components/directory-table';
 import type { DirectoryPage } from '@/components/directory-table';
@@ -10,7 +11,7 @@ import type { CodedRecord } from '@/types';
 import { create, edit, show } from '@/routes/growers';
 type Props = {
     organization: { id: number; name: string };
-    growers: DirectoryPage<CodedRecord>;
+    growers: DirectoryPage<CodedRecord & { archived_at: string | null }>;
 };
 export default function Directory({ organization, growers }: Props) {
     return (
@@ -22,7 +23,7 @@ export default function Directory({ organization, growers }: Props) {
             </Button>
             <DirectoryTable
                 label="Growers"
-                columns={['Code', 'Grower', 'Actions']}
+                columns={['Code', 'Grower', 'Status', 'Actions']}
                 empty={
                     growers.data.length ? undefined : 'No growers on this page.'
                 }
@@ -31,11 +32,27 @@ export default function Directory({ organization, growers }: Props) {
                     <tr key={row.id}>
                         <td>{row.code}</td>
                         <td className="font-medium">{row.name}</td>
+                        <td>{row.archived_at ? 'Archived' : 'Active'}</td>
                         <td>
-                            <DirectoryActions
+                            {!row.archived_at && (
+                                <DirectoryActions
+                                    name={row.name}
+                                    viewUrl={show.url([
+                                        organization.id,
+                                        row.id,
+                                    ])}
+                                    editUrl={edit.url([
+                                        organization.id,
+                                        row.id,
+                                    ])}
+                                />
+                            )}
+                            <DirectoryArchiveAction
+                                organizationId={organization.id}
+                                directory="growers"
+                                id={row.id}
                                 name={row.name}
-                                viewUrl={show.url([organization.id, row.id])}
-                                editUrl={edit.url([organization.id, row.id])}
+                                archived={Boolean(row.archived_at)}
                             />
                         </td>
                     </tr>

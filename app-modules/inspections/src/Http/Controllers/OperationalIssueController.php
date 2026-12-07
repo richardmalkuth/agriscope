@@ -3,6 +3,7 @@
 namespace Modules\Inspections\Http\Controllers;
 
 use App\Models\HelpArticleVersion;
+use App\Models\OperationalSite;
 use App\Models\Organization;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -54,7 +55,7 @@ class OperationalIssueController
         abort_unless($actor->hasSystemAccess() || $actor->can('inspection.work'), 403);
         $issue = DB::transaction(function () use ($request, $organizationId, $actor, $feedbackId) {
             $source = null;
-            $siteRules = ['required', 'integer', Rule::exists('operational_sites', 'id')->where('organization_id', $organizationId)];
+            $siteRules = ['required', 'integer', Rule::exists('operational_sites', 'id')->where('organization_id', $organizationId)->whereNull('archived_at')];
             if ($feedbackId !== null) {
                 $organization = Organization::findOrFail($organizationId);
                 Gate::authorize('viewFeedbackInbox', $organization);
@@ -71,6 +72,7 @@ class OperationalIssueController
                 'severity' => ['required', Rule::in(OperationalIssue::SEVERITIES)],
                 'description' => ['required', 'string', 'max:4000'],
             ]);
+            OperationalSite::where('organization_id', $organizationId)->whereKey($data['operational_site_id'])->sharedLock()->firstOrFail();
             $issue = new OperationalIssue;
             $issue->source_feedback_id = $source?->id;
             $issue->forceFill($data + ['organization_id' => $organizationId, 'reported_by' => $actor->id])->save();

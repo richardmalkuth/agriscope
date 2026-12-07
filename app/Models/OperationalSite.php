@@ -8,12 +8,17 @@ use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\BelongsToMany;
+use Illuminate\Database\Eloquent\SoftDeletes;
 
 #[Fillable(['name', 'operational_site_type_id', 'grower_id', 'code'])]
 class OperationalSite extends Model
 {
     /** @use HasFactory<OperationalSiteFactory> */
     use HasFactory;
+
+    use SoftDeletes;
+
+    public const DELETED_AT = 'archived_at';
 
     /** @return BelongsToMany<OperationalSite, $this> */
     public function farms(): BelongsToMany

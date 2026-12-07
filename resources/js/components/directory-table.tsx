@@ -1,4 +1,5 @@
-import { Link } from '@inertiajs/react';
+import { Link, useForm } from '@inertiajs/react';
+import { archive } from '@/routes/directory';
 import type { ReactNode } from 'react';
 
 export type DirectoryPage<T> = {
@@ -33,6 +34,52 @@ export function DirectoryActions({
                 Edit
             </Link>
         </div>
+    );
+}
+
+export function DirectoryArchiveAction({
+    organizationId,
+    directory,
+    id,
+    name,
+    archived,
+}: {
+    organizationId: number;
+    directory: 'customers' | 'growers' | 'operational-sites';
+    id: number;
+    name: string;
+    archived: boolean;
+}) {
+    const form = useForm({ archived: !archived });
+    const effect =
+        directory === 'customers'
+            ? 'This revokes portal access, pending invitations, and publications.'
+            : directory === 'operational-sites'
+              ? 'This withdraws site publications and blocks new entries.'
+              : 'All sites must be archived first.';
+    return (
+        <>
+            <button
+                type="button"
+                className="underline"
+                disabled={form.processing}
+                aria-label={`${archived ? 'Restore' : 'Archive'} ${name}`}
+                onClick={() => {
+                    if (
+                        archived ||
+                        window.confirm(`Archive ${name}? ${effect}`)
+                    ) {
+                        form.transform(() => ({ archived: !archived }));
+                        form.put(archive.url([organizationId, directory, id]), {
+                            preserveScroll: true,
+                        });
+                    }
+                }}
+            >
+                {archived ? 'Restore' : 'Archive'}
+            </button>
+            {form.errors.archived && <p role="alert">{form.errors.archived}</p>}
+        </>
     );
 }
 

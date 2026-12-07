@@ -28,7 +28,7 @@ class CustomerController extends Controller
 
         return Inertia::render('customers', [
             'organization' => $organization->only('id', 'name'),
-            'customers' => $organization->customers()->with('growers:id,name,code')->orderBy('name')->orderBy('id')->simplePaginate(25, ['id', 'name']),
+            'customers' => $organization->customers()->withTrashed()->with('growers:id,name,code')->orderBy('name')->orderBy('id')->simplePaginate(25, ['id', 'name', 'archived_at']),
         ]);
     }
 
@@ -83,7 +83,6 @@ class CustomerController extends Controller
     public function storeContact(Request $request, int $organizationId, int $customerId): RedirectResponse
     {
         $organization = $this->organization($request, $organizationId);
-        $customer = $organization->customers()->findOrFail($customerId);
         $data = $request->validate([
             'name' => ['required', 'string', 'max:255'],
             'email' => ['required', 'email', 'max:255'],
@@ -91,7 +90,8 @@ class CustomerController extends Controller
             'customer_id' => ['prohibited'],
         ]);
 
-        DB::transaction(function () use ($request, $organization, $customer, $data): void {
+        DB::transaction(function () use ($request, $organization, $customerId, $data): void {
+            $customer = $organization->customers()->lockForUpdate()->findOrFail($customerId);
             $contact = $customer->contacts()->make(['name' => $data['name'], 'email' => $data['email']]);
             $contact->organization_id = $organization->id;
             $contact->save();
@@ -102,7 +102,7 @@ class CustomerController extends Controller
             ]);
         });
 
-        return to_route('customers.show', [$organization->id, $customer->id]);
+        return to_route('customers.show', [$organization->id, $customerId]);
     }
 
     public function assignGrower(Request $request, int $organizationId, int $customerId): RedirectResponse
@@ -122,7 +122,7 @@ class CustomerController extends Controller
     {
         DB::transaction(function () use ($request, $organization, $customerId, $growerId, $assign): void {
             $customer = $organization->customers()->lockForUpdate()->findOrFail($customerId);
-            $grower = $organization->growers()->findOrFail($growerId);
+            $grower = $organization->growers()->sharedLock()->findOrFail($growerId);
             $assignment = $customer->growers()->withPivotValue('organization_id', $organization->id);
 
             $changed = $assign

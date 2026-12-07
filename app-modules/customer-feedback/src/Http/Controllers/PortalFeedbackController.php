@@ -59,7 +59,7 @@ class PortalFeedbackController
             $access = $this->access($request, $organizationId, $customerId, true);
             abort_unless($access->canSubmitFeedback(), 403);
             $data = $request->validate(['operational_site_id' => ['required', 'integer'], 'description' => ['required', 'string', 'max:4000']]);
-            $site = $access->sites()->findOrFail((int) $data['operational_site_id']);
+            $site = $access->sites()->sharedLock()->findOrFail((int) $data['operational_site_id']);
             $feedback = new DeliveryFeedback;
             $feedback->organization_id = $site->organization_id;
             $feedback->customer()->associate($access->customer);

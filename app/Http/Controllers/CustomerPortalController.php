@@ -3,10 +3,10 @@
 namespace App\Http\Controllers;
 
 use App\Actions\CustomerPortalAccess;
+use App\Actions\RevokeCustomerMember;
 use App\Models\Customer;
 use App\Models\HelpArticleVersion;
 use App\Models\Organization;
-use App\Models\User;
 use App\Notifications\OrganizationInvitationIssued;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -82,18 +82,7 @@ class CustomerPortalController extends Controller
     {
         $customer = $this->customer($request, $organizationId, $customerId, true);
         DB::transaction(function () use ($request, $customer, $userId): void {
-            $user = User::whereKey($userId)->lockForUpdate()->firstOrFail();
-            $memberships = DB::table('customer_users')->where('organization_id', $customer->organization_id)->where('user_id', $userId);
-            $target = (clone $memberships)->where('customer_id', $customer->id);
-            $membership = (clone $target)->first();
-            abort_if($membership === null, 404);
-            $target->delete();
-            if (! (clone $memberships)->where('role', $membership->role)->exists()) {
-                $user->removeRole($membership->role);
-            }
-            if (! $memberships->exists() && $user->roles()->doesntExist() && $user->permissions()->doesntExist()) {
-                $user->organizations()->wherePivot('portal_only', true)->detach($customer->organization_id);
-            }
+            app(RevokeCustomerMember::class)->handle($customer, $userId);
             $this->audit($request, $customer, 'customer_member.removed', ['user_id' => $userId]);
         });
 
@@ -114,7 +103,7 @@ class CustomerPortalController extends Controller
     {
         DB::transaction(function () use ($request, $customer, $siteId, $publish): void {
             Customer::whereKey($customer->id)->lockForUpdate()->firstOrFail();
-            $site = $customer->eligibleSites()->findOrFail($siteId);
+            $site = $customer->eligibleSites()->sharedLock()->findOrFail($siteId);
             $key = ['organization_id' => $customer->organization_id, 'customer_id' => $customer->id, 'operational_site_id' => $siteId, 'grower_id' => $site->grower_id];
             $publications = DB::table('customer_site_publications');
             $changed = $publish ? $publications->insertOrIgnore($key) : $publications->where($key)->delete();
