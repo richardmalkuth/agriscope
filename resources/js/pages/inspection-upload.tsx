@@ -5,7 +5,7 @@ import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { create as addGrower } from '@/routes/growers';
 import { create as addSite } from '@/routes/operational-sites';
-import { preview } from '@/routes/inspection-upload';
+import { preview, template } from '@/routes/inspection-upload';
 
 type Result = {
     ready: boolean;
@@ -43,6 +43,11 @@ export default function InspectionUpload({
                 title="Pre-departure inspection upload"
                 description={`${organization.name} · Each box code identifies its source farm. One workbook can cover multiple farms.`}
             />
+            <Button asChild variant="outline">
+                <a href={template.url(organization.id)}>
+                    Download empty template
+                </a>
+            </Button>
             <form
                 onChange={() => {
                     setResult(null);

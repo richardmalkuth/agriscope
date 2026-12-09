@@ -10,7 +10,9 @@ use Illuminate\Support\Facades\Gate;
 use Illuminate\Validation\ValidationException;
 use Inertia\Inertia;
 use Inertia\Response;
+use Modules\Inspections\Actions\InspectionWorkbookTemplate;
 use Modules\Inspections\Actions\PreviewInspectionWorkbook;
+use Symfony\Component\HttpFoundation\StreamedResponse;
 
 class InspectionPreviewController
 {
@@ -29,6 +31,16 @@ class InspectionPreviewController
         return Inertia::render('inspection-upload', [
             'organization' => $org->only('id', 'name'),
             'currentYear' => (int) now()->format('o'), 'currentWeek' => (int) now()->format('W'),
+        ]);
+    }
+
+    public function template(Request $request, InspectionWorkbookTemplate $template): StreamedResponse
+    {
+        $organization = $this->organization($request);
+
+        return response()->streamDownload(fn () => $template->write($organization, 'php://output'), 'pre-departure-inspection-v2.xlsx', [
+            'Content-Type' => 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
+            'Cache-Control' => 'private, no-store',
         ]);
     }
 

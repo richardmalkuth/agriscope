@@ -47,5 +47,6 @@ Route::middleware(['web', 'auth', 'verified', RequireInspectionAccess::class])
     ->prefix('organizations/{organizationId}/pre-departure-inspection')->whereNumber('organizationId')
     ->name('inspection-upload.')->controller(InspectionPreviewController::class)->group(function () {
         Route::get('/', 'show')->name('show');
+        Route::get('template', 'template')->name('template');
         Route::post('preview', 'preview')->middleware('throttle:12,1')->name('preview');
     });

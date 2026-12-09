@@ -30,12 +30,13 @@ final class InspectionWorkbookReader
                 $this->reject('Select a readable .xlsx workbook.');
             }
             $info = $reader->listWorksheetInfo($path);
-            if (count($info) !== 1) {
-                $this->reject('The inspection workbook must contain exactly one worksheet.');
+            if (count($info) !== 1 && ! (count($info) === 2 && $info[1]['worksheetName'] === InspectionWorkbookTemplate::LOOKUP_SHEET)) {
+                $this->reject('The inspection workbook must contain one inspection worksheet and may include the Growers reference sheet.');
             }
             if ($info[0]['totalRows'] > 5004 || $info[0]['totalColumns'] > 340) {
                 $this->reject('Use the inspection template within the 5,000-sample preview limit.');
             }
+            $reader->setLoadSheetsOnly($info[0]['worksheetName']);
             $reader->setReadEmptyCells(false);
             $book = $reader->load($path);
             $sheet = $book->getSheet(0);

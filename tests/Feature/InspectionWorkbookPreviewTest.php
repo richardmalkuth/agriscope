@@ -9,6 +9,7 @@ use Illuminate\Http\UploadedFile;
 use Inertia\Testing\AssertableInertia;
 use PhpOffice\PhpSpreadsheet\Cell\Coordinate;
 use PhpOffice\PhpSpreadsheet\Cell\DataType;
+use PhpOffice\PhpSpreadsheet\IOFactory;
 use PhpOffice\PhpSpreadsheet\Spreadsheet;
 use PhpOffice\PhpSpreadsheet\Writer\Xlsx;
 
@@ -193,4 +194,35 @@ test('an inspection box resolves to the parent farm when several sub-farms share
     $this->farm->subFarms()->createMany([['name' => 'North parcel'], ['name' => 'South parcel']]);
     $this->postJson($this->url, $this->selection + ['workbook' => inspectionWorkbook([5 => $this->sample])])
         ->assertOk()->assertJsonPath('ready', true)->assertJsonPath('samples', 1);
+});
+
+test('the downloadable v2 template looks up growers by text code and previews only the inspection sheet', function () {
+    // The round trip opens and writes the styled workbook twice in one PHP process.
+    $previousLimit = ini_set('memory_limit', '256M');
+    try {
+        $foreign = Organization::factory()->create();
+        inspectionFarm($foreign, '099');
+        $archived = inspectionFarm($this->org, '009');
+        $archived->delete();
+        $this->get(route('inspection-upload.template', $foreign))->assertNotFound();
+        $response = $this->get(route('inspection-upload.template', $this->org))->assertDownload('pre-departure-inspection-v2.xlsx');
+        $file = UploadedFile::fake()->create('template.xlsx');
+        file_put_contents($file->getPathname(), $response->streamedContent());
+        $book = IOFactory::load($file->getPathname());
+        expect($book->getSheetNames())->toBe(['Pre-departure', 'Growers'])
+            ->and($book->getSheet(1)->rangeToArray('A2:B2')[0])->toBe(['007', $this->farm->grower->name])
+            ->and($book->getSheet(1)->getHighestDataRow())->toBe(2);
+        $sheet = $book->getSheet(0);
+        foreach ($this->sample as $column => $value) {
+            $sheet->setCellValueExplicit($column.'5', $value, DataType::TYPE_STRING);
+        }
+        expect($sheet->getCell('E5')->getCalculatedValue())->toBe($this->farm->grower->name);
+        (new Xlsx($book))->setPreCalculateFormulas(false)->save($file->getPathname());
+        $book->disconnectWorksheets();
+        $this->postJson($this->url, $this->selection + ['workbook' => $file])
+            ->assertOk()->assertJsonPath('errors', [])->assertJsonPath('ready', true)->assertJsonPath('samples', 1);
+    } finally {
+        gc_collect_cycles();
+        ini_set('memory_limit', $previousLimit);
+    }
 });

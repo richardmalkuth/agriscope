@@ -35,7 +35,7 @@ final class PreviewInspectionWorkbook
                 continue;
             }
             foreach ($cells as $index => $value) {
-                if (in_array($index, [3, 6, 7, 8, 9, 10], true) || ($index >= 20 && $index < 196 && ($index - 20) % InspectionSampleValidator::HAND_WIDTH === 0)) {
+                if (in_array($index, [3, 4, 6, 7, 8, 9, 10], true) || ($index >= 20 && $index < 196 && ($index - 20) % InspectionSampleValidator::HAND_WIDTH === 0)) {
                     $cells[$index] = null;
                 }
             }
