@@ -32,6 +32,12 @@ class OrganizationPolicy
             && ($user->hasSystemAccess() || $user->organizations()->whereKey($organization->id)->wherePivot('portal_only', false)->exists());
     }
 
+    public function previewInspectionUpload(User $user, Organization $organization): bool
+    {
+        return $this->viewOperationalIssues($user, $organization)
+            && ($user->hasSystemAccess() || $user->can('inspection.upload'));
+    }
+
     public function viewFeedbackInbox(User $user, Organization $organization): bool
     {
         return $this->viewWorkflow($user, $organization, 'customer-feedback')

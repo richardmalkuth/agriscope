@@ -15,7 +15,7 @@ type Props = {
         CodedRecord & {
             archived_at: string | null;
             type: { name: string };
-            grower: CodedRecord;
+            grower: CodedRecord | null;
             farms: CodedRecord[];
             facilities: CodedRecord[];
         }
@@ -56,7 +56,7 @@ export default function Directory({ organization, sites }: Props) {
                         <td>{row.code}</td>
                         <td className="font-medium">{row.name}</td>
                         <td>{row.type.name}</td>
-                        <td>{row.grower.name}</td>
+                        <td>{row.grower?.name ?? 'Independent'}</td>
                         <td>
                             {[...row.farms, ...row.facilities]
                                 .map((site) => site.name)

@@ -19,6 +19,7 @@ class OrganizationController extends Controller
         return Inertia::render('dashboard', [
             'portalCustomers' => $active ? $active->customers()->whereIn('id', DB::table('customer_users')->select('customer_id')
                 ->where('organization_id', $active->id)->where('user_id', $request->user()->id))->orderBy('name')->get(['id', 'name']) : [],
+            'canPreviewInspection' => $active && Gate::allows('previewInspectionUpload', $active),
             'availableWorkflows' => $active ? collect(Organization::WORKFLOWS)
                 ->filter(fn (string $label, string $workflow): bool => match ($workflow) {
                     'inspection' => Gate::allows('viewOperationalIssues', $active), 'production' => Gate::allows('viewProductionHistory', $active), 'customer-feedback' => Gate::allows('viewFeedbackInbox', $active), default => Gate::allows('viewWorkflow', [$active, $workflow])

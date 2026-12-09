@@ -1,4 +1,6 @@
 import { Form, Head, Link } from '@inertiajs/react';
+import { Label } from '@/components/ui/label';
+import InputError from '@/components/input-error';
 import Heading from '@/components/heading';
 import { Button } from '@/components/ui/button';
 import RecordFields from '@/components/record-fields';
@@ -7,11 +9,13 @@ import { show, update } from '@/routes/operational-sites';
 export default function EditSite({
     organization,
     site,
+    growers,
 }: {
     organization: { id: number; name: string };
+    growers: CodedRecord[];
     site: CodedRecord & {
         type: { name: string };
-        grower: CodedRecord;
+        grower: CodedRecord | null;
     };
 }) {
     return (
@@ -19,7 +23,11 @@ export default function EditSite({
             <Head title="Edit Operational Site" />
             <Heading
                 title="Edit Operational Site"
-                description={site.grower.name + ' · ' + site.type.name}
+                description={
+                    (site.grower?.name ?? 'Independent') +
+                    ' · ' +
+                    site.type.name
+                }
             />
             <Form
                 {...update.form([organization.id, site.id])}
@@ -28,6 +36,32 @@ export default function EditSite({
             >
                 {({ errors, processing }) => (
                     <>
+                        {site.type.name === 'Packing Facility' && (
+                            <>
+                                <Label htmlFor="grower_id">
+                                    Operating grower
+                                </Label>
+                                <select
+                                    name="grower_id"
+                                    id="grower_id"
+                                    defaultValue={site.grower?.id ?? ''}
+                                    className="h-9 rounded-md border bg-background px-3 text-sm"
+                                >
+                                    <option value="">
+                                        Independent facility
+                                    </option>
+                                    {growers.map((grower) => (
+                                        <option
+                                            key={grower.id}
+                                            value={grower.id}
+                                        >
+                                            {grower.code} · {grower.name}
+                                        </option>
+                                    ))}
+                                </select>
+                                <InputError message={errors.grower_id} />
+                            </>
+                        )}
                         <RecordFields
                             nameLabel="Operational Site name"
                             codeLabel="Site code"

@@ -1,3 +1,4 @@
+import { show as inspectionUpload } from '@/routes/inspection-upload';
 import { Head, Link, usePage } from '@inertiajs/react';
 import { ClipboardCheck, Layers, MessageSquare, Sprout } from 'lucide-react';
 import type { LucideIcon } from 'lucide-react';
@@ -35,11 +36,13 @@ const workflowDetails: Record<
 import { show as showPortal } from '@/routes/customers/portal';
 
 type Props = {
+    canPreviewInspection: boolean;
     portalCustomers: { id: number; name: string }[];
     availableWorkflows: string[];
 };
 
 export default function Dashboard({
+    canPreviewInspection,
     availableWorkflows,
     portalCustomers,
 }: Props) {
@@ -166,6 +169,18 @@ export default function Dashboard({
                                                     Corrective task register
                                                 </Link>
                                             )}
+                                            {name === 'Inspection' &&
+                                                canPreviewInspection && (
+                                                    <Link
+                                                        className="text-sm underline"
+                                                        href={inspectionUpload(
+                                                            activeOrganization.id,
+                                                        )}
+                                                    >
+                                                        Pre-departure inspection
+                                                        upload
+                                                    </Link>
+                                                )}
                                             {details && (
                                                 <CardDescription>
                                                     {details.description}

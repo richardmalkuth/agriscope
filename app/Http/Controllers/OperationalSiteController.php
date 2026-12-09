@@ -54,6 +54,7 @@ class OperationalSiteController extends Controller
         return Inertia::render('operational-site-edit', [
             'organization' => $organization->only('id', 'name'),
             'site' => $organization->operationalSites()->with('type:id,name', 'grower:id,name,code')->findOrFail($operationalSiteId),
+            'growers' => $organization->growers()->orderBy('name')->get(['id', 'name', 'code']),
         ]);
     }
 
@@ -141,22 +142,24 @@ class OperationalSiteController extends Controller
         $data = $request->validate([
             'code' => ['required', 'string', 'max:64'],
             'name' => ['required', 'string', 'max:255'],
-            'grower_id' => ['required', 'integer'],
+            'grower_id' => ['nullable', 'integer'],
             'operational_site_type_id' => ['required', 'integer', 'exists:operational_site_types,id'],
             'organization_id' => ['prohibited'],
             'parent_operational_site_id' => ['prohibited'],
         ]);
         $site = DB::transaction(function () use ($request, $organization, $data): OperationalSite {
-            $grower = $organization->growers()->whereKey($data['grower_id'])->lockForUpdate()->first();
-            if (! $grower) {
+            Organization::lockForUpdate()->findOrFail($organization->id);
+            $facility = OperationalSiteType::whereKey($data['operational_site_type_id'])->soleValue('name') === 'Packing Facility';
+            $growerId = $data['grower_id'] ?? null;
+            if ((! $facility || $growerId !== null) && ! $organization->growers()->whereKey($growerId)->lockForUpdate()->first()) {
                 throw ValidationException::withMessages(['grower_id' => 'Select a grower in this organization.']);
             }
-
-            if ($grower->sites()->withTrashed()->where('operational_site_type_id', $data['operational_site_type_id'])->where('code', $data['code'])->exists()) {
-                throw ValidationException::withMessages(['code' => 'This site code is already used for this type under the grower.']);
+            if ($organization->operationalSites()->withTrashed()->where('operational_site_type_id', $data['operational_site_type_id'])
+                ->when(! $facility, fn ($query) => $query->where('grower_id', $growerId))->where('code', $data['code'])->exists()) {
+                throw ValidationException::withMessages(['code' => 'This site code is already in use.']);
             }
             $site = $organization->operationalSites()->create($data);
-            $this->audit($request, $organization, 'operational_site.created', ['operational_site_id' => $site->id, 'grower_id' => $grower->id]);
+            $this->audit($request, $organization, 'operational_site.created', ['operational_site_id' => $site->id, 'grower_id' => $growerId]);
 
             return $site;
         });
@@ -174,7 +177,7 @@ class OperationalSiteController extends Controller
             'organization' => $organization->only('id', 'name'),
             'site' => $site,
             'assignments' => ($facility ? $site->farms() : $site->facilities())->orderBy('name')->get(['operational_sites.id', 'code', 'name']),
-            'availableFarms' => $facility ? $site->grower->sites()->whereRelation('type', 'name', 'Farm')->orderBy('name')->get(['id', 'name', 'code']) : [],
+            'availableFarms' => $facility ? $organization->operationalSites()->whereHas('grower')->whereRelation('type', 'name', 'Farm')->orderBy('name')->get(['id', 'name', 'code']) : [],
         ]);
     }
 
@@ -184,18 +187,23 @@ class OperationalSiteController extends Controller
         $site = $organization->operationalSites()->findOrFail($operationalSiteId);
 
         DB::transaction(function () use ($request, $organization, $site): void {
-            $grower = $organization->growers()->lockForUpdate()->findOrFail($site->grower_id);
+            Organization::lockForUpdate()->findOrFail($organization->id);
             $site = $organization->operationalSites()->lockForUpdate()->findOrFail($site->id);
+            $facility = $site->type->name === 'Packing Facility';
             $data = $request->validateWithBag('editSite', [
                 'name' => ['required', 'string', 'max:255'],
                 'code' => ['required', 'string', 'max:64', Rule::unique('operational_sites')
-                    ->where('grower_id', $grower->id)->where('operational_site_type_id', $site->operational_site_type_id)->ignore($site)],
+                    ->where('organization_id', $organization->id)->where('operational_site_type_id', $site->operational_site_type_id)
+                    ->when(! $facility, fn ($rule) => $rule->where('grower_id', $site->grower_id))->ignore($site)],
                 'organization_id' => ['prohibited'],
-                'grower_id' => ['prohibited'],
+                'grower_id' => $facility ? ['sometimes', 'nullable', 'integer', Rule::exists('growers', 'id')->where('organization_id', $organization->id)->whereNull('archived_at')] : ['prohibited'],
                 'operational_site_type_id' => ['prohibited'],
                 'paired_farm_id' => ['prohibited'],
             ]);
             $site->fill($data);
+            if ($site->isDirty('grower_id') && DB::table('customer_site_publications')->where('organization_id', $organization->id)->where('operational_site_id', $site->id)->exists()) {
+                throw ValidationException::withMessages(['grower_id' => 'Unpublish this facility before changing its operator.'])->errorBag('editSite');
+            }
             if ($site->isDirty()) {
                 $site->save();
                 $this->audit($request, $organization, 'operational_site.updated', ['operational_site_id' => $site->id]);
@@ -216,9 +224,9 @@ class OperationalSiteController extends Controller
         DB::transaction(function () use ($organization, $operationalSiteId, $data, $request) {
             Organization::whereKey($organization->id)->lockForUpdate()->firstOrFail();
             $facility = $organization->operationalSites()->whereRelation('type', 'name', 'Packing Facility')->findOrFail($operationalSiteId);
-            $farm = $facility->grower->sites()->whereRelation('type', 'name', 'Farm')->find((int) $data['farm_id']);
+            $farm = $organization->operationalSites()->whereHas('grower')->whereRelation('type', 'name', 'Farm')->find((int) $data['farm_id']);
             if (! $farm) {
-                throw ValidationException::withMessages(['farm_id' => 'Select a farm belonging to this grower.']);
+                throw ValidationException::withMessages(['farm_id' => 'Select an active farm in this organization.']);
             }
             $codes = ['packing_house_code' => $data['packing_house_code'] ?? null, 'production_ph_code' => $data['production_ph_code'] ?? null];
             $assignments = DB::table('farm_facility_assignments')->where('organization_id', $organization->id);
@@ -226,7 +234,7 @@ class OperationalSiteController extends Controller
                 ->where(fn ($query) => $query->where('farm_id', '!=', $farm->id)->orWhere('facility_id', '!=', $facility->id))->exists()) {
                 throw ValidationException::withMessages(['production_ph_code' => 'This O and Q pair already identifies another assignment.']);
             }
-            $changes = $facility->farms()->syncWithoutDetaching([$farm->id => ['organization_id' => $organization->id, 'grower_id' => $facility->grower_id, ...$codes]]);
+            $changes = $facility->farms()->syncWithoutDetaching([$farm->id => ['organization_id' => $organization->id, 'grower_id' => $farm->grower_id, ...$codes]]);
             if ($changes['attached'] || $changes['updated']) {
                 $this->audit($request, $organization, 'facility.assignment_saved', ['facility_id' => $facility->id, 'farm_id' => $farm->id]);
             }

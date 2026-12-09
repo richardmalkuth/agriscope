@@ -18,7 +18,7 @@ type Assignment = CodedRecord & {
 };
 type Props = {
     organization: { id: number; name: string };
-    site: CodedRecord & { type: { name: string }; grower: CodedRecord };
+    site: CodedRecord & { type: { name: string }; grower: CodedRecord | null };
     assignments: Assignment[];
     availableFarms: CodedRecord[];
 };
@@ -38,7 +38,9 @@ export default function OperationalSite({
             <dl className="grid grid-cols-[auto_1fr] gap-2">
                 <dt>Grower</dt>
                 <dd>
-                    {site.grower.code} · {site.grower.name}
+                    {site.grower
+                        ? site.grower.code + ' · ' + site.grower.name
+                        : 'Independent'}
                 </dd>
                 <dt>Operational Site type</dt>
                 <dd>{site.type.name}</dd>

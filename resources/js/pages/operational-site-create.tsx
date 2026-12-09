@@ -1,4 +1,5 @@
 import { Form, Head, Link } from '@inertiajs/react';
+import { useState } from 'react';
 import type { CodedRecord } from '@/types';
 import Heading from '@/components/heading';
 import InputError from '@/components/input-error';
@@ -13,6 +14,10 @@ type Props = {
     types: { id: number; name: string }[];
 };
 export default function CreateSite({ organization, growers, types }: Props) {
+    const [typeId, setTypeId] = useState('');
+    const facility =
+        types.find((type) => String(type.id) === typeId)?.name ===
+        'Packing Facility';
     return (
         <main className="max-w-2xl space-y-6 p-6">
             <Head title="Create Operational Site" />
@@ -28,65 +33,64 @@ export default function CreateSite({ organization, growers, types }: Props) {
                     >
                         Create a grower
                     </Link>{' '}
-                    before adding its first Operational Site.
+                    before adding a farm.
                 </p>
             )}
-            {growers.length > 0 && (
-                <Form {...store.form(organization.id)} className="grid gap-2">
-                    {({ processing, errors }) => (
-                        <>
-                            <Label htmlFor="grower_id">Grower</Label>
-                            <select
-                                id="grower_id"
-                                name="grower_id"
-                                required
-                                defaultValue=""
-                                className="h-9 rounded-md border bg-background px-3 text-sm"
-                            >
-                                <option value="" disabled>
-                                    Select a grower
+            <Form {...store.form(organization.id)} className="grid gap-2">
+                {({ processing, errors }) => (
+                    <>
+                        <Label htmlFor="operational_site_type_id">
+                            Operational Site type
+                        </Label>
+                        <select
+                            id="operational_site_type_id"
+                            name="operational_site_type_id"
+                            required
+                            value={typeId}
+                            onChange={(event) => setTypeId(event.target.value)}
+                            className="h-9 rounded-md border bg-background px-3 text-sm"
+                        >
+                            <option value="" disabled>
+                                Select a type
+                            </option>
+                            {types.map((type) => (
+                                <option value={type.id} key={type.id}>
+                                    {type.name}
                                 </option>
-                                {growers.map((g) => (
-                                    <option key={g.id} value={g.id}>
-                                        {g.code} · {g.name}
-                                    </option>
-                                ))}
-                            </select>
-                            <InputError message={errors.grower_id} />
-                            <RecordFields
-                                nameLabel="Operational Site name"
-                                codeLabel="Site code"
-                                errors={errors}
-                            />
-                            <Label htmlFor="operational_site_type_id">
-                                Operational Site type
-                            </Label>
-                            <select
-                                id="operational_site_type_id"
-                                name="operational_site_type_id"
-                                required
-                                defaultValue=""
-                                className="h-9 rounded-md border bg-background px-3 text-sm"
-                            >
-                                <option value="" disabled>
-                                    Select a type
+                            ))}
+                        </select>
+                        <InputError message={errors.operational_site_type_id} />
+                        <Label htmlFor="grower_id">Grower</Label>
+                        <select
+                            id="grower_id"
+                            name="grower_id"
+                            required={!facility}
+                            defaultValue=""
+                            className="h-9 rounded-md border bg-background px-3 text-sm"
+                        >
+                            <option value="" disabled={!facility}>
+                                {facility
+                                    ? 'Independent facility'
+                                    : 'Select a grower'}
+                            </option>
+                            {growers.map((g) => (
+                                <option key={g.id} value={g.id}>
+                                    {g.code} · {g.name}
                                 </option>
-                                {types.map((type) => (
-                                    <option value={type.id} key={type.id}>
-                                        {type.name}
-                                    </option>
-                                ))}
-                            </select>
-                            <InputError
-                                message={errors.operational_site_type_id}
-                            />
-                            <Button className="w-fit" disabled={processing}>
-                                Create Operational Site
-                            </Button>
-                        </>
-                    )}
-                </Form>
-            )}
+                            ))}
+                        </select>
+                        <InputError message={errors.grower_id} />
+                        <RecordFields
+                            nameLabel="Operational Site name"
+                            codeLabel="Site code"
+                            errors={errors}
+                        />
+                        <Button className="w-fit" disabled={processing}>
+                            Create Operational Site
+                        </Button>
+                    </>
+                )}
+            </Form>
             <Link className="underline" href={index(organization.id)}>
                 Back to Operational Sites
             </Link>

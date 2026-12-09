@@ -219,7 +219,7 @@ Use Wayfinder to generate TypeScript functions for Laravel routes. Import from `
 - Require a verified-email invitation for first-time membership in an existing real organization. Members can describe needed changes inside their active organization. Grantable roles and resource scope are administrator-only choices.
 - Apply authorization and resource scoping to web requests, APIs, route binding, jobs, exports, downloads, dashboards, caches, and AI retrieval.
 - Use Grower for the operator and Operational Site for the location. Farm and Packing Facility are Operational Site Types. Preserve grower and site codes as text.
-- For the MVP, pair one Farm with one Packing Facility within the same Grower and Organization. Use site IDs for the link. A shared site code identifies the pair to users.
+- Each Farm belongs to one Grower and can use several Packing Facilities. A Packing Facility belongs to its Organization, has an optional operating Grower, and may serve zero or more Farms across Growers in that Organization. Assignments link site IDs and identify the Farm’s Grower.
 - Assign Customers to Growers within the same Organization. A box code identifies a source Farm within its Grower. Customer lookup requires customer-specific publication and any applicable user site scope.
 - Model Commodity independently. MVP production is recorded per Farm, Commodity, and ISO reporting week. Group weeks 1–52 into 13 consecutive four-week periods. Reporting quarters group periods 1–3, 4–6, 7–9, and 10–13 respectively. Include ISO week 53 in Period 13 and Q4 of the same ISO week-year. Business relationships never grant publication or portal access.
 

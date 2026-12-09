@@ -3,6 +3,7 @@
 use Illuminate\Support\Facades\Route;
 use Modules\Inspections\Http\Controllers\CompletionPhotoController;
 use Modules\Inspections\Http\Controllers\CorrectiveTaskController;
+use Modules\Inspections\Http\Controllers\InspectionPreviewController;
 use Modules\Inspections\Http\Controllers\OperationalIssueController;
 use Modules\Inspections\Http\Controllers\PhotoPublicationController;
 use Modules\Inspections\Http\Controllers\PortalTaskController;
@@ -40,4 +41,11 @@ Route::middleware(['web', 'auth', 'verified'])->prefix('organizations/{organizat
         Route::get('/', 'index')->name('index');
         Route::post('{taskId}/photos/{eventId}', 'photo')->whereNumber(['taskId', 'eventId'])->middleware('throttle:6,1')->name('photo');
         Route::get('{taskId}', 'show')->whereNumber('taskId')->name('show');
+    });
+
+Route::middleware(['web', 'auth', 'verified', RequireInspectionAccess::class])
+    ->prefix('organizations/{organizationId}/pre-departure-inspection')->whereNumber('organizationId')
+    ->name('inspection-upload.')->controller(InspectionPreviewController::class)->group(function () {
+        Route::get('/', 'show')->name('show');
+        Route::post('preview', 'preview')->middleware('throttle:12,1')->name('preview');
     });

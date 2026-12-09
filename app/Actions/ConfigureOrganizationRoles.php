@@ -22,17 +22,18 @@ class ConfigureOrganizationRoles
                 $workflowPermissions[] = Permission::findOrCreate($workflow.'.view', 'web');
             }
             $work = Permission::findOrCreate('inspection.work', 'web');
+            $upload = Permission::findOrCreate('inspection.upload', 'web');
             $manageTasks = Permission::findOrCreate('inspection.manage-tasks', 'web');
             $export = Permission::findOrCreate('production.export', 'web');
             $respond = Permission::findOrCreate('customer-feedback.respond', 'web');
             $entry = Permission::findOrCreate('production.enter', 'web');
             Role::findOrCreate('Data Encoder', 'web')->givePermissionTo($entry, 'production.view', $work, 'inspection.view');
-            Role::findOrCreate('Operations Manager', 'web')->givePermissionTo($manageTasks, $work, $export, $respond, $entry, $audit, ...$workflowPermissions);
+            Role::findOrCreate('Operations Manager', 'web')->givePermissionTo($upload, $manageTasks, $work, $export, $respond, $entry, $audit, ...$workflowPermissions);
             Role::findOrCreate('Viewer', 'web');
             foreach (Customer::PORTAL_ROLES as $role) {
                 Role::findOrCreate($role, 'web');
             }
-            $admin = Role::findOrCreate('Organization Administrator', 'web')->givePermissionTo($work, $export, $respond, $entry, $review, $audit, Permission::findOrCreate('customers.manage', 'web'), Permission::findOrCreate('operational-sites.manage', 'web'), ...$workflowPermissions);
+            $admin = Role::findOrCreate('Organization Administrator', 'web')->givePermissionTo($upload, $work, $export, $respond, $entry, $review, $audit, Permission::findOrCreate('customers.manage', 'web'), Permission::findOrCreate('operational-sites.manage', 'web'), ...$workflowPermissions);
             if ($firstAdministrator) {
                 $firstAdministrator->organizations()->attach($organization);
                 $firstAdministrator->unsetRelation('roles')->assignRole($admin);

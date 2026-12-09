@@ -62,7 +62,7 @@ test('a viewer cannot manage operational sites through the menu or by direct req
     $this->assertDatabaseCount('operational_sites', 1);
 });
 
-test('growers can assign multiple farms and facilities only within their organization and grower', function () {
+test('a facility can serve farms from multiple growers within its organization', function () {
     setPermissionsTeamId($this->daybreak->id);
     $this->member->assignRole('Organization Administrator');
     $this->actingAs($this->member)->put(route('organizations.activate', $this->daybreak));
@@ -84,11 +84,9 @@ test('growers can assign multiple farms and facilities only within their organiz
     $this->post($store, $facility)->assertSessionHasErrors('code');
     $this->post($store, $facility + ['code' => 'P01'])->assertRedirect();
     $packing = $grower->sites()->where('code', 'P01')->sole();
-    $secondFarm = $grower->sites()->whereKey($farm->id)->sole()->replicate();
-    $secondFarm->code = '034-2';
-    $secondFarm->save();
+    $secondFarm = OperationalSite::factory()->for($this->daybreak)->create();
     $change = route('operational-sites.assignments.save', [$this->daybreak, $packing]);
-    foreach ([$packing, OperationalSite::factory()->for($this->daybreak)->create(), OperationalSite::factory()->for($this->cloudbank)->create()] as $invalid) {
+    foreach ([$packing, OperationalSite::factory()->for($this->cloudbank)->create()] as $invalid) {
         $this->put($change, ['farm_id' => $invalid->id])->assertSessionHasErrors('farm_id');
     }
     $codes = ['packing_house_code' => '01', 'production_ph_code' => '001'];
@@ -152,4 +150,29 @@ test('grower and site directory forms scope records to the active organization',
     $this->get(route('operational-sites.create', $this->daybreak))->assertInertia(fn (AssertableInertia $page) => $page->has('growers', 1));
     $this->get(route('growers.edit', [$this->daybreak, $foreign->grower_id]))->assertNotFound();
     $this->get(route('operational-sites.edit', [$this->daybreak, $foreign]))->assertNotFound();
+});
+
+test('independent facilities have optional local operators and organization-wide codes', function () {
+    setPermissionsTeamId($this->daybreak->id);
+    $this->member->assignRole('Organization Administrator');
+    $this->actingAs($this->member)->put(route('organizations.activate', $this->daybreak));
+    $url = route('operational-sites.store', $this->daybreak);
+    $fields = ['name' => 'Estuary Packing', 'code' => 'P-08'];
+    $this->post($url, $fields + ['operational_site_type_id' => OperationalSiteType::whereName('Farm')->sole()->id])->assertSessionHasErrors('grower_id');
+    $input = $fields + ['operational_site_type_id' => OperationalSiteType::whereName('Packing Facility')->sole()->id];
+    $this->post($url, $input)->assertSessionHasNoErrors();
+    $site = $this->daybreak->operationalSites()->sole();
+    expect($site->grower_id)->toBeNull()->and($site->farms()->count())->toBe(0);
+    $archive = route('directory.archive', [$this->daybreak, 'operational-sites', $site->id]);
+    $this->put($archive, ['archived' => true])->assertSessionHasNoErrors();
+    $this->put($archive, ['archived' => false])->assertSessionHasNoErrors();
+    $grower = Grower::factory()->for($this->daybreak)->create();
+    $foreign = Grower::factory()->for($this->cloudbank)->create();
+    $this->post($url, $input + ['grower_id' => $grower->id])->assertSessionHasErrors('code');
+    $edit = route('operational-sites.update', [$this->daybreak, $site]);
+    $this->patch($edit, $fields + ['grower_id' => $foreign->id])->assertSessionHasErrors('grower_id', null, 'editSite');
+    $this->patch($edit, $fields + ['grower_id' => $grower->id])->assertSessionHasNoErrors();
+    expect($site->refresh()->grower_id)->toBe($grower->id);
+    $this->patch($edit, $fields + ['grower_id' => null])->assertSessionHasNoErrors();
+    expect($site->refresh()->grower_id)->toBeNull();
 });

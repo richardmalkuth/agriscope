@@ -37,7 +37,7 @@ class DirectoryArchiveController
             if ($archive && $record instanceof Grower && $record->sites()->exists()) {
                 throw ValidationException::withMessages(['archived' => 'Open this grower and archive each active operational site first.']);
             }
-            if (! $archive && $record instanceof OperationalSite && ! $record->grower()->exists()) {
+            if (! $archive && $record instanceof OperationalSite && $record->grower_id !== null && ! $record->grower()->exists()) {
                 throw ValidationException::withMessages(['archived' => 'Restore this site’s grower first.']);
             }
             if ($archive && $record instanceof Customer) {
