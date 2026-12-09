@@ -188,3 +188,9 @@ test('an archived farm code rejects the entire inspection workbook', function ()
         ->assertOk()->assertJsonPath('ready', false)->assertJsonPath('samples', 2)->assertJsonPath('errors.0.row', 6)
         ->assertJsonPath('canManageCatalog', false)->assertJsonPath('errors.0.reason', fn ($message) => str_contains($message, 'archived'));
 });
+
+test('an inspection box resolves to the parent farm when several sub-farms share its box marking', function () {
+    $this->farm->subFarms()->createMany([['name' => 'North parcel'], ['name' => 'South parcel']]);
+    $this->postJson($this->url, $this->selection + ['workbook' => inspectionWorkbook([5 => $this->sample])])
+        ->assertOk()->assertJsonPath('ready', true)->assertJsonPath('samples', 1);
+});

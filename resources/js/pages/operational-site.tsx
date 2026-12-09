@@ -20,13 +20,19 @@ type Assignment = CodedRecord & {
 };
 type Props = {
     organization: { id: number; name: string };
-    site: CodedRecord & { type: { name: string }; grower: CodedRecord | null };
+    site: CodedRecord & {
+        box_farm_code: string | null;
+        type: { name: string };
+        grower: CodedRecord | null;
+    };
+    subFarms: { id: number; code: string | null; name: string }[];
     assignments: Assignment[];
     availableFarms: CodedRecord[];
 };
 export default function OperationalSite({
     organization,
     site,
+    subFarms,
     assignments,
     availableFarms,
 }: Props) {
@@ -62,9 +68,36 @@ export default function OperationalSite({
                         ? site.grower.code + ' · ' + site.grower.name
                         : 'Independent'}
                 </dd>
+                {!facility && (
+                    <>
+                        <dt>Box farm code</dt>
+                        <dd>
+                            {site.box_farm_code ??
+                                (/^[0-9]{3}$/.test(site.code)
+                                    ? site.code
+                                    : '—')}
+                        </dd>
+                    </>
+                )}
                 <dt>Operational Site type</dt>
                 <dd>{site.type.name}</dd>
             </dl>
+            {subFarms.length > 0 && (
+                <section className="space-y-3">
+                    <Heading variant="small" title="Sub-farms" />
+                    <DirectoryTable
+                        label="Sub-farms"
+                        columns={['Name', 'Sub-farm code']}
+                    >
+                        {subFarms.map((subFarm) => (
+                            <tr key={subFarm.id}>
+                                <td>{subFarm.name}</td>
+                                <td>{subFarm.code ?? '—'}</td>
+                            </tr>
+                        ))}
+                    </DirectoryTable>
+                </section>
+            )}
             <Heading
                 variant="small"
                 title={facility ? 'Farms served' : 'Packing facilities'}

@@ -177,3 +177,20 @@ test('independent facilities have optional local operators and organization-wide
     $this->patch($edit, $fields + ['grower_id' => null])->assertSessionHasNoErrors();
     expect($site->refresh()->grower_id)->toBeNull();
 });
+
+test('box codes resolve to parent farms and remain reserved after archival within each organization', function () {
+    setPermissionsTeamId($this->daybreak->id);
+    $this->member->assignRole('Organization Administrator');
+    $this->actingAs($this->member)->put(route('organizations.activate', $this->daybreak));
+    $parent = OperationalSite::factory()->for($this->daybreak)->create(['code' => 'Orchard', 'box_farm_code' => '012']);
+    $parent->subFarms()->create(['name' => 'East parcel']);
+    $other = OperationalSite::factory()->for($this->cloudbank)->create(['code' => '012']);
+    $other->subFarms()->create(['name' => 'West parcel']);
+    $this->get(route('operational-sites.show', [$this->daybreak, $parent]))->assertInertia(fn (AssertableInertia $page) => $page
+        ->has('subFarms', 1)->where('subFarms.0.name', 'East parcel')->where('site.box_farm_code', '012'));
+    $parent->delete();
+    $this->post(route('operational-sites.store', $this->daybreak), [
+        'name' => 'Another farm', 'code' => '012', 'grower_id' => $parent->grower_id,
+        'operational_site_type_id' => $parent->operational_site_type_id,
+    ])->assertSessionHasErrors('box_farm_code');
+});

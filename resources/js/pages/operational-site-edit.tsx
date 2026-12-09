@@ -1,5 +1,6 @@
 import { Form, Head } from '@inertiajs/react';
 import { Label } from '@/components/ui/label';
+import { Input } from '@/components/ui/input';
 import InputError from '@/components/input-error';
 import {
     DirectoryFormActions,
@@ -18,6 +19,7 @@ export default function EditSite({
     site: CodedRecord & {
         type: { name: string };
         grower: CodedRecord | null;
+        box_farm_code: string | null;
     };
 }) {
     return (
@@ -58,6 +60,27 @@ export default function EditSite({
                                     ))}
                                 </select>
                                 <InputError message={errors.grower_id} />
+                            </>
+                        )}
+                        {site.type.name === 'Farm' && (
+                            <>
+                                <Label htmlFor="box_farm_code">
+                                    Box farm code (3 digits)
+                                </Label>
+                                <Input
+                                    id="box_farm_code"
+                                    name="box_farm_code"
+                                    inputMode="numeric"
+                                    pattern="[0-9]{3}"
+                                    maxLength={3}
+                                    defaultValue={
+                                        site.box_farm_code ??
+                                        (/^[0-9]{3}$/.test(site.code)
+                                            ? site.code
+                                            : '')
+                                    }
+                                />
+                                <InputError message={errors.box_farm_code} />
                             </>
                         )}
                         <RecordFields

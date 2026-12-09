@@ -5,6 +5,7 @@ import {
     DirectoryFormActions,
     DirectoryHeader,
 } from '@/components/directory-layout';
+import { Input } from '@/components/ui/input';
 import InputError from '@/components/input-error';
 import { Label } from '@/components/ui/label';
 import RecordFields from '@/components/record-fields';
@@ -85,6 +86,21 @@ export default function CreateSite({ organization, growers, types }: Props) {
                             ))}
                         </select>
                         <InputError message={errors.grower_id} />
+                        {typeId && !facility && (
+                            <>
+                                <Label htmlFor="box_farm_code">
+                                    Box farm code (3 digits)
+                                </Label>
+                                <Input
+                                    id="box_farm_code"
+                                    name="box_farm_code"
+                                    inputMode="numeric"
+                                    pattern="[0-9]{3}"
+                                    maxLength={3}
+                                />
+                                <InputError message={errors.box_farm_code} />
+                            </>
+                        )}
                         <RecordFields
                             nameLabel="Operational Site name"
                             codeLabel="Site code"

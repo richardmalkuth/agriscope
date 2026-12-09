@@ -146,6 +146,7 @@ class OperationalSiteController extends Controller
             'operational_site_type_id' => ['required', 'integer', 'exists:operational_site_types,id'],
             'organization_id' => ['prohibited'],
             'parent_operational_site_id' => ['prohibited'],
+            'box_farm_code' => ['nullable', 'string', 'regex:/^[0-9]{3}$/D'],
         ]);
         $site = DB::transaction(function () use ($request, $organization, $data): OperationalSite {
             Organization::lockForUpdate()->findOrFail($organization->id);
@@ -157,6 +158,12 @@ class OperationalSiteController extends Controller
             if ($organization->operationalSites()->withTrashed()->where('operational_site_type_id', $data['operational_site_type_id'])
                 ->when(! $facility, fn ($query) => $query->where('grower_id', $growerId))->where('code', $data['code'])->exists()) {
                 throw ValidationException::withMessages(['code' => 'This site code is already in use.']);
+            }
+            if ($facility && isset($data['box_farm_code'])) {
+                throw ValidationException::withMessages(['box_farm_code' => 'Only farms have box codes.']);
+            }
+            if (! $facility) {
+                $this->validateBoxCode($organization, $data['box_farm_code'] ?? $data['code']);
             }
             $site = $organization->operationalSites()->create($data);
             $this->audit($request, $organization, 'operational_site.created', ['operational_site_id' => $site->id, 'grower_id' => $growerId]);
@@ -176,6 +183,7 @@ class OperationalSiteController extends Controller
         return Inertia::render('operational-site', [
             'organization' => $organization->only('id', 'name'),
             'site' => $site,
+            'subFarms' => $facility ? [] : $site->subFarms()->orderBy('name')->get(['id', 'name', 'code']),
             'assignments' => ($facility ? $site->farms()->with('grower:id,name,code') : $site->facilities())->orderBy('name')->get(['operational_sites.id', 'operational_sites.grower_id', 'code', 'name']),
             'availableFarms' => $facility ? $organization->operationalSites()->whereHas('grower')->whereRelation('type', 'name', 'Farm')->orderBy('name')->get(['id', 'name', 'code']) : [],
         ]);
@@ -199,8 +207,12 @@ class OperationalSiteController extends Controller
                 'grower_id' => $facility ? ['sometimes', 'nullable', 'integer', Rule::exists('growers', 'id')->where('organization_id', $organization->id)->whereNull('archived_at')] : ['prohibited'],
                 'operational_site_type_id' => ['prohibited'],
                 'paired_farm_id' => ['prohibited'],
+                'box_farm_code' => $facility ? ['prohibited'] : ['sometimes', 'nullable', 'string', 'regex:/^[0-9]{3}$/D'],
             ]);
             $site->fill($data);
+            if (! $facility) {
+                $this->validateBoxCode($organization, $site->box_farm_code ?? $site->code, $site);
+            }
             if ($site->isDirty('grower_id') && DB::table('customer_site_publications')->where('organization_id', $organization->id)->where('operational_site_id', $site->id)->exists()) {
                 throw ValidationException::withMessages(['grower_id' => 'Unpublish this facility before changing its operator.'])->errorBag('editSite');
             }
@@ -211,6 +223,17 @@ class OperationalSiteController extends Controller
         });
 
         return to_route('operational-sites.show', [$organizationId, $operationalSiteId]);
+    }
+
+    private function validateBoxCode(Organization $organization, string $code, ?OperationalSite $site = null): void
+    {
+        if (preg_match('/^[0-9]{3}$/D', $code) && $organization->operationalSites()->withTrashed()
+            ->whereRelation('type', 'name', 'Farm')
+            ->when($site, fn ($query) => $query->whereKeyNot($site->id))
+            ->whereRaw('COALESCE(box_farm_code, code) = ?', [$code])->exists()) {
+            throw ValidationException::withMessages(['box_farm_code' => 'Another farm in this organization already uses this box code.'])
+                ->errorBag($site ? 'editSite' : 'default');
+        }
     }
 
     public function saveAssignment(Request $request, int $organizationId, int $operationalSiteId): RedirectResponse
