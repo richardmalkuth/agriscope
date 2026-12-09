@@ -98,7 +98,8 @@ test('a facility can serve farms from multiple growers within its organization',
     $secondFacility = $grower->sites()->where('code', 'P02')->sole();
     $this->put(route('operational-sites.assignments.save', [$this->daybreak, $secondFacility]), ['farm_id' => $farm->id])->assertSessionHasNoErrors();
     $this->get(route('operational-sites.show', [$this->daybreak, $farm]))->assertInertia(fn (AssertableInertia $page) => $page->has('assignments', 2));
-    $this->get(route('operational-sites.show', [$this->daybreak, $packing]))->assertInertia(fn (AssertableInertia $page) => $page->has('assignments', 2));
+    $this->get(route('operational-sites.show', [$this->daybreak, $packing]))->assertInertia(fn (AssertableInertia $page) => $page->has('assignments', 2)
+        ->where('assignments', fn ($rows) => collect($rows)->keyBy('id')->get($secondFarm->id)['grower']['id'] === $secondFarm->grower_id));
     $this->delete(route('operational-sites.assignments.remove', [$this->daybreak, $packing, $secondFarm]))->assertRedirect();
     expect($packing->farms()->count())->toBe(1)->and($farm->facilities()->count())->toBe(2);
 });

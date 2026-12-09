@@ -1,5 +1,6 @@
 import { Form, Head, Link } from '@inertiajs/react';
 import { useState } from 'react';
+import { DirectoryHeader } from '@/components/directory-layout';
 import Heading from '@/components/heading';
 import InputError from '@/components/input-error';
 import FacilityCodeFields from '@/components/facility-code-fields';
@@ -11,6 +12,7 @@ import { index, show, edit } from '@/routes/operational-sites';
 import { save, remove } from '@/routes/operational-sites/assignments';
 
 type Assignment = CodedRecord & {
+    grower?: CodedRecord;
     pivot: {
         packing_house_code: string | null;
         production_ph_code: string | null;
@@ -32,11 +34,29 @@ export default function OperationalSite({
     const facility = site.type.name === 'Packing Facility';
     const selected = assignments.find((f) => String(f.id) === farmId);
     return (
-        <main className="max-w-4xl space-y-6 p-6">
+        <main className="w-full min-w-0 space-y-6 p-4 sm:p-6">
             <Head title={site.name} />
-            <Heading title={site.name} description={organization.name} />
+            <nav
+                aria-label="Record actions"
+                className="flex flex-wrap items-center justify-between gap-2"
+            >
+                <Button asChild variant="outline">
+                    <Link href={index(organization.id)}>
+                        Back to Operational Sites
+                    </Link>
+                </Button>
+                <Button asChild>
+                    <Link href={edit([organization.id, site.id])}>
+                        Edit operational site
+                    </Link>
+                </Button>
+            </nav>
+            <DirectoryHeader
+                title={site.code + ' · ' + site.name}
+                organization={organization.name}
+            />
             <dl className="grid grid-cols-[auto_1fr] gap-2">
-                <dt>Grower</dt>
+                <dt>{facility ? 'Operating grower' : 'Grower'}</dt>
                 <dd>
                     {site.grower
                         ? site.grower.code + ' · ' + site.grower.name
@@ -44,18 +64,16 @@ export default function OperationalSite({
                 </dd>
                 <dt>Operational Site type</dt>
                 <dd>{site.type.name}</dd>
-                <dt>Site code</dt>
-                <dd>{site.code}</dd>
             </dl>
-            <Button asChild variant="outline">
-                <Link href={edit([organization.id, site.id])}>
-                    Edit Operational Site
-                </Link>
-            </Button>
+            <Heading
+                variant="small"
+                title={facility ? 'Farms served' : 'Packing facilities'}
+            />
             <DirectoryTable
                 label="Site assignments"
                 columns={[
-                    facility ? 'Assigned farm' : 'Packing facility',
+                    facility ? 'Farm' : 'Packing facility',
+                    ...(facility ? ['Grower'] : []),
                     'Packing House Code (O)',
                     'Production PH Code (Q)',
                     ...(facility ? ['Actions'] : []),
@@ -72,6 +90,7 @@ export default function OperationalSite({
                                 {row.code} · {row.name}
                             </Link>
                         </td>
+                        {facility && <td>{row.grower?.name}</td>}
                         <td>{row.pivot.packing_house_code ?? '—'}</td>
                         <td>{row.pivot.production_ph_code ?? '—'}</td>
                         {facility && (
@@ -132,9 +151,6 @@ export default function OperationalSite({
                     )}
                 </Form>
             )}
-            <Link className="underline" href={index(organization.id)}>
-                Back to Operational Sites
-            </Link>
         </main>
     );
 }

@@ -1,9 +1,11 @@
 import { Form, Head, Link } from '@inertiajs/react';
 import { useState } from 'react';
 import type { CodedRecord } from '@/types';
-import Heading from '@/components/heading';
+import {
+    DirectoryFormActions,
+    DirectoryHeader,
+} from '@/components/directory-layout';
 import InputError from '@/components/input-error';
-import { Button } from '@/components/ui/button';
 import { Label } from '@/components/ui/label';
 import RecordFields from '@/components/record-fields';
 import { index, store } from '@/routes/operational-sites';
@@ -19,11 +21,11 @@ export default function CreateSite({ organization, growers, types }: Props) {
         types.find((type) => String(type.id) === typeId)?.name ===
         'Packing Facility';
     return (
-        <main className="max-w-2xl space-y-6 p-6">
+        <main className="w-full max-w-2xl space-y-6 p-4 sm:p-6">
             <Head title="Create Operational Site" />
-            <Heading
-                title="Create Operational Site"
-                description={organization.name}
+            <DirectoryHeader
+                title={'Create Operational Site'}
+                organization={organization.name}
             />
             {!growers.length && (
                 <p>
@@ -36,7 +38,10 @@ export default function CreateSite({ organization, growers, types }: Props) {
                     before adding a farm.
                 </p>
             )}
-            <Form {...store.form(organization.id)} className="grid gap-2">
+            <Form
+                {...store.form(organization.id)}
+                className="grid gap-2 rounded-lg border bg-card p-4 sm:p-6"
+            >
                 {({ processing, errors }) => (
                     <>
                         <Label htmlFor="operational_site_type_id">
@@ -85,15 +90,14 @@ export default function CreateSite({ organization, growers, types }: Props) {
                             codeLabel="Site code"
                             errors={errors}
                         />
-                        <Button className="w-fit" disabled={processing}>
-                            Create Operational Site
-                        </Button>
+                        <DirectoryFormActions
+                            label={'Create Operational Site'}
+                            cancelUrl={index.url(organization.id)}
+                            processing={processing}
+                        />
                     </>
                 )}
             </Form>
-            <Link className="underline" href={index(organization.id)}>
-                Back to Operational Sites
-            </Link>
         </main>
     );
 }

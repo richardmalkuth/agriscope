@@ -1,4 +1,5 @@
 import { Head, Link } from '@inertiajs/react';
+import { DirectoryHeader } from '@/components/directory-layout';
 import Heading from '@/components/heading';
 import { Button } from '@/components/ui/button';
 import DirectoryTable, {
@@ -25,17 +26,25 @@ export default function Grower({
     >;
 }) {
     return (
-        <main className="max-w-5xl space-y-6 p-6">
+        <main className="w-full min-w-0 space-y-6 p-4 sm:p-6">
             <Head title={grower.name} />
-            <Heading
-                title={grower.name}
-                description={organization.name + ' · ' + grower.code}
+            <nav
+                aria-label="Record actions"
+                className="flex flex-wrap items-center justify-between gap-2"
+            >
+                <Button asChild variant="outline">
+                    <Link href={index(organization.id)}>Back to growers</Link>
+                </Button>
+                <Button asChild>
+                    <Link href={edit([organization.id, grower.id])}>
+                        Edit grower
+                    </Link>
+                </Button>
+            </nav>
+            <DirectoryHeader
+                title={grower.code + ' · ' + grower.name}
+                organization={organization.name}
             />
-            <Button asChild variant="outline">
-                <Link href={edit([organization.id, grower.id])}>
-                    Edit grower
-                </Link>
-            </Button>
             <Heading variant="small" title="Operational Sites" />
             <DirectoryTable
                 label="Operational Sites"
@@ -76,9 +85,6 @@ export default function Grower({
                 ))}
             </DirectoryTable>
             <DirectoryPagination {...sites} />
-            <Link className="underline" href={index(organization.id)}>
-                Back to growers
-            </Link>
         </main>
     );
 }

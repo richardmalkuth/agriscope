@@ -1,5 +1,8 @@
 import { Head, Link } from '@inertiajs/react';
-import Heading from '@/components/heading';
+import {
+    DirectoryHeader,
+    DirectoryStatus,
+} from '@/components/directory-layout';
 import { Button } from '@/components/ui/button';
 import DirectoryTable, {
     DirectoryActions,
@@ -23,17 +26,18 @@ type Props = {
 };
 export default function Directory({ organization, sites }: Props) {
     return (
-        <main className="max-w-6xl space-y-6 p-6">
+        <main className="w-full min-w-0 space-y-6 p-4 sm:p-6">
             <Head title="Operational Sites" />
-            <Heading
+            <DirectoryHeader
                 title="Operational Sites"
-                description={organization.name}
-            />
-            <Button asChild>
-                <Link href={create(organization.id)}>
-                    Create Operational Site
-                </Link>
-            </Button>
+                organization={organization.name}
+            >
+                <Button asChild>
+                    <Link href={create(organization.id)}>
+                        Add operational site
+                    </Link>
+                </Button>
+            </DirectoryHeader>
             <DirectoryTable
                 label="Operational Sites"
                 columns={[
@@ -62,28 +66,34 @@ export default function Directory({ organization, sites }: Props) {
                                 .map((site) => site.name)
                                 .join(', ') || '—'}
                         </td>
-                        <td>{row.archived_at ? 'Archived' : 'Active'}</td>
                         <td>
-                            {!row.archived_at && (
-                                <DirectoryActions
-                                    name={row.name}
-                                    viewUrl={show.url([
-                                        organization.id,
-                                        row.id,
-                                    ])}
-                                    editUrl={edit.url([
-                                        organization.id,
-                                        row.id,
-                                    ])}
-                                />
-                            )}
-                            <DirectoryArchiveAction
-                                organizationId={organization.id}
-                                directory="operational-sites"
-                                id={row.id}
-                                name={row.name}
+                            <DirectoryStatus
                                 archived={Boolean(row.archived_at)}
                             />
+                        </td>
+                        <td>
+                            <div className="flex flex-wrap items-center gap-3">
+                                {!row.archived_at && (
+                                    <DirectoryActions
+                                        name={row.name}
+                                        viewUrl={show.url([
+                                            organization.id,
+                                            row.id,
+                                        ])}
+                                        editUrl={edit.url([
+                                            organization.id,
+                                            row.id,
+                                        ])}
+                                    />
+                                )}
+                                <DirectoryArchiveAction
+                                    organizationId={organization.id}
+                                    directory="operational-sites"
+                                    id={row.id}
+                                    name={row.name}
+                                    archived={Boolean(row.archived_at)}
+                                />
+                            </div>
                         </td>
                     </tr>
                 ))}

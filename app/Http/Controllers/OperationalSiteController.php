@@ -176,7 +176,7 @@ class OperationalSiteController extends Controller
         return Inertia::render('operational-site', [
             'organization' => $organization->only('id', 'name'),
             'site' => $site,
-            'assignments' => ($facility ? $site->farms() : $site->facilities())->orderBy('name')->get(['operational_sites.id', 'code', 'name']),
+            'assignments' => ($facility ? $site->farms()->with('grower:id,name,code') : $site->facilities())->orderBy('name')->get(['operational_sites.id', 'operational_sites.grower_id', 'code', 'name']),
             'availableFarms' => $facility ? $organization->operationalSites()->whereHas('grower')->whereRelation('type', 'name', 'Farm')->orderBy('name')->get(['id', 'name', 'code']) : [],
         ]);
     }

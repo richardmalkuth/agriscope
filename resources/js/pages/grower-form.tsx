@@ -1,6 +1,8 @@
-import { Form, Head, Link } from '@inertiajs/react';
-import Heading from '@/components/heading';
-import { Button } from '@/components/ui/button';
+import { Form, Head } from '@inertiajs/react';
+import {
+    DirectoryFormActions,
+    DirectoryHeader,
+} from '@/components/directory-layout';
 import RecordFields from '@/components/record-fields';
 import { index, show } from '@/routes/growers';
 import { store, update } from '@/routes/operational-sites/growers';
@@ -13,15 +15,18 @@ export default function RecordForm({
 }) {
     const title = grower ? 'Edit grower' : 'Create grower';
     return (
-        <main className="max-w-2xl space-y-6 p-6">
+        <main className="w-full max-w-2xl space-y-6 p-4 sm:p-6">
             <Head title={title} />
-            <Heading title={title} description={organization.name} />
+            <DirectoryHeader
+                title={grower ? 'Edit ' + grower.name : title}
+                organization={organization.name}
+            />
             <Form
                 {...(grower
                     ? update.form([organization.id, grower.id])
                     : store.form(organization.id))}
                 errorBag={grower ? 'editGrower' : 'grower'}
-                className="grid gap-2"
+                className="grid gap-2 rounded-lg border bg-card p-4 sm:p-6"
             >
                 {({ errors, processing }) => (
                     <>
@@ -32,22 +37,18 @@ export default function RecordForm({
                             code={grower?.code}
                             errors={errors}
                         />
-                        <Button disabled={processing} className="w-fit">
-                            {grower ? 'Save grower' : title}
-                        </Button>
+                        <DirectoryFormActions
+                            label={grower ? 'Save changes' : title}
+                            cancelUrl={
+                                grower
+                                    ? show.url([organization.id, grower.id])
+                                    : index.url(organization.id)
+                            }
+                            processing={processing}
+                        />
                     </>
                 )}
             </Form>
-            <Link
-                className="underline"
-                href={
-                    grower
-                        ? show([organization.id, grower.id])
-                        : index(organization.id)
-                }
-            >
-                Cancel
-            </Link>
         </main>
     );
 }

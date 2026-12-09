@@ -1,8 +1,10 @@
-import { Form, Head, Link } from '@inertiajs/react';
+import { Form, Head } from '@inertiajs/react';
 import { Label } from '@/components/ui/label';
 import InputError from '@/components/input-error';
-import Heading from '@/components/heading';
-import { Button } from '@/components/ui/button';
+import {
+    DirectoryFormActions,
+    DirectoryHeader,
+} from '@/components/directory-layout';
 import RecordFields from '@/components/record-fields';
 import type { CodedRecord } from '@/types';
 import { show, update } from '@/routes/operational-sites';
@@ -19,20 +21,16 @@ export default function EditSite({
     };
 }) {
     return (
-        <main className="max-w-2xl space-y-6 p-6">
+        <main className="w-full max-w-2xl space-y-6 p-4 sm:p-6">
             <Head title="Edit Operational Site" />
-            <Heading
-                title="Edit Operational Site"
-                description={
-                    (site.grower?.name ?? 'Independent') +
-                    ' · ' +
-                    site.type.name
-                }
+            <DirectoryHeader
+                title={'Edit ' + site.name}
+                organization={organization.name}
             />
             <Form
                 {...update.form([organization.id, site.id])}
                 errorBag="editSite"
-                className="grid gap-2"
+                className="grid gap-2 rounded-lg border bg-card p-4 sm:p-6"
             >
                 {({ errors, processing }) => (
                     <>
@@ -69,15 +67,14 @@ export default function EditSite({
                             code={site.code}
                             errors={errors}
                         />
-                        <Button className="w-fit" disabled={processing}>
-                            Save Operational Site
-                        </Button>
+                        <DirectoryFormActions
+                            label={'Save changes'}
+                            cancelUrl={show.url([organization.id, site.id])}
+                            processing={processing}
+                        />
                     </>
                 )}
             </Form>
-            <Link className="underline" href={show([organization.id, site.id])}>
-                Back to site details
-            </Link>
         </main>
     );
 }
