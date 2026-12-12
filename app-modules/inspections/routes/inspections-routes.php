@@ -47,6 +47,12 @@ Route::middleware(['web', 'auth', 'verified', RequireInspectionAccess::class])
     ->prefix('organizations/{organizationId}/pre-departure-inspection')->whereNumber('organizationId')
     ->name('inspection-upload.')->controller(InspectionPreviewController::class)->group(function () {
         Route::get('/', 'show')->name('show');
-        Route::get('template', 'template')->name('template');
+        Route::get('history', 'history')->name('history');
+        Route::get('history/{previewId}', 'detail')->whereNumber('previewId')->name('detail');
+        Route::get('sample', 'sample')->middleware('throttle:12,1')->name('sample');
+        Route::post('history/{previewId}/confirm', 'confirm')->whereNumber('previewId')->middleware('throttle:12,1')->name('confirm');
+        Route::get('submissions/{submissionId}', 'submission')->whereNumber('submissionId')->name('submission');
+        Route::get('report', 'report')->name('report');
+        Route::get('template', 'template')->middleware('throttle:12,1')->name('template');
         Route::post('preview', 'preview')->middleware('throttle:12,1')->name('preview');
     });

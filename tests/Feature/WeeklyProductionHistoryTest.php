@@ -36,7 +36,7 @@ test('history filters ISO weeks within the selected farm and sums each recorded 
         $this->get($this->url.'?'.http_build_query(['year' => 2026, 'farm_id' => $this->farm->id] + $case))
             ->assertInertia(fn (AssertableInertia $page) => $page->component('weekly-production-history')
                 ->where('totalBoxes', fn ($value) => (int) $value === $total)->where('rows.data.0.farm_week_boxes', fn ($value) => (int) $value === 120)
-                ->where('rows.data.0.item', $this->item->code)->has('farms', 2));
+                ->where('rows.data.0.brand', $this->item->brand)->has('farms', 2));
     }
     $this->get($this->url.'?year=2025&week=53')->assertSessionHasErrors('week');
 });

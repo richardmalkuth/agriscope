@@ -29,6 +29,9 @@ class ConfigureOrganizationRoles
             $entry = Permission::findOrCreate('production.enter', 'web');
             Role::findOrCreate('Data Encoder', 'web')->givePermissionTo($entry, 'production.view', $work, 'inspection.view');
             Role::findOrCreate('Operations Manager', 'web')->givePermissionTo($upload, $manageTasks, $work, $export, $respond, $entry, $audit, ...$workflowPermissions);
+            if ($organization->isPublicDemo()) {
+                Role::findOrCreate(Organization::COORDINATOR_ROLE, 'web')->syncPermissions([$upload, 'inspection.view', 'production.view']);
+            }
             Role::findOrCreate('Viewer', 'web');
             foreach (Customer::PORTAL_ROLES as $role) {
                 Role::findOrCreate($role, 'web');

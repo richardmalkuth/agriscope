@@ -49,8 +49,8 @@ class WeeklyFarmReportController
     private function rows(Organization $org, int $year, int $week, int $farmId): Collection
     {
         return WeeklyProductionQuery::forYear($org, $year)->where('r.iso_week', $week)->where('r.farm_id', $farmId)
-            ->orderBy('s.code')->orderBy('r.grade')
-            ->select('s.code', 's.description', 'r.grade')->selectRaw('cast(r.produced_boxes as text) as boxes, cast(sum(r.produced_boxes) over () as text) as total')
+            ->orderBy('s.brand')->orderBy('r.grade')
+            ->select('s.brand', 's.id', 'r.grade')->selectRaw("s.pack_type || ' ' || s.packs_per_box || ' / ' || cast(s.nominal_box_weight_kg as text) || ' kg' as pack")->selectRaw('cast(r.produced_boxes as text) as boxes, cast(sum(r.produced_boxes) over () as text) as total')
             ->get();
     }
 
@@ -94,10 +94,10 @@ class WeeklyFarmReportController
             if ($out === false) {
                 throw new \RuntimeException('Could not open report output.');
             }
-            fputcsv($out, ['Organization', 'Farm code', 'Farm name', 'ISO year', 'ISO week', 'Week start', 'Week end', 'Row type', 'Item code', 'Product specification', 'Grade', 'Produced boxes'], escape: '', eol: "\r\n");
+            fputcsv($out, ['Organization', 'Farm code', 'Farm name', 'ISO year', 'ISO week', 'Week start', 'Week end', 'Row type', 'Brand', 'Pack', 'Grade', 'Produced boxes'], escape: '', eol: "\r\n");
             $context = [$this->csvText($org->name), $this->csvText($farm->code), $this->csvText($farm->name), $year, $week, $selection['start'], $selection['end']];
             foreach ($rows as $row) {
-                fputcsv($out, [...$context, 'Item', $this->csvText($row->code), $this->csvText($row->description), $this->csvText($row->grade), $row->boxes], escape: '', eol: "\r\n");
+                fputcsv($out, [...$context, 'Item', $this->csvText($row->brand), $this->csvText($row->pack), $this->csvText($row->grade), $row->boxes], escape: '', eol: "\r\n");
             }
             fputcsv($out, [...$context, 'Farm total', '', '', '', $rows->first()->total ?? null], escape: '', eol: "\r\n");
             fclose($out);

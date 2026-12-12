@@ -11,12 +11,20 @@ import { store } from '@/routes/register';
 
 type Props = {
     passwordRules: string;
+    demoAvailable: boolean;
 };
 
-export default function Register({ passwordRules }: Props) {
+export default function Register({ passwordRules, demoAvailable }: Props) {
     return (
         <>
             <Head title="Register" />
+            {demoAvailable && (
+                <p>
+                    Verify your email to join AgriScope Demo as an Operations
+                    Coordinator. You can upload inspection workbooks and view
+                    farm reports.
+                </p>
+            )}
             <Form
                 {...store.form()}
                 resetOnSuccess={['password', 'password_confirmation']}

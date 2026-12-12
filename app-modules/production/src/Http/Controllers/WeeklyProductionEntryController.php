@@ -41,7 +41,7 @@ class WeeklyProductionEntryController
             'organization' => $organization->only('id', 'name'),
             'hasEntryGuide' => HelpArticleVersion::published(HelpArticleVersion::PRODUCTION_ENTRY_GUIDE, 'staff')->exists(),
             'farms' => $organization->operationalSites()->whereRelation('type', 'name', 'Farm')->orderBy('name')->get(['id', 'name', 'code']),
-            'items' => $organization->productSpecifications()->where('enabled', true)->orderBy('code')->get(['id', 'code', 'description', 'grade']),
+            'items' => $organization->productSpecifications()->where('enabled', true)->orderBy('brand')->orderBy('packs_per_box')->get(['id', 'brand', 'pack_type', 'packs_per_box', 'nominal_box_weight_kg', 'grade']),
             'initial' => ['farm_id' => $editing ? $draft['farm_id'] : null, 'year' => $editing ? $draft['year'] : (int) now()->format('o'),
                 'week' => $editing ? $draft['week'] : (int) now()->format('W'), 'boxes' => $editing ? array_column($draft['changes'], 'after', 'id') : []],
         ]);

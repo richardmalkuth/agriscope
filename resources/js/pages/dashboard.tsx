@@ -1,3 +1,6 @@
+import InspectionMetrics, {
+    type Metrics,
+} from '@/components/inspection-metrics';
 import { show as inspectionUpload } from '@/routes/inspection-upload';
 import { Head, Link, usePage } from '@inertiajs/react';
 import { ClipboardCheck, Layers, MessageSquare, Sprout } from 'lucide-react';
@@ -36,12 +39,14 @@ const workflowDetails: Record<
 import { show as showPortal } from '@/routes/customers/portal';
 
 type Props = {
+    inspectionMetrics: Metrics | null;
     canPreviewInspection: boolean;
     portalCustomers: { id: number; name: string }[];
     availableWorkflows: string[];
 };
 
 export default function Dashboard({
+    inspectionMetrics,
     canPreviewInspection,
     availableWorkflows,
     portalCustomers,
@@ -62,6 +67,13 @@ export default function Dashboard({
                         Set up two-factor authentication
                     </Link>
                 </Button>
+            )}
+            {activeOrganization && inspectionMetrics && (
+                <InspectionMetrics
+                    organizationId={activeOrganization.id}
+                    data={inspectionMetrics}
+                    onDashboard
+                />
             )}
             {organizations.length === 0 && (
                 <p>

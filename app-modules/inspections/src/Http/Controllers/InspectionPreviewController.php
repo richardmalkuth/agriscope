@@ -2,14 +2,21 @@
 
 namespace Modules\Inspections\Http\Controllers;
 
+use App\Actions\InspectionCatalog;
 use App\Actions\ReportingCalendar;
 use App\Models\Organization;
+use Illuminate\Database\Query\Builder;
 use Illuminate\Http\JsonResponse;
+use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Gate;
 use Illuminate\Validation\ValidationException;
 use Inertia\Inertia;
 use Inertia\Response;
+use Modules\Inspections\Actions\ConfirmInspectionPreview;
+use Modules\Inspections\Actions\InspectionDemoWorkbook;
+use Modules\Inspections\Actions\InspectionReport;
 use Modules\Inspections\Actions\InspectionWorkbookTemplate;
 use Modules\Inspections\Actions\PreviewInspectionWorkbook;
 use Symfony\Component\HttpFoundation\StreamedResponse;
@@ -30,17 +37,90 @@ class InspectionPreviewController
 
         return Inertia::render('inspection-upload', [
             'organization' => $org->only('id', 'name'),
+            'demo' => $org->isPublicDemo(),
             'currentYear' => (int) now()->format('o'), 'currentWeek' => (int) now()->format('W'),
         ]);
+    }
+
+    private function workbookFilename(string $prefix): string
+    {
+        $timestamp = now('UTC')->format('Y-m-d_H-i-s\Z');
+
+        return sprintf('%s_%s_%s.xlsx', $prefix, $timestamp, bin2hex(random_bytes(8)));
     }
 
     public function template(Request $request, InspectionWorkbookTemplate $template): StreamedResponse
     {
         $organization = $this->organization($request);
 
-        return response()->streamDownload(fn () => $template->write($organization, 'php://output'), 'pre-departure-inspection-v2.xlsx', [
+        return response()->streamDownload(fn () => $template->write($organization, 'php://output'), $this->workbookFilename('pre-departure-inspection-v2'), [
             'Content-Type' => 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
             'Cache-Control' => 'private, no-store',
+        ]);
+    }
+
+    public function sample(Request $request, InspectionWorkbookTemplate $template): StreamedResponse
+    {
+        $org = $this->organization($request);
+        abort_unless($org->isPublicDemo(), 404);
+        $request->validate(['year' => ['required', 'integer', 'between:1,9999'], 'week' => ['required', 'integer', 'between:1,53']]);
+        abort_if(InspectionCatalog::options($org) === [], 422, 'Load an enabled Class A product assignment before downloading samples.');
+        $codes = InspectionDemoWorkbook::sampleCodes($org, $request->integer('year'), $request->integer('week'));
+
+        return response()->streamDownload(fn () => $template->write($org, 'php://output', $codes), $this->workbookFilename('sample-inspection'), ['Cache-Control' => 'private, no-store']);
+    }
+
+    public function confirm(Request $request, int $organizationId, int $previewId, ConfirmInspectionPreview $confirm): RedirectResponse
+    {
+        $id = $confirm->handle($this->organization($request), $request->user(), $previewId);
+
+        return to_route('inspection-upload.submission', [$organizationId, $id]);
+    }
+
+    public function report(Request $request, int $organizationId, InspectionReport $report): Response
+    {
+        $org = $request->attributes->get('activeOrganization');
+
+        return Inertia::render('inspection-report', ['organizationId' => $organizationId, 'report' => $report->data($org, $request, true)]);
+    }
+
+    public function submission(Request $request, int $organizationId, int $submissionId): Response
+    {
+        $record = DB::table('inspection_submissions')->where('organization_id', $organizationId)->where('id', $submissionId)->firstOrFail();
+
+        return Inertia::render('inspection-submission', ['organizationId' => $organizationId, 'filename' => $record->filename, 'week' => $record->reporting_week,
+            'boxes' => DB::table('inspection_boxes')->where('organization_id', $organizationId)->where('submission_id', $submissionId)->orderBy('id')->pluck('sample')->map(fn ($box) => json_decode($box, true, flags: JSON_THROW_ON_ERROR))]);
+    }
+
+    private function previews(Organization $organization, Request $request): Builder
+    {
+        return DB::table('inspection_previews')->where('organization_id', $organization->id)
+            ->where('user_id', $request->user()->id)->where('created_at', '>', now()->subDays(90));
+    }
+
+    public function history(Request $request): Response
+    {
+        $org = $this->organization($request);
+
+        return Inertia::render('inspection-preview-history', [
+            'organization' => $org->only('id', 'name'),
+            'rows' => $this->previews($org, $request)->orderByDesc('id')
+                ->simplePaginate(25, ['id', 'filename', 'created_at', 'iso_year', 'iso_week', 'ready', 'samples']),
+        ]);
+    }
+
+    public function detail(Request $request, int $organizationId, int $previewId): Response
+    {
+        $org = $this->organization($request);
+        $record = $this->previews($org, $request)->where('id', $previewId)->firstOrFail();
+        $record->boxes = json_decode($record->validated_boxes ?? '[]', true, flags: JSON_THROW_ON_ERROR);
+        $record->submissionId = DB::table('inspection_submissions')->where('organization_id', $org->id)->where('preview_id', $previewId)->value('id');
+        unset($record->validated_boxes);
+        $record->errors = json_decode($record->errors, true, flags: JSON_THROW_ON_ERROR);
+
+        return Inertia::render('inspection-preview-detail', [
+            'organization' => $org->only('id', 'name'),
+            'preview' => $record,
         ]);
     }
 
@@ -56,9 +136,30 @@ class InspectionPreviewController
         if ($week > (new ReportingCalendar($year))->weekCount) {
             throw ValidationException::withMessages(['week' => "ISO reporting year {$year} has only 52 weeks."]);
         }
-        $result = $preview->handle($request->file('workbook')->getPathname(), $org, $year, $week);
+        $file = $request->file('workbook');
+        $fileError = null;
+        try {
+            $result = $preview->handle($file->getPathname(), $org, $year, $week);
+        } catch (ValidationException $exception) {
+            $fileError = $exception;
+            $result = ['ready' => false, 'boxes' => [], 'samples' => 0, 'unknownCode' => false, 'errors' => array_map(
+                fn (string $reason): array => ['row' => 0, 'field' => 'Workbook', 'reason' => $reason],
+                $exception->errors()['workbook']
+            )];
+        }
+        $id = DB::table('inspection_previews')->insertGetId([
+            'organization_id' => $org->id, 'user_id' => $request->user()->id, 'created_at' => now(),
+            'iso_year' => $year, 'iso_week' => $week, 'filename' => mb_substr($file->getClientOriginalName(), 0, 255),
+            'validated_boxes' => $result['ready'] ? json_encode($result['boxes'], JSON_THROW_ON_ERROR) : null,
+            'ready' => $result['ready'], 'samples' => $result['samples'], 'errors' => json_encode($result['errors'], JSON_THROW_ON_ERROR),
+        ]);
+        if ($fileError !== null) {
+            throw $fileError;
+        }
 
-        return response()->json($result + ['canManageCatalog' => $result['unknownCode'] && Gate::allows('manageOperationalSites', $org)])
+        unset($result['boxes']);
+
+        return response()->json($result + ['previewId' => $id, 'canManageCatalog' => $result['unknownCode'] && Gate::allows('manageOperationalSites', $org)])
             ->header('Cache-Control', 'private, no-store');
     }
 }

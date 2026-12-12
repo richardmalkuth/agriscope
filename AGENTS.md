@@ -215,7 +215,7 @@ Use Wayfinder to generate TypeScript functions for Laravel routes. Import from `
 
 - Treat an organization as the tenant. Tenant-owned data must always be scoped on the backend; hidden UI is never an authorization control.
 - Use an authenticated server-side session to select the active organization for multi-organization users, and revalidate membership or System Administrator authority on every request. A verified System Administrator with confirmed 2FA can select any organization in the deployment. Administrative reads and writes use that selected organization and respect enabled workflows and customer publication rules.
-- Allow immediate read-only access only to the curated fictional demo. Verified public registrants may receive Demo Viewer access automatically.
+- On the public deployment, verified registrants automatically join the designated fictional demo organization as Operations Coordinators.
 - Require a verified-email invitation for first-time membership in an existing real organization. Members can describe needed changes inside their active organization. Grantable roles and resource scope are administrator-only choices.
 - Apply authorization and resource scoping to web requests, APIs, route binding, jobs, exports, downloads, dashboards, caches, and AI retrieval.
 - Use Grower for the operator and Operational Site for the location. Farm and Packing Facility are Operational Site Types. Preserve grower and site codes as text.

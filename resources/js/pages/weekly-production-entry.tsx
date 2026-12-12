@@ -14,7 +14,14 @@ type Props = {
     organization: { id: number; name: string };
     farms: CodedRecord[];
     hasEntryGuide: boolean;
-    items: { id: number; code: string; description: string; grade: string }[];
+    items: {
+        id: number;
+        brand: string;
+        pack_type: string;
+        packs_per_box: number;
+        nominal_box_weight_kg: string;
+        grade: string;
+    }[];
     initial: {
         farm_id: number | null;
         year: number;
@@ -125,8 +132,8 @@ export default function WeeklyProductionEntry({
                         <DirectoryTable
                             label="Enabled product specifications"
                             columns={[
-                                'Item',
-                                'Product specification',
+                                'Brand',
+                                'Pack',
                                 'Grade',
                                 'Produced boxes',
                             ]}
@@ -138,13 +145,16 @@ export default function WeeklyProductionEntry({
                         >
                             {items.map((item) => (
                                 <tr key={item.id}>
-                                    <td>{item.code}</td>
-                                    <td>{item.description}</td>
+                                    <td>{item.brand}</td>
+                                    <td>
+                                        {item.pack_type} {item.packs_per_box} ·{' '}
+                                        {item.nominal_box_weight_kg} kg
+                                    </td>
                                     <td>{item.grade}</td>
                                     <td>
                                         <Input
                                             name={`boxes[${item.id}]`}
-                                            aria-label={`Produced boxes for ${item.code}`}
+                                            aria-label={`Produced boxes for ${item.brand}`}
                                             type="text"
                                             inputMode="numeric"
                                             pattern="[0-9]+"

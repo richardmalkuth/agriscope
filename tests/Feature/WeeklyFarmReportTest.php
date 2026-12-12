@@ -14,7 +14,7 @@ beforeEach(function () {
     $this->user = User::factory()->create();
     app(ConfigureOrganizationRoles::class)->handle($this->org, $this->user);
     $this->farm = OperationalSite::factory()->for($this->org)->create();
-    $this->items = ProductSpecification::factory()->count(2)->for($this->org)->sequence(['code' => '001', 'description' => '=demo', 'grade' => 'A'], ['code' => '002', 'grade' => 'B'])->create();
+    $this->items = ProductSpecification::factory()->count(2)->for($this->org)->sequence(['brand' => '=demo', 'grade' => 'A'], ['brand' => 'Demo B', 'grade' => 'B'])->create();
     $this->selection = ['farm_id' => $this->farm->id, 'year' => 2026, 'week' => 53];
     $this->report = route('production.report.show', ['organizationId' => $this->org->id] + $this->selection);
     $this->download = route('production.report.download', $this->org);
@@ -40,7 +40,7 @@ test('weekly farm report screen and immediate CSV match history after a confirme
     $this->get(route('production.history', ['organizationId' => $this->org->id] + $this->selection))->assertInertia(fn (AssertableInertia $p) => $p->where('totalBoxes', '160'));
     $csv = $this->post($this->download, $this->selection)->streamedContent();
     $lines = array_map(fn ($line) => str_getcsv($line, escape: ''), explode("\r\n", trim($csv)));
-    expect($lines)->toHaveCount(4)->and(array_slice($lines[1], 8))->toBe(['001', "'=demo", 'A', '120'])->and($lines[3][11])->toBe('160');
+    expect($lines)->toHaveCount(4)->and(array_slice($lines[1], 8))->toBe(["'=demo", 'HP 6 / 13 kg', 'A', '120'])->and($lines[3][11])->toBe('160');
 });
 
 test('downloads challenge enrolled users on each request and never record a failed challenge as an export', function () {

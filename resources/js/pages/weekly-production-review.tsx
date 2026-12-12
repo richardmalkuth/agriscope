@@ -19,7 +19,7 @@ type Props = {
         week: number;
         changes: {
             id: number;
-            code: string;
+            specification: string;
             grade: string;
             before: string | null;
             after: string;
@@ -69,11 +69,16 @@ export default function WeeklyProductionReview({
             )}
             <DirectoryTable
                 label={draft.outdated ? 'Previous preview' : 'Proposed changes'}
-                columns={['Item', 'Grade', 'Recorded boxes', 'Proposed boxes']}
+                columns={[
+                    'Specification',
+                    'Grade',
+                    'Recorded boxes',
+                    'Proposed boxes',
+                ]}
             >
                 {draft.changes.map((row) => (
                     <tr key={row.id}>
-                        <td>{row.code}</td>
+                        <td>{row.specification}</td>
                         <td>{row.grade}</td>
                         <td>{row.before ?? 'Unreported'}</td>
                         <td>{row.after}</td>

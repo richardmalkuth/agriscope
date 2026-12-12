@@ -6,107 +6,83 @@ use App\Models\Organization;
 use Illuminate\Console\Command;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Validator;
-use Illuminate\Validation\Rule;
 
 class ImportProductCatalog extends Command
 {
-    protected $signature = 'catalog:import {file : Path to the reviewed catalog CSV} {--organization= : Target organization ID} {--apply : Save validated items}';
+    protected $signature = 'catalog:import {file : Reviewed CSV of brand, pack type, packs per box, consignee and market} {--organization= : Target organization ID} {--apply : Save validated assignments}';
 
-    protected $description = 'Validate a reviewed product catalog or apply it to one organization';
+    protected $description = 'Validate or load a private Class A, 13 kg inspection catalog';
 
     public function handle(): int
     {
         $path = $this->argument('file');
         if (! is_file($path) || ! is_readable($path) || ($file = fopen($path, 'rb')) === false) {
-            $this->error('Supply a readable local CSV file.');
+            $this->error('Supply a readable catalog CSV.');
 
             return self::FAILURE;
         }
-
+        $headers = ['brand', 'pack_type', 'packs_per_box', 'consignee', 'market'];
+        $rows = [];
         try {
-            $header = fgetcsv($file, escape: '');
-            if ($header !== false) {
-                $header[0] = preg_replace('/^\xEF\xBB\xBF/', '', $header[0] ?? '');
-            }
-            if ($header !== ['Item No', 'Source descriptions', 'Pack type', 'Packs per box', 'Review note', 'Grade']) {
-                $this->error('The header must match the reviewed catalog CSV.');
+            if (fgetcsv($file, escape: '') !== $headers) {
+                $this->error('Expected columns: '.implode(', ', $headers));
 
                 return self::FAILURE;
             }
-
-            $items = [];
-            $row = 1;
-            $invalid = false;
+            $number = 1;
             while (($values = fgetcsv($file, escape: '')) !== false) {
-                $row++;
+                $number++;
                 if ($values === [null]) {
                     continue;
                 }
-                if (count($values) !== 6) {
-                    $this->error("Row {$row}: expected six columns.");
-                    $invalid = true;
+                if (count($values) !== count($headers)) {
+                    $this->error("Expected five columns in row {$number}.");
 
-                    continue;
+                    return self::FAILURE;
                 }
-                [$code, $description, $type, $count, $note, $grade] = array_map(static fn (?string $value): string => trim($value ?? ''), $values);
-                $item = [
-                    'code' => $code,
-                    'description' => $description,
-                    'grade' => $grade === '' ? 'A' : $grade,
-                    'pack_type' => $type,
-                    'packs_per_box' => in_array(strtolower($count), ['', 'null'], true) ? null : $count,
-                ];
-                $validator = Validator::make($item, [
-                    'code' => ['required', 'string', 'max:255'],
-                    'description' => ['required', 'string', 'max:255'],
-                    'grade' => [Rule::in(['A', 'B'])],
-                    'pack_type' => ['required', Rule::in(['HP', 'CP'])],
-                    'packs_per_box' => ['nullable', 'integer', 'between:1,2147483647'],
-                ]);
-                if ($validator->fails() || $note !== '' || isset($items[$code])) {
-                    $fields = $validator->errors()->keys();
-                    if ($note !== '') {
-                        $fields[] = 'unresolved review note';
-                    }
-                    if (isset($items[$code])) {
-                        $fields[] = 'duplicate item number';
-                    }
-                    $this->error("Row {$row}: ".implode(', ', $fields));
-                    $invalid = true;
+                $row = array_combine($headers, array_map(static fn (?string $value): string => trim($value ?? ''), $values));
+                if (Validator::make($row, ['brand' => 'required|string|max:255', 'pack_type' => 'required|in:HP,CP', 'packs_per_box' => 'required|integer|min:1|max:2147483647', 'consignee' => 'required|string|max:255', 'market' => 'required|string|max:255'])->fails()) {
+                    $this->error("Invalid catalog row {$number}.");
 
-                    continue;
+                    return self::FAILURE;
                 }
-                $items[$code] = $item;
+                $rows[] = $row;
             }
-            if (! feof($file) || $items === [] || $invalid) {
-                $this->error('Catalog validation failed. No items saved.');
+            if (! $rows || ! feof($file)) {
+                $this->error('No complete catalog was read.');
 
                 return self::FAILURE;
             }
         } finally {
             fclose($file);
         }
-
         if (! $this->option('apply')) {
-            $this->info(count($items).' items validated. Dry run only.');
+            $this->info(count($rows).' rows validated.');
 
             return self::SUCCESS;
         }
-
         $id = $this->option('organization');
-        $organization = is_string($id) && ctype_digit($id) ? Organization::find($id) : null;
-        if (! $organization) {
-            $this->error('Applying a catalog requires a valid --organization ID.');
+        $org = is_string($id) && ctype_digit($id) ? Organization::find($id) : null;
+        if (! $org) {
+            $this->error('Select a valid organization.');
 
             return self::FAILURE;
         }
-
-        DB::transaction(function () use ($organization, $items) {
-            foreach ($items as $item) {
-                $organization->productSpecifications()->updateOrCreate(['code' => $item['code']], $item);
+        DB::transaction(function () use ($org, $rows): void {
+            Organization::whereKey($org->id)->lockForUpdate()->firstOrFail();
+            foreach ($rows as $row) {
+                $item = $org->productSpecifications()->firstOrCreate(['brand' => $row['brand'], 'pack_type' => $row['pack_type'], 'packs_per_box' => (int) $row['packs_per_box'], 'grade' => 'A', 'nominal_box_weight_kg' => 13]);
+                $customers = $org->customers()->withTrashed()->where('name', $row['consignee'])->get();
+                if ($customers->count() > 1 || $customers->first()?->trashed()) {
+                    throw new \RuntimeException('Resolve the ambiguous or archived consignee before importing.');
+                }
+                $customer = $customers->first() ?? $org->customers()->create(['name' => $row['consignee']]);
+                $market = ['organization_id' => $org->id, 'name' => $row['market']];
+                DB::table('markets')->insertOrIgnore($market);
+                DB::table('customer_product_specifications')->insertOrIgnore(['organization_id' => $org->id, 'product_specification_id' => $item->id, 'customer_id' => $customer->id, 'market_id' => DB::table('markets')->where($market)->soleValue('id')]);
             }
         });
-        $this->info(count($items).' items applied.');
+        $this->info(count($rows).' rows applied.');
 
         return self::SUCCESS;
     }

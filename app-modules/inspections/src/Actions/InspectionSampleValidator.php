@@ -3,7 +3,6 @@
 namespace Modules\Inspections\Actions;
 
 use DateTimeImmutable;
-use DateTimeInterface;
 
 final class InspectionSampleValidator
 {
@@ -31,16 +30,6 @@ final class InspectionSampleValidator
         $error = static function (string $field, string $reason) use (&$errors, $row): void {
             $errors[] = compact('row', 'field', 'reason');
         };
-        $date = $cells[1] ?? null;
-        if (! $date instanceof DateTimeInterface) {
-            $text = trim((string) $date);
-            $parsed = DateTimeImmutable::createFromFormat('!Y-m-d', $text);
-            $date = $parsed && $parsed->format('Y-m-d') === $text ? $parsed : null;
-        }
-        if (! $date || (int) $date->format('o') !== $year || (int) $date->format('W') !== $week) {
-            $error('Date', "Enter a date within ISO week {$week} of {$year}.");
-        }
-
         $box = trim((string) ($cells[2] ?? ''));
         if (! preg_match('/^[0-9]{10}[A-Za-z0-9-]?$/D', $box)) {
             $error('Boxcode', 'Enter the ten box-code digits, including the leading zero for time blocks 04–09.');
@@ -51,6 +40,13 @@ final class InspectionSampleValidator
             }
             if (! checkdate((int) substr($box, 5, 2), (int) substr($box, 7, 2), $packingYear)) {
                 $error('Boxcode', "Digits 6–9 must give a valid packing month and day (MMDD) in {$packingYear}.");
+            } else {
+                $date = (new DateTimeImmutable)->setDate($packingYear, (int) substr($box, 5, 2), (int) substr($box, 7, 2));
+                if ((int) $date->format('o') !== $year || (int) $date->format('W') !== $week) {
+                    $error('Date', "The box packing date must fall within ISO week {$week} of {$year}.");
+                } elseif (($cells[1] ?? '') !== '' && $cells[1] !== $date->format('Y-m-d')) {
+                    $error('Date', 'The inspection date must match the packing date encoded on the box.');
+                }
             }
             if ($box[9] < '1' || $box[9] > '7') {
                 $error('Daycode', 'Boxcode digit 10 must be 1 (Monday) through 7 (Sunday).');
@@ -66,7 +62,7 @@ final class InspectionSampleValidator
             }
         }
 
-        if (! is_numeric($cells[11] ?? null) || (float) $cells[11] <= 0) {
+        if (! is_numeric($cells[11] ?? null) || ! is_finite((float) $cells[11]) || (float) $cells[11] <= 0) {
             $error('Box Weight', 'Enter a positive weight in kilograms.');
         }
         $sampledHands = 0;
@@ -83,7 +79,7 @@ final class InspectionSampleValidator
                 $error("Hand {$hand} · weight", 'Enter a positive numeric hand weight.');
             }
             $fingers = $cells[$start + 3] ?? null;
-            if (! ctype_digit((string) $fingers) || (int) $fingers < 1) {
+            if (! ctype_digit((string) $fingers) || (int) $fingers < 1 || (float) $fingers > 2147483647) {
                 $error("Hand {$hand} · fingers", 'Enter the number of fingers in this hand as a positive whole number.');
             }
             for ($slot = 0; $slot < 5; $slot++) {

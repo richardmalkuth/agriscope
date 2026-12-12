@@ -31,7 +31,7 @@ Planned work:
 - Make the private S3-compatible storage provider configurable per deployment. Configure queue workers and the scheduler. Use Laravel Horizon for Redis queue monitoring and restrict access to authorized platform operators.
 - Preserve and harden Fortify registration, email verification, password recovery, and two-factor authentication.
 - Set up `internachi/modular` for local workflow packages, include module tests in CI, and add backend checks for each organization’s enabled workflows.
-- Add immediate anonymous read-only demo exploration, automatic verified Demo Viewer access, invitations, and auditable organization access requests.
+- Provide verified registration into AgriScope Demo as an Operations Coordinator, invitations, and auditable organization access requests.
 - Restrict initial entry to administrator-issued invitations addressed to verified recipients. Members describe needed access changes inside their active organization.
 - Add organizations, memberships, tenant settings, and audit history. Retain audit events for one year from the event date. Configure Spatie Laravel Permission 8.x with teams enabled and `organization_id` as the team key before running the package migrations.
 - Establish active-organization resolution, tenant context propagation, scoped route binding, policy conventions, cache/object-key conventions, and explicit system administration permissions.

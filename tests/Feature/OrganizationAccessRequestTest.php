@@ -106,8 +106,8 @@ test('a change request cannot restore revoked membership', function () {
     expect($this->applicant->organizations()->exists())->toBeFalse();
 });
 
-test('visitors can explore the curated demo without an account or tenant directory', function () {
-    $this->get(route('demo'))->assertInertia(fn (AssertableInertia $page) => $page->component('demo')->missing('organizations')->missing('roles'));
+test('guests must sign in to explore the application', function () {
+    $this->get('/demo')->assertNotFound();
     $this->assertGuest();
     $this->get(route('access-requests.index'))->assertRedirect(route('login'));
 });

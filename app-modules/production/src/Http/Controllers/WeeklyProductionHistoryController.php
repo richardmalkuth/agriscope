@@ -56,9 +56,9 @@ class WeeklyProductionHistoryController
 
         $total = (clone $query)->selectRaw('cast(sum(r.produced_boxes) as text) as boxes')->value('boxes');
         $rows = $query->select('r.id', 'r.iso_week', 'r.grade', 'f.name as farm', 'f.code as farm_code',
-            's.code as item', 's.description as specification')
+            's.brand')->selectRaw("s.pack_type || ' ' || s.packs_per_box || ' / ' || cast(s.nominal_box_weight_kg as text) || ' kg' as pack")
             ->selectRaw('cast(r.produced_boxes as text) as produced_boxes, cast(sum(r.produced_boxes) over (partition by r.farm_id, r.iso_week) as text) as farm_week_boxes')
-            ->orderByDesc('r.iso_week')->orderBy('f.name')->orderBy('f.id')->orderBy('s.code')->orderBy('r.grade')
+            ->orderByDesc('r.iso_week')->orderBy('f.name')->orderBy('f.id')->orderBy('s.brand')->orderBy('r.grade')
             ->simplePaginate(25)->withQueryString();
 
         return Inertia::render('weekly-production-history', [

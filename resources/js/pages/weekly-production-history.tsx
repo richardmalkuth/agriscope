@@ -19,8 +19,8 @@ type Row = {
     iso_week: number;
     farm: string;
     farm_code: string;
-    item: string;
-    specification: string;
+    brand: string;
+    pack: string;
     grade: string;
     produced_boxes: Quantity;
     farm_week_boxes: Quantity;
@@ -164,8 +164,8 @@ export default function WeeklyProductionHistory({
                 columns={[
                     'ISO week',
                     'Farm',
-                    'Item',
-                    'Product specification',
+                    'Brand',
+                    'Pack',
                     'Grade',
                     'Produced boxes',
                     'Farm weekly total',
@@ -182,8 +182,8 @@ export default function WeeklyProductionHistory({
                         <td>
                             {row.farm_code} · {row.farm}
                         </td>
-                        <td>{row.item}</td>
-                        <td>{row.specification}</td>
+                        <td>{row.brand}</td>
+                        <td>{row.pack}</td>
                         <td>{row.grade}</td>
                         <td>{boxes(row.produced_boxes)}</td>
                         <td>{boxes(row.farm_week_boxes)}</td>

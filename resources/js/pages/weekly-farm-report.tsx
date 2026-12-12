@@ -18,8 +18,9 @@ type Report = {
     end: string;
     total: string | null;
     rows: {
-        code: string;
-        description: string;
+        brand: string;
+        id: number;
+        pack: string;
         grade: string;
         boxes: string | null;
     }[];
@@ -141,12 +142,7 @@ export default function WeeklyFarmReport({
                     />
                     <DirectoryTable
                         label="Weekly farm production"
-                        columns={[
-                            'Item code',
-                            'Product specification',
-                            'Grade',
-                            'Produced boxes',
-                        ]}
+                        columns={['Brand', 'Pack', 'Grade', 'Produced boxes']}
                         empty={
                             report.rows.length
                                 ? undefined
@@ -154,9 +150,9 @@ export default function WeeklyFarmReport({
                         }
                     >
                         {report.rows.map((row) => (
-                            <tr key={JSON.stringify([row.code, row.grade])}>
-                                <td>{row.code}</td>
-                                <td>{row.description}</td>
+                            <tr key={JSON.stringify([row.id, row.grade])}>
+                                <td>{row.brand}</td>
+                                <td>{row.pack}</td>
                                 <td>{row.grade}</td>
                                 <td>{boxes(row.boxes)}</td>
                             </tr>

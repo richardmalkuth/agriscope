@@ -2,7 +2,9 @@
 
 namespace Modules\Inspections\Actions;
 
+use App\Actions\InspectionCatalog;
 use App\Models\Organization;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\ValidationException;
 
 final class PreviewInspectionWorkbook
@@ -11,22 +13,69 @@ final class PreviewInspectionWorkbook
 
     public function __construct(private InspectionWorkbookReader $reader, private InspectionSampleValidator $validator) {}
 
-    /** @return array{ready:bool,samples:int,errors:list<array{row:int,field:string,reason:string}>,unknownCode:bool} */
+    /** @return array{ready:bool,samples:int,errors:list<array{row:int,field:string,reason:string,submissionId?:int}>,unknownCode:bool,boxes:list<array<string,mixed>>} */
     public function handle(string $path, Organization $organization, int $year, int $week): array
     {
         $packingYear = (int) now()->format('Y');
-        $farms = $organization->operationalSites()->withTrashed()->whereRelation('type', 'name', 'Farm')->get(['code', 'box_farm_code', 'archived_at']);
+        $farms = $organization->operationalSites()->withTrashed()->whereRelation('type', 'name', 'Farm')->with('grower:id,name')->get(['id', 'grower_id', 'name', 'code', 'box_farm_code', 'archived_at']);
         $catalog = [];
         foreach ($farms as $farm) {
             $code = $farm->box_farm_code ?? $farm->code;
             $catalog[$code] = ($catalog[$code] ?? 0) + (int) ! $farm->trashed();
         }
+
+        $result = $this->validateFile($path, $year, $week, $packingYear, $catalog, $organization->isPublicDemo() ? InspectionDemoWorkbook::LAST_ROW : null);
+        $options = InspectionCatalog::options($organization);
+        $byCode = $farms->reject(fn ($farm) => $farm->trashed())->keyBy(fn ($farm) => $farm->box_farm_code ?? $farm->code);
+        $existing = DB::table('inspection_boxes')->where('organization_id', $organization->id)
+            ->whereIn('box_code', array_column($result['boxes'], 'code'))->pluck('submission_id', 'box_code');
+        foreach ($result['boxes'] as &$box) {
+            $option = $options[$box['selection']] ?? null;
+            if ($option === null) {
+                $result['errors'][] = ['row' => $box['row'], 'field' => 'Product selection', 'reason' => 'Choose an enabled Class A product, consignee and market from this organization’s current template.'];
+            } else {
+                $box['customer_product_specification_id'] = $option['id'];
+                foreach (['brand', 'hand_code', 'consignee', 'market'] as $field) {
+                    $box[$field] = $option[$field];
+                }
+            }
+            $farm = $byCode->get($box['farm_code']);
+            $box['farm_id'] = $farm->id;
+            $box['farm'] = $farm->name;
+            $box['grower'] = $farm->grower?->name;
+            if ($existing->has($box['code'])) {
+                $result['errors'][] = ['row' => $box['row'], 'field' => 'Boxcode', 'reason' => "Box {$box['code']} was already inspected in this organization.", 'submissionId' => $existing->get($box['code'])];
+            }
+        }
+        $result['ready'] = $result['ready'] && ! $result['errors'];
+
+        return $result;
+    }
+
+    /**
+     * @param  array<int|string,int>  $catalog
+     * @return array{ready:bool,samples:int,errors:list<array{row:int,field:string,reason:string,submissionId?:int}>,unknownCode:bool,boxes:list<array<string,mixed>>}
+     */
+    public function validateFile(string $path, int $year, int $week, int $packingYear, array $catalog, ?int $lastInputRow = null): array
+    {
         $errors = [];
         $samples = 0;
         $unknownCode = false;
         $headers = $this->templateHeaders();
         $seenSamples = [];
+        $boxes = [];
         foreach ($this->reader->rows($path) as $number => $cells) {
+            if ($number === 1 && ($cells[1] ?? null) === 'Packing year' && ($cells[2] ?? null) !== (string) $packingYear) {
+                throw ValidationException::withMessages(['workbook' => "Download a fresh inspection template for packing year {$packingYear}."]);
+            }
+            if ($number === 2) {
+                if (($cells[3] ?? null) === 'PH Code') {
+                    $cells[3] = 'Phcode';
+                }
+                if (($cells[11] ?? null) === 'Box Wgt. (kg.)') {
+                    $cells[11] = 'Box Weight';
+                }
+            }
             if ($number < 5) {
                 if (isset($headers[$number]) && array_filter($cells, static fn ($value): bool => $value !== null && $value !== '') !== $headers[$number]) {
                     $this->invalidLayout();
@@ -34,8 +83,13 @@ final class PreviewInspectionWorkbook
 
                 continue;
             }
+            if ($lastInputRow !== null && $number > $lastInputRow && array_filter($cells, static fn ($value): bool => $value !== null && $value !== '')) {
+                $errors[] = ['row' => $number, 'field' => 'Layout', 'reason' => "Demo samples must be entered in rows 5–{$lastInputRow}."];
+
+                continue;
+            }
             foreach ($cells as $index => $value) {
-                if (in_array($index, [3, 4, 6, 7, 8, 9, 10], true) || ($index >= 20 && $index < 196 && ($index - 20) % InspectionSampleValidator::HAND_WIDTH === 0)) {
+                if (($index === 1 && $value === '[formula]') || in_array($index, [3, 4, 6, 7, 8, 9, 10, 12, 13, 14, 15], true) || ($index >= 20 && $index < 196 && ($index - 20) % InspectionSampleValidator::HAND_WIDTH === 0)) {
                     $cells[$index] = null;
                 }
             }
@@ -46,21 +100,26 @@ final class PreviewInspectionWorkbook
             if (array_filter(array_slice($cells, 197), static fn ($value): bool => $value !== null && $value !== '')) {
                 $errors[] = ['row' => $number, 'field' => 'Layout', 'reason' => 'Sample data extends beyond the template columns.'];
             }
-            $fingerprint = hash('sha256', serialize(array_filter($cells, static fn ($value): bool => $value !== null && $value !== '')));
-            $seenSamples[$fingerprint][] = $number;
+            $code = strtoupper(trim((string) ($cells[2] ?? '')));
+            if ($code !== '') {
+                $seenSamples[$code][] = $number;
+            }
             foreach ($cells as $index => $value) {
                 if ($value === '[formula]') {
                     $errors[] = ['row' => $number, 'field' => 'Input column '.($index + 1), 'reason' => 'Enter a value in this input cell. Only calculated columns may contain formulas.'];
                 }
             }
             $row = $this->validator->validate($cells, $number, $year, $week, $packingYear, $catalog);
+            if (! $row['errors']) {
+                $boxes[] = $this->sample($cells, $number, $code, $packingYear);
+            }
             array_push($errors, ...$row['errors']);
             $unknownCode = $unknownCode || $row['unknownCode'];
         }
-        foreach ($seenSamples as $rows) {
+        foreach ($seenSamples as $boxCode => $rows) {
             if (count($rows) > 1) {
                 foreach ($rows as $number) {
-                    $errors[] = ['row' => $number, 'field' => 'Sample', 'reason' => 'Identical sampled box entries in '.count($rows).' rows, starting at row '.$rows[0].'.'];
+                    $errors[] = ['row' => $number, 'field' => 'Sample', 'reason' => "Box {$boxCode} appears in rows ".implode(', ', $rows).'.'];
                 }
             }
         }
@@ -68,13 +127,52 @@ final class PreviewInspectionWorkbook
             $errors[] = ['row' => 0, 'field' => 'Workbook', 'reason' => 'Enter at least one sampled box in the inspection template.'];
         }
 
-        return ['ready' => $samples > 0 && ! $errors, 'samples' => $samples, 'errors' => $errors, 'unknownCode' => $unknownCode];
+        return ['ready' => $samples > 0 && ! $errors, 'samples' => $samples, 'errors' => $errors, 'unknownCode' => $unknownCode, 'boxes' => $boxes];
+    }
+
+    /** @param array<int, string|null> $cells
+     * @return array<string,mixed>
+     */
+    private function sample(array $cells, int $row, string $code, int $year): array
+    {
+        $hands = [];
+        $defects = [];
+        $fingers = 0;
+        for ($hand = 0; $hand < InspectionSampleValidator::HAND_COUNT; $hand++) {
+            $start = 16 + $hand * InspectionSampleValidator::HAND_WIDTH;
+            if (empty($cells[$start + 3])) {
+                continue;
+            }
+            $count = (int) $cells[$start + 3];
+            $fingers += $count;
+            $entries = [];
+            for ($slot = 0; $slot < 5; $slot++) {
+                $index = $start + 5 + 2 * $slot;
+                if (empty($cells[$index])) {
+                    continue;
+                }
+                $raw = strtoupper($cells[$index]);
+                $defect = ['MUF' => 'MF', 'BNZ' => 'BZ'][$raw] ?? $raw;
+                $quantity = (int) $cells[$index + 1];
+                $entries[] = ['code' => $defect, 'count' => $quantity];
+                $defects[$defect] = ($defects[$defect] ?? 0) + $quantity;
+            }
+            $hands[] = ['number' => $hand + 1, 'weight' => $cells[$start] ?? null, 'calibration' => $cells[$start + 1] ?? null,
+                'length' => $cells[$start + 2] ?? null, 'fingers' => $count, 'defects' => $entries];
+        }
+        $occurrences = array_sum($defects);
+
+        return ['selection' => $cells[0] ?? '', 'row' => $row, 'code' => $code, 'date' => sprintf('%04d-%s-%s', $year, substr($code, 5, 2), substr($code, 7, 2)),
+            'farm_code' => substr($code, 2, 3), 'weight' => $cells[11], 'hands' => $hands, 'defects' => $defects,
+            'occurrences' => $occurrences, 'score' => ($fingers - $occurrences) / $fingers * 100,
+            'packer' => $cells[5] ?? null, 'hand_code' => $cells[12] ?? null, 'brand' => $cells[13] ?? null,
+            'consignee' => $cells[14] ?? null, 'market' => $cells[15] ?? null, 'remarks' => $cells[196] ?? null];
     }
 
     /** @return array<int,array<int,string>> */
     private function templateHeaders(): array
     {
-        $headers = [2 => array_combine(range(1, 15), self::HEADERS), 3 => [], 4 => []];
+        $headers = [2 => [0 => 'Product selection'] + array_combine(range(1, 15), self::HEADERS), 3 => [], 4 => []];
         for ($hand = 0; $hand < InspectionSampleValidator::HAND_COUNT; $hand++) {
             $start = 16 + $hand * InspectionSampleValidator::HAND_WIDTH;
             $headers[2][$start] = 'HAND '.($hand + 1);

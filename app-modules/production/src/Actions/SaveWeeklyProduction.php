@@ -7,7 +7,7 @@ use Illuminate\Database\Query\Builder;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\ValidationException;
 
-/** @phpstan-type Change array{id:int, code:string, grade:string, before:?string, after:string} */
+/** @phpstan-type Change array{id:int, specification:string, grade:string, before:?string, after:string} */
 final class SaveWeeklyProduction
 {
     /** @param array<int, string> $quantities
@@ -34,7 +34,7 @@ final class SaveWeeklyProduction
             $before = $current[$item->id][$item->grade] ?? null;
             $after = $quantities[$item->id];
             if ($before !== $after) {
-                $changes[] = ['id' => $item->id, 'code' => $item->code, 'grade' => $item->grade, 'before' => $before, 'after' => $after];
+                $changes[] = ['id' => $item->id, 'specification' => sprintf('%s · %s %d · %s kg', $item->brand, $item->pack_type, $item->packs_per_box, (float) $item->nominal_box_weight_kg), 'grade' => $item->grade, 'before' => $before, 'after' => $after];
             }
         }
 

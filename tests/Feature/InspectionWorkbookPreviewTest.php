@@ -1,12 +1,16 @@
 <?php
 
 use App\Actions\ConfigureOrganizationRoles;
+use App\Actions\InspectionCatalog;
 use App\Models\OperationalSite;
 use App\Models\OperationalSiteType;
 use App\Models\Organization;
+use App\Models\ProductSpecification;
 use App\Models\User;
 use Illuminate\Http\UploadedFile;
+use Illuminate\Support\Facades\DB;
 use Inertia\Testing\AssertableInertia;
+use PhpOffice\PhpSpreadsheet\Calculation\Calculation;
 use PhpOffice\PhpSpreadsheet\Cell\Coordinate;
 use PhpOffice\PhpSpreadsheet\Cell\DataType;
 use PhpOffice\PhpSpreadsheet\IOFactory;
@@ -22,7 +26,7 @@ function inspectionWorkbook(array $samples, bool $extraSheet = false): UploadedF
         $book->createSheet();
     }
     $headers = ['Date', 'Boxcode', 'Phcode', 'Grower Name', 'Packer Code', 'Time Code', 'Day Code', 'Total no. of Fingers', 'No. of Fingers with Defects', 'Score', 'Box Weight', 'Hand Code', 'Brand', 'Consignee', 'Market'];
-    $rows = [2 => array_combine(range('B', 'P'), $headers), 3 => [], 4 => []];
+    $rows = [2 => ['A' => 'Product selection'] + array_combine(range('B', 'P'), $headers), 3 => [], 4 => []];
     for ($hand = 0; $hand < 12; $hand++) {
         $start = 17 + 15 * $hand;
         $rows[2][Coordinate::stringFromColumnIndex($start)] = 'HAND '.($hand + 1);
@@ -63,6 +67,16 @@ function inspectionFarm(Organization $org, string $code): OperationalSite
 }
 
 beforeEach(function () {
+    $this->workbookMemoryLimit = ini_set('memory_limit', '256M');
+});
+
+afterEach(function () {
+    gc_collect_cycles();
+    ini_set('memory_limit', $this->workbookMemoryLimit);
+});
+
+beforeEach(function () {
+    $this->travelTo(new DateTimeImmutable('2027-01-03 12:00:00'));
     $this->org = Organization::factory()->create(['enabled_workflows' => ['inspection']]);
     $this->admin = User::factory()->create();
     app(ConfigureOrganizationRoles::class)->handle($this->org, $this->admin);
@@ -70,7 +84,11 @@ beforeEach(function () {
     $this->actingAs($this->admin)->put(route('organizations.activate', $this->org));
     $this->url = route('inspection-upload.preview', $this->org);
     $this->selection = ['year' => 2026, 'week' => 53];
-    $this->sample = ['B' => '2027-01-03', 'C' => '0400701037', 'L' => '12.5', 'T' => '15', 'V' => 'UW', 'W' => '15'];
+    $item = ProductSpecification::factory()->for($this->org)->create(['grade' => 'A']);
+    $customer = $this->org->customers()->create(['name' => 'Demo consignee']);
+    $market = DB::table('markets')->insertGetId(['organization_id' => $this->org->id, 'name' => 'Demo market']);
+    DB::table('customer_product_specifications')->insert(['organization_id' => $this->org->id, 'product_specification_id' => $item->id, 'customer_id' => $customer->id, 'market_id' => $market]);
+    $this->sample = ['A' => array_key_first(InspectionCatalog::options($this->org)), 'B' => '2027-01-03', 'C' => '0400701037', 'L' => '12.5', 'T' => '15', 'V' => 'UW', 'W' => '15'];
 });
 
 test('a clean inspection workbook previews and a single unknown code rejects all samples', function () {
@@ -160,8 +178,8 @@ test('invalid time block packing date and weekday each identify the bad box row'
 
 test('packing dates use the calendar year at upload independently of the reporting week', function (string $uploadedAt, bool $valid) {
     $this->travelTo(new DateTimeImmutable($uploadedAt));
-    $sample = array_replace($this->sample, ['C' => '0400702292']);
-    $response = $this->postJson($this->url, $this->selection + ['workbook' => inspectionWorkbook([5 => $sample])])
+    $sample = array_replace($this->sample, ['B' => '', 'C' => '0400702292']);
+    $response = $this->postJson($this->url, ['year' => 2028, 'week' => 9, 'workbook' => inspectionWorkbook([5 => $sample])])
         ->assertOk()->assertJsonPath('ready', $valid);
     if (! $valid) {
         $response->assertJsonPath('errors.0.reason', fn ($reason) => str_contains($reason, '2027'));
@@ -196,6 +214,39 @@ test('an inspection box resolves to the parent farm when several sub-farms share
         ->assertOk()->assertJsonPath('ready', true)->assertJsonPath('samples', 1);
 });
 
+test('uploaders can revisit rejected rows and corrected previews only in their own history', function () {
+    $bad = array_replace($this->sample, ['C' => '1109901037']);
+    $rejected = $this->postJson($this->url, $this->selection + ['workbook' => inspectionWorkbook([8 => $bad])])
+        ->assertOk()->json('previewId');
+    $clean = $this->postJson($this->url, $this->selection + ['workbook' => inspectionWorkbook([5 => $this->sample])])
+        ->assertOk()->json('previewId');
+    $history = route('inspection-upload.history', $this->org);
+    $detail = route('inspection-upload.detail', [$this->org, $rejected]);
+    $this->get($history)->assertInertia(fn (AssertableInertia $page) => $page->has('rows.data', 2)->where('rows.data.0.id', $clean));
+    $this->get($detail)->assertInertia(fn (AssertableInertia $page) => $page
+        ->where('preview.samples', 1)->where('preview.errors.0.row', 8)->where('preview.errors.0.field', 'Phcode'));
+    $foreign = Organization::factory()->create(['enabled_workflows' => ['inspection']]);
+    app(ConfigureOrganizationRoles::class)->handle($foreign, $this->admin);
+    $this->put(route('organizations.activate', $foreign));
+    $this->get($detail)->assertNotFound();
+    $this->get(route('inspection-upload.detail', [$foreign, $rejected]))->assertNotFound();
+    $other = User::factory()->create();
+    app(ConfigureOrganizationRoles::class)->handle($this->org, $other);
+    $this->actingAs($other)->put(route('organizations.activate', $this->org));
+    $this->get($history)->assertInertia(fn (AssertableInertia $page) => $page->has('rows.data', 0));
+    $this->get($detail)->assertNotFound();
+});
+
+test('file-level inspection rejections are retained for ninety days', function () {
+    $this->postJson($this->url, $this->selection + ['workbook' => inspectionWorkbook([], true)])->assertUnprocessable();
+    $url = route('inspection-upload.history', $this->org);
+    $this->get($url)->assertInertia(fn (AssertableInertia $page) => $page->has('rows.data', 1)->where('rows.data.0.samples', 0));
+    $this->travel(91)->days();
+    $this->get($url)->assertInertia(fn (AssertableInertia $page) => $page->has('rows.data', 0));
+    $this->artisan('inspection-previews:prune')->assertSuccessful();
+    $this->assertDatabaseCount('inspection_previews', 0);
+});
+
 test('the downloadable v2 template looks up growers by text code and previews only the inspection sheet', function () {
     // The round trip opens and writes the styled workbook twice in one PHP process.
     $previousLimit = ini_set('memory_limit', '256M');
@@ -205,7 +256,10 @@ test('the downloadable v2 template looks up growers by text code and previews on
         $archived = inspectionFarm($this->org, '009');
         $archived->delete();
         $this->get(route('inspection-upload.template', $foreign))->assertNotFound();
-        $response = $this->get(route('inspection-upload.template', $this->org))->assertDownload('pre-departure-inspection-v2.xlsx');
+        $response = $this->get(route('inspection-upload.template', $this->org))->assertDownload();
+        $disposition = $response->headers->get('Content-Disposition');
+        expect($disposition)->toMatch('/filename=pre-departure-inspection-v2_2027-01-03_12-00-00Z_[0-9a-f]{16}\.xlsx$/');
+        expect($this->get(route('inspection-upload.template', $this->org))->assertDownload()->headers->get('Content-Disposition'))->not->toBe($disposition);
         $file = UploadedFile::fake()->create('template.xlsx');
         file_put_contents($file->getPathname(), $response->streamedContent());
         $book = IOFactory::load($file->getPathname());
@@ -213,16 +267,89 @@ test('the downloadable v2 template looks up growers by text code and previews on
             ->and($book->getSheet(1)->rangeToArray('A2:B2')[0])->toBe(['007', $this->farm->grower->name])
             ->and($book->getSheet(1)->getHighestDataRow())->toBe(2);
         $sheet = $book->getSheet(0);
-        foreach ($this->sample as $column => $value) {
+        expect($sheet->getCell('B5')->getCalculatedValue())->toBe('');
+        foreach (array_diff_key($this->sample, ['B' => true]) as $column => $value) {
             $sheet->setCellValueExplicit($column.'5', $value, DataType::TYPE_STRING);
         }
+        Calculation::getInstance($book)->clearCalculationCache();
+        expect($sheet->getCell('B5')->getFormattedValue())->toBe('2027-01-03');
         expect($sheet->getCell('E5')->getCalculatedValue())->toBe($this->farm->grower->name);
+        expect($sheet->getCell('O5')->getCalculatedValue())->toBe('Demo consignee')
+            ->and($sheet->getCell('P5')->getCalculatedValue())->toBe('Demo market')
+            ->and($sheet->getCell('M5')->getFormattedValue())->toBe('6');
         (new Xlsx($book))->setPreCalculateFormulas(false)->save($file->getPathname());
         $book->disconnectWorksheets();
         $this->postJson($this->url, $this->selection + ['workbook' => $file])
             ->assertOk()->assertJsonPath('errors', [])->assertJsonPath('ready', true)->assertJsonPath('samples', 1);
+        $this->travelTo(new DateTimeImmutable('2028-01-01'));
+        $this->postJson($this->url, $this->selection + ['workbook' => $file])->assertUnprocessable()
+            ->assertJsonValidationErrors('workbook');
     } finally {
+        unset($sheet, $book, $response);
         gc_collect_cycles();
         ini_set('memory_limit', $previousLimit);
     }
+});
+
+test('confirmation is private until saved, final, tenant scoped and atomic across conflicting previews', function () {
+    $rows = [5 => $this->sample, 6 => array_replace($this->sample, ['C' => '0500701037', 'V' => '', 'W' => '', 'T' => 30])];
+    $upload = fn (array $rows) => $this->postJson($this->url, $this->selection + ['workbook' => inspectionWorkbook($rows)])->assertOk();
+    $upload([5 => $rows[5], 6 => array_replace($rows[5], ['L' => '19'])])->assertJsonPath('ready', false);
+    $first = $upload($rows)->assertJsonPath('ready', true)->json('previewId');
+    $other = User::factory()->create();
+    app(ConfigureOrganizationRoles::class)->handle($this->org, $other);
+    $this->actingAs($other)->put(route('organizations.activate', $this->org));
+    $this->post(route('inspection-upload.confirm', [$this->org, $first]))->assertNotFound();
+    $late = $upload([5 => $rows[5], 6 => array_replace($rows[6], ['C' => '0600701037'])])->json('previewId');
+    $this->actingAs($this->admin);
+    $confirm = route('inspection-upload.confirm', [$this->org, $first]);
+    $this->post($confirm)->assertRedirect();
+    $saved = DB::table('inspection_submissions')->sole()->id;
+    $this->post($confirm)->assertRedirect(route('inspection-upload.submission', [$this->org, $saved]));
+    $this->actingAs($other);
+    $this->post(route('inspection-upload.confirm', [$this->org, $late]))->assertSessionHasErrors('confirmation');
+    $this->assertDatabaseCount('inspection_boxes', 2);
+    $upload($rows)->assertJsonPath('ready', false)->assertJsonCount(2, 'errors');
+    $this->get(route('inspection-upload.submission', [$this->org, $saved]))->assertInertia(fn (AssertableInertia $p) => $p->has('boxes', 2));
+    $this->get(route('dashboard'))->assertInertia(fn (AssertableInertia $p) => $p->where('inspectionMetrics.score', 50)->where('inspectionMetrics.defects.0.code', 'UW'));
+    $report = route('inspection-upload.report', $this->org);
+    $this->get($report.'?week=all&farm=007')->assertInertia(fn (AssertableInertia $p) => $p->where('report.rows.0.boxes', 2)->where('report.rows.0.affected', 1)->where('report.rows.0.occurrences', 15)->has('report.boxes.data', 2));
+    $this->get($report.'?week=2026-W01')->assertInertia(fn (AssertableInertia $p) => $p->where('report.score', null));
+    $foreign = Organization::factory()->create(['enabled_workflows' => ['inspection']]);
+    app(ConfigureOrganizationRoles::class)->handle($foreign, $other);
+    $this->put(route('organizations.activate', $foreign));
+    $this->get(route('inspection-upload.submission', [$foreign, $saved]))->assertNotFound();
+    $this->get(route('inspection-upload.report', $foreign))->assertInertia(fn (AssertableInertia $p) => $p->where('report.score', null)->has('report.rows', 0));
+});
+
+test('the demo example downloads with three uploadable boxes and is unavailable in live organizations', function () {
+    $url = route('inspection-upload.sample', $this->org).'?year=2026&week=53';
+    $this->get($url)->assertNotFound();
+    $this->org->forceFill(['demo_key' => Organization::PUBLIC_DEMO])->save();
+    $file = UploadedFile::fake()->create('sample.xlsx');
+    $download = $this->get($url)->assertDownload();
+    $disposition = $download->headers->get('Content-Disposition');
+    expect($disposition)->toMatch('/filename=sample-inspection_2027-01-03_12-00-00Z_[0-9a-f]{16}\.xlsx$/');
+    expect($this->get($url)->assertDownload()->headers->get('Content-Disposition'))->not->toBe($disposition);
+    file_put_contents($file->getPathname(), $download->streamedContent());
+    $id = $this->postJson($this->url, $this->selection + ['workbook' => $file])->assertOk()->assertJsonPath('ready', true)->assertJsonPath('samples', 3)->json('previewId');
+    $this->assertDatabaseCount('inspection_boxes', 0);
+    $this->post(route('inspection-upload.confirm', [$this->org, $id]))->assertRedirect();
+    $this->assertDatabaseCount('inspection_boxes', 3);
+});
+
+test('only current Class A assignments in the active organization can be confirmed', function () {
+    $foreign = Organization::factory()->create();
+    $customer = $foreign->customers()->create(['name' => 'Foreign Example']);
+    $item = ProductSpecification::factory()->for($foreign)->create(['grade' => 'A']);
+    $market = DB::table('markets')->insertGetId(['organization_id' => $foreign->id, 'name' => 'Foreign Market']);
+    DB::table('customer_product_specifications')->insert(['organization_id' => $foreign->id, 'customer_id' => $customer->id, 'market_id' => $market, 'product_specification_id' => $item->id]);
+    $foreignSelection = array_key_first(InspectionCatalog::options($foreign));
+    $upload = fn (array $row) => $this->postJson($this->url, $this->selection + ['workbook' => inspectionWorkbook([5 => $row])])->assertOk();
+    $upload(array_replace($this->sample, ['A' => $foreignSelection]))->assertJsonPath('ready', false)->assertJsonPath('errors.0.field', 'Product selection');
+    $preview = $upload($this->sample)->assertJsonPath('ready', true)->json('previewId');
+    $this->org->productSpecifications()->update(['grade' => 'B']);
+    $this->post(route('inspection-upload.confirm', [$this->org, $preview]))->assertSessionHasErrors('confirmation');
+    $upload($this->sample)->assertJsonPath('ready', false);
+    $this->assertDatabaseCount('inspection_boxes', 0);
 });

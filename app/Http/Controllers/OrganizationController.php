@@ -9,6 +9,7 @@ use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Gate;
 use Inertia\Inertia;
 use Inertia\Response;
+use Modules\Inspections\Actions\InspectionReport;
 
 class OrganizationController extends Controller
 {
@@ -19,6 +20,7 @@ class OrganizationController extends Controller
         return Inertia::render('dashboard', [
             'portalCustomers' => $active ? $active->customers()->whereIn('id', DB::table('customer_users')->select('customer_id')
                 ->where('organization_id', $active->id)->where('user_id', $request->user()->id))->orderBy('name')->get(['id', 'name']) : [],
+            'inspectionMetrics' => $active && Gate::allows('viewOperationalIssues', $active) ? app(InspectionReport::class)->data($active, $request) : null,
             'canPreviewInspection' => $active && Gate::allows('previewInspectionUpload', $active),
             'availableWorkflows' => $active ? collect(Organization::WORKFLOWS)
                 ->filter(fn (string $label, string $workflow): bool => match ($workflow) {

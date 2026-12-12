@@ -13,17 +13,17 @@ final class PreviewProductionLines
      * codes, ISO date strings and all business fields, keyed by worksheet row number.
      *
      * @param  iterable<int, array<string, string|null>>  $lines
-     * @return array{groups: list<array{rows: list<int>, produced_boxes: int|null, specification: array{id: int, code: string, description: string, grade: string, pack_type: string|null, packs_per_box: int|null}, facility: array{id: int, code: string, name: string}, farm: array{id: int, code: string, name: string}}>, errors: array<int, array<string, string>>, duplicates: list<list<int>>, can_confirm: bool}
+     * @return array{groups: list<array{rows: list<int>, produced_boxes: int|null, specification: array{id: int, brand: string, grade: string, pack_type: string|null, packs_per_box: int|null}, facility: array{id: int, code: string, name: string}, farm: array{id: int, code: string, name: string}}>, errors: array<int, array<string, string>>, duplicates: list<list<int>>, can_confirm: bool}
      */
     public function handle(Organization $organization, iterable $lines, int $isoYear, int $week, int $farmId): array
     {
         $range = (new ReportingCalendar($isoYear))->week($week);
         $lines = collect($lines);
         $catalog = [];
-        foreach ($lines->pluck('item_number')->filter(fn (?string $code): bool => $code !== null && $code !== '')->uniqueStrict()->chunk(500) as $codes) {
-            $items = $organization->productSpecifications()->where('enabled', true)->whereIn('code', $codes)->get(['id', 'code', 'description', 'grade', 'pack_type', 'packs_per_box']);
-            foreach ($items as $item) {
-                $catalog[$item->code] = ['id' => $item->id, 'code' => $item->code, 'description' => $item->description, 'grade' => $item->grade, 'pack_type' => $item->pack_type, 'packs_per_box' => $item->packs_per_box];
+        $ids = $lines->pluck('product_specification_id')->filter(fn ($id): bool => ctype_digit((string) $id))->unique();
+        foreach ($ids->chunk(500) as $chunk) {
+            foreach ($organization->productSpecifications()->where('enabled', true)->whereKey($chunk->all())->get() as $item) {
+                $catalog[$item->id] = $item->only('id', 'brand', 'grade', 'pack_type', 'packs_per_box');
             }
         }
         $facilities = [];
@@ -50,7 +50,7 @@ final class PreviewProductionLines
                 $errors[$row]['posting_date'] = sprintf('Posting date "%s" must be within %s through %s.', $date, $range->start->format('Y-m-d'), $range->lastDay()->format('Y-m-d'));
             }
 
-            foreach (['item_number', 'packing_house_code', 'production_ph_code'] as $field) {
+            foreach (['product_specification_id', 'packing_house_code', 'production_ph_code'] as $field) {
                 if (trim($fields[$field] ?? '') === '') {
                     $errors[$row][$field] = 'A code is required.';
                 }
@@ -69,9 +69,9 @@ final class PreviewProductionLines
                 $errors[$row]['packing_house_code'] = $errors[$row]['production_ph_code'] = $facilityError.'. Check columns O and Q.';
             }
 
-            $itemCode = $fields['item_number'] ?? '';
-            if (! isset($errors[$row]['item_number']) && ! isset($catalog[$itemCode])) {
-                $errors[$row]['item_number'] = 'Item number is unknown or disabled in this organization’s specification catalog.';
+            $itemCode = $fields['product_specification_id'] ?? '';
+            if (! isset($errors[$row]['product_specification_id']) && ! isset($catalog[$itemCode])) {
+                $errors[$row]['product_specification_id'] = 'Specification is unknown or disabled in this organization’s specification catalog.';
             }
 
             $quantity = trim($fields['quantity'] ?? '');

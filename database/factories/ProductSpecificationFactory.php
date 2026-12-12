@@ -20,8 +20,8 @@ class ProductSpecificationFactory extends Factory
     {
         return [
             'organization_id' => Organization::factory(),
-            'code' => fake()->unique()->bothify('DEMO-####??'),
-            'description' => fake()->words(3, true),
+            'brand' => fake()->unique()->bothify('Demo ####??'),
+            'pack_type' => 'HP', 'packs_per_box' => 6, 'nominal_box_weight_kg' => 13,
             'grade' => fake()->randomElement(['A', 'B']),
         ];
     }

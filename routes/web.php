@@ -19,7 +19,6 @@ use App\Http\Middleware\RequireSystemAdministrator;
 use Illuminate\Support\Facades\Route;
 
 Route::inertia('/', 'welcome')->name('home');
-Route::inertia('demo', 'demo')->name('demo');
 
 Route::middleware(['auth', 'verified'])->group(function () {
     Route::put('organizations/{organizationId}/{directory}/{recordId}/archive', DirectoryArchiveController::class)
@@ -98,7 +97,6 @@ Route::middleware(['auth', 'verified'])->group(function () {
     });
     Route::prefix('organizations/{organizationId}/product-catalog')->where(['organizationId' => '[0-9]+'])->name('product-catalog.')->controller(ProductCatalogController::class)->group(function () {
         Route::get('/', 'index')->name('index');
-        Route::patch('{itemId}', 'update')->whereNumber('itemId')->name('update');
     });
     Route::get('dashboard', [OrganizationController::class, 'index'])->name('dashboard');
     Route::put('active-organization/{organizationId}', [OrganizationController::class, 'activate'])

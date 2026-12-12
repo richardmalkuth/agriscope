@@ -13,3 +13,7 @@ Artisan::command('audit:prune', function (): void {
         ->where('occurred_at', '<=', now()->subYearNoOverflow())
         ->delete();
 })->purpose('Remove organization audit events after one year')->daily();
+
+Artisan::command('inspection-previews:prune', function (): void {
+    DB::table('inspection_previews')->where('created_at', '<=', now()->subDays(90))->delete();
+})->purpose('Remove inspection preview history after 90 days')->daily();

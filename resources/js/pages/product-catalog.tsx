@@ -1,16 +1,14 @@
-import { Head, Form } from '@inertiajs/react';
+import { Head } from '@inertiajs/react';
 import Heading from '@/components/heading';
 import DirectoryTable, {
     DirectoryPagination,
 } from '@/components/directory-table';
 import type { DirectoryPage } from '@/components/directory-table';
-import { Button } from '@/components/ui/button';
-import { update } from '@/routes/product-catalog';
 
 type Item = {
     id: number;
-    code: string;
-    description: string;
+    brand: string;
+    nominal_box_weight_kg: string;
     grade: string;
     pack_type: 'HP' | 'CP' | null;
     packs_per_box: number | null;
@@ -31,50 +29,23 @@ export default function ProductCatalog({
             <DirectoryTable
                 label="Product catalog"
                 columns={[
-                    'Item number',
-                    'Description',
+                    'Brand',
+                    'Nominal weight (kg)',
                     'Grade',
                     'Pack type',
                     'Packs per box',
                     'Status',
-                    'Action',
                 ]}
                 empty={items.data.length ? undefined : 'No items on this page.'}
             >
                 {items.data.map((item) => (
                     <tr key={item.id}>
-                        <td>{item.code}</td>
-                        <td>{item.description}</td>
+                        <td>{item.brand}</td>
+                        <td>{item.nominal_box_weight_kg}</td>
                         <td>{item.grade}</td>
                         <td>{item.pack_type ?? '—'}</td>
                         <td>{item.packs_per_box ?? '—'}</td>
                         <td>{item.enabled ? 'Enabled' : 'Disabled'}</td>
-                        <td>
-                            <Form
-                                action={update([organization.id, item.id])}
-                                options={{ preserveScroll: true }}
-                            >
-                                {({ processing }) => (
-                                    <>
-                                        <input
-                                            type="hidden"
-                                            name="enabled"
-                                            value={item.enabled ? '0' : '1'}
-                                        />
-                                        <Button
-                                            size="sm"
-                                            variant="outline"
-                                            disabled={processing}
-                                            aria-label={`${item.enabled ? 'Disable' : 'Enable'} ${item.code}`}
-                                        >
-                                            {item.enabled
-                                                ? 'Disable'
-                                                : 'Enable'}
-                                        </Button>
-                                    </>
-                                )}
-                            </Form>
-                        </td>
                     </tr>
                 ))}
             </DirectoryTable>

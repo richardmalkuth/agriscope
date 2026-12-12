@@ -15,6 +15,15 @@ class Organization extends Model
     /** @use HasFactory<OrganizationFactory> */
     use HasFactory;
 
+    public const PUBLIC_DEMO = 'public-demo';
+
+    public const COORDINATOR_ROLE = 'Operations Coordinator';
+
+    public function isPublicDemo(): bool
+    {
+        return $this->demo_key === self::PUBLIC_DEMO;
+    }
+
     public const INTERNAL_ACCESS_ROLES = ['Viewer', 'Operations Manager', 'Data Encoder'];
 
     public const WORKFLOWS = [
