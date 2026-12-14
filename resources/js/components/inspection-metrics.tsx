@@ -1,4 +1,12 @@
 import { Link, router } from '@inertiajs/react';
+import { ArrowRight } from 'lucide-react';
+import {
+    Select,
+    SelectContent,
+    SelectItem,
+    SelectTrigger,
+    SelectValue,
+} from '@/components/ui/select';
 import { dashboard } from '@/routes';
 import { report as inspectionReport } from '@/routes/inspection-upload';
 
@@ -28,65 +36,118 @@ export default function InspectionMetrics({
             { preserveScroll: true },
         );
     }
+    const filters = [
+        {
+            label: 'ISO week',
+            value: data.week,
+            all: 'All weeks',
+            options: data.weeks,
+            onChange: (week: string) => filter(week, data.farm),
+        },
+        {
+            label: 'Box farm code',
+            value: data.farm,
+            all: 'All farms',
+            options: data.farms,
+            onChange: (farm: string) => filter(data.week, farm),
+        },
+    ];
     return (
-        <section className="space-y-3">
-            <h2 className="text-lg font-semibold">Inspection results</h2>
-            <div className="flex flex-wrap gap-4">
-                <label>
-                    ISO week{' '}
-                    <select
-                        value={data.week}
-                        onChange={(e) => filter(e.target.value, data.farm)}
-                    >
-                        <option value="all">All weeks</option>
-                        {data.weeks.map((w) => (
-                            <option key={w}>{w}</option>
-                        ))}
-                    </select>
-                </label>
-                <label>
-                    Box farm code{' '}
-                    <select
-                        value={data.farm}
-                        onChange={(e) => filter(data.week, e.target.value)}
-                    >
-                        <option value="all">All farms</option>
-                        {data.farms.map((f) => (
-                            <option key={f}>{f}</option>
-                        ))}
-                    </select>
-                </label>
-            </div>
+        <section className="overflow-hidden rounded-xl border bg-card">
+            <header className="flex flex-wrap items-end justify-between gap-4 border-b p-4 sm:p-5">
+                <h2 className="text-lg font-semibold">Inspection results</h2>
+                <div className="flex flex-wrap gap-3">
+                    {filters.map((control) => (
+                        <div key={control.label} className="grid gap-1">
+                            <span className="text-xs font-medium text-muted-foreground">
+                                {control.label}
+                            </span>
+                            <Select
+                                value={control.value}
+                                onValueChange={control.onChange}
+                            >
+                                <SelectTrigger
+                                    aria-label={control.label}
+                                    className="min-w-32"
+                                >
+                                    <SelectValue />
+                                </SelectTrigger>
+                                <SelectContent>
+                                    <SelectItem value="all">
+                                        {control.all}
+                                    </SelectItem>
+                                    {control.options.map((value) => (
+                                        <SelectItem key={value} value={value}>
+                                            {value}
+                                        </SelectItem>
+                                    ))}
+                                </SelectContent>
+                            </Select>
+                        </div>
+                    ))}
+                </div>
+            </header>
             {data.score === null ? (
-                <p>No confirmed inspections for this selection.</p>
+                <p className="p-5 text-sm text-muted-foreground">
+                    No confirmed inspections for this selection.
+                </p>
             ) : (
-                <>
-                    <p>
-                        Overall inspection score <strong>{data.score}%</strong>
-                    </p>
-                    <h3>Top 5 defects</h3>
-                    {data.defects.length ? (
-                        <ol>
-                            {data.defects.map((d) => (
-                                <li key={d.code}>
-                                    {d.name} ({d.code}) · {d.total}
-                                </li>
-                            ))}
-                        </ol>
-                    ) : (
-                        <p>No defects recorded.</p>
-                    )}
-                </>
+                <div className="grid sm:grid-cols-[minmax(12rem,1fr)_2fr]">
+                    <div className="flex flex-col justify-center gap-2 bg-emerald-50 p-5 dark:bg-emerald-950/40">
+                        <h3 className="text-sm font-medium">
+                            Overall inspection score
+                        </h3>
+                        <p className="text-4xl font-semibold tracking-tight text-emerald-800 tabular-nums dark:text-emerald-300">
+                            {data.score}
+                            <span className="text-2xl">%</span>
+                        </p>
+                    </div>
+                    <div className="p-5">
+                        <h3 className="mb-2 text-sm font-semibold">
+                            Top 5 defects
+                        </h3>
+                        {data.defects.length ? (
+                            <ol className="divide-y">
+                                {data.defects.map((d) => (
+                                    <li
+                                        key={d.code}
+                                        className="flex justify-between gap-4 py-1.5 text-sm"
+                                    >
+                                        <span>
+                                            {d.name}{' '}
+                                            <span className="text-muted-foreground">
+                                                ({d.code})
+                                            </span>
+                                        </span>
+                                        <strong className="tabular-nums">
+                                            {d.total}{' '}
+                                            <span className="sr-only">
+                                                occurrences
+                                            </span>
+                                        </strong>
+                                    </li>
+                                ))}
+                            </ol>
+                        ) : (
+                            <p className="text-sm text-muted-foreground">
+                                No defects recorded.
+                            </p>
+                        )}
+                    </div>
+                </div>
             )}
             {onDashboard && (
-                <Link
-                    className="underline"
-                    href={inspectionReport(organizationId, {
-                        query: { week: data.week, farm: data.farm },
-                    })}
-                >
-                    View inspection report
-                </Link>
+                <div className="border-t px-5 py-3">
+                    <Link
+                        className="inline-flex items-center gap-2 text-sm font-medium hover:underline"
+                        href={inspectionReport(organizationId, {
+                            query: { week: data.week, farm: data.farm },
+                        })}
+                    >
+                        View inspection report
+                        <ArrowRight className="size-4" />
+                    </Link>
+                </div>
             )}
         </section>
     );

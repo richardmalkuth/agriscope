@@ -1,8 +1,8 @@
-import { Head, Link } from '@inertiajs/react';
+import { Form, Head, Link, usePage } from '@inertiajs/react';
 import Heading from '@/components/heading';
 import { Button } from '@/components/ui/button';
 import { dashboard } from '@/routes';
-import { index, show } from '@/routes/platform/users';
+import { disable, enable, index, show } from '@/routes/platform/users';
 
 type Account = {
     id: number;
@@ -10,6 +10,7 @@ type Account = {
     email: string;
     systemAdministrator: boolean;
     systemActive: boolean;
+    disabled: boolean;
     organizations: { name: string; roles: string[] }[];
 };
 
@@ -22,6 +23,8 @@ export default function PlatformUsers({
     page: number;
     hasMore: boolean;
 }) {
+    const currentUserId = usePage().props.auth.user.id;
+
     return (
         <main className="space-y-6 p-6">
             <Head title="Manage users" />
@@ -43,6 +46,11 @@ export default function PlatformUsers({
                                 <td className="p-3">
                                     <strong>{user.name}</strong>
                                     <div>{user.email}</div>
+                                    {user.disabled && (
+                                        <p className="text-muted-foreground">
+                                            Disabled
+                                        </p>
+                                    )}
                                 </td>
                                 <td className="p-3">
                                     {user.systemAdministrator && (
@@ -50,7 +58,9 @@ export default function PlatformUsers({
                                             System Administrator ·{' '}
                                             {user.systemActive
                                                 ? 'All organizations'
-                                                : 'Activation pending'}
+                                                : user.disabled
+                                                  ? 'Disabled'
+                                                  : 'Activation pending'}
                                         </p>
                                     )}
                                     <ul>
@@ -67,16 +77,64 @@ export default function PlatformUsers({
                                         'No memberships'}
                                 </td>
                                 <td className="p-3">
-                                    <Button asChild variant="outline" size="sm">
-                                        <Link
-                                            href={show(user.id)}
-                                            aria-label={
-                                                'View access for ' + user.name
-                                            }
+                                    <div className="flex items-center gap-2">
+                                        <Button
+                                            asChild
+                                            variant="outline"
+                                            size="sm"
                                         >
-                                            View
-                                        </Link>
-                                    </Button>
+                                            <Link
+                                                href={show(user.id)}
+                                                aria-label={
+                                                    'View access for ' +
+                                                    user.name
+                                                }
+                                            >
+                                                View
+                                            </Link>
+                                        </Button>
+                                        {user.id !== currentUserId && (
+                                            <Form
+                                                {...(user.disabled
+                                                    ? enable
+                                                    : disable
+                                                ).form(user.id)}
+                                                onBefore={() =>
+                                                    window.confirm(
+                                                        user.disabled
+                                                            ? `Enable ${user.name} (${user.email})? They will regain access to AgriScope.`
+                                                            : `Disable ${user.name} (${user.email})? They will lose access to AgriScope.`,
+                                                    )
+                                                }
+                                                options={{
+                                                    preserveScroll: true,
+                                                }}
+                                            >
+                                                {({ processing }) => (
+                                                    <Button
+                                                        type="submit"
+                                                        variant={
+                                                            user.disabled
+                                                                ? 'default'
+                                                                : 'destructive'
+                                                        }
+                                                        className={
+                                                            user.disabled
+                                                                ? 'bg-emerald-700 text-white hover:bg-emerald-800'
+                                                                : undefined
+                                                        }
+                                                        size="sm"
+                                                        disabled={processing}
+                                                        aria-label={`${user.disabled ? 'Enable' : 'Disable'} ${user.name}`}
+                                                    >
+                                                        {user.disabled
+                                                            ? 'Enable'
+                                                            : 'Disable'}
+                                                    </Button>
+                                                )}
+                                            </Form>
+                                        )}
+                                    </div>
                                 </td>
                             </tr>
                         ))}

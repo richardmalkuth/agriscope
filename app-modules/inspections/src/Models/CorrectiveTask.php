@@ -13,7 +13,7 @@ class CorrectiveTask extends Model
     /** @return BelongsTo<User,$this> */
     public function assignee(): BelongsTo
     {
-        return $this->belongsTo(User::class);
+        return $this->belongsTo(User::class)->withTrashed();
     }
 
     /** @return list<string> */

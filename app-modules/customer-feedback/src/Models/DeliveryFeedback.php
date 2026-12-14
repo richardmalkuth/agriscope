@@ -44,13 +44,13 @@ class DeliveryFeedback extends Model
     /** @return BelongsTo<User,$this> */
     public function submitter(): BelongsTo
     {
-        return $this->belongsTo(User::class, 'submitted_by');
+        return $this->belongsTo(User::class, 'submitted_by')->withTrashed();
     }
 
     /** @return BelongsTo<User,$this> */
     public function responder(): BelongsTo
     {
-        return $this->belongsTo(User::class, 'responded_by');
+        return $this->belongsTo(User::class, 'responded_by')->withTrashed();
     }
 
     public function audit(string $action, int $actorId): void

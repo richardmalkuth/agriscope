@@ -38,6 +38,8 @@ Route::middleware(['auth', 'verified'])->group(function () {
         Route::post('platform/help/{versionId}/publish', [PlatformHelpController::class, 'publish'])->whereNumber('versionId')->name('platform.help.publish');
         Route::post('platform/help/{versionId}/decline', [PlatformHelpController::class, 'decline'])->whereNumber('versionId')->name('platform.help.decline');
         Route::get('platform/users', [PlatformUserController::class, 'index'])->name('platform.users.index');
+        Route::delete('platform/users/{userId}', [PlatformUserController::class, 'disable'])->whereNumber('userId')->name('platform.users.disable');
+        Route::put('platform/users/{userId}/enable', [PlatformUserController::class, 'enable'])->whereNumber('userId')->name('platform.users.enable');
         Route::get('platform/users/{userId}', [PlatformUserController::class, 'show'])->whereNumber('userId')->name('platform.users.show');
         Route::get('platform/organizations', [PlatformOrganizationController::class, 'index'])->name('platform.organizations.index');
         Route::inertia('platform/organizations/create', 'organization-create')->name('platform.organizations.create');

@@ -26,7 +26,7 @@ class OperationalIssue extends Model
     /** @return BelongsTo<User,$this> */
     public function reporter(): BelongsTo
     {
-        return $this->belongsTo(User::class, 'reported_by');
+        return $this->belongsTo(User::class, 'reported_by')->withTrashed();
     }
 
     /** @return HasMany<CorrectiveTask,$this> */

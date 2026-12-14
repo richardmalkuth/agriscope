@@ -2,6 +2,7 @@
 
 namespace Database\Seeders;
 
+use App\Models\Customer;
 use App\Models\Organization;
 use App\Models\User;
 use Illuminate\Database\Seeder;
@@ -24,7 +25,7 @@ class LocalDemoUserSeeder extends Seeder
         try {
             $this->createUser('sysadmin', 'sysadmin@example.test', [], systemAdministrator: true);
             foreach (['demo' => 'AgriScope Demo', 'cbg' => 'Cloudbank Growers', 'dfc' => 'Daybreak Fruit Cooperative'] as $prefix => $organization) {
-                foreach (['admin' => 'Organization Administrator', 'manager' => 'Manager', 'encoder' => 'Encoder'] as $suffix => $role) {
+                foreach (['admin' => 'Organization Administrator', 'manager' => 'Manager', 'encoder' => 'Encoder', 'customer' => Customer::ROLE] as $suffix => $role) {
                     $name = "{$prefix}_{$suffix}01";
                     $this->createUser($name, "{$name}@example.test", [$organization => $role]);
                 }
@@ -38,7 +39,7 @@ class LocalDemoUserSeeder extends Seeder
     private function createUser(string $name, string $email, array $rolesByOrganization, bool $systemAdministrator = false): void
     {
         DB::transaction(function () use ($name, $email, $rolesByOrganization, $systemAdministrator): void {
-            if (User::query()->where('email', $email)->exists()) {
+            if (User::withTrashed()->where('email', $email)->exists()) {
                 return;
             }
 
@@ -53,9 +54,21 @@ class LocalDemoUserSeeder extends Seeder
 
             foreach ($rolesByOrganization as $organizationName => $role) {
                 $organization = Organization::query()->where('name', $organizationName)->sole();
-                $user->organizations()->attach($organization);
+                $portalOnly = $role === Customer::ROLE;
+                $user->organizations()->attach($organization, ['portal_only' => $portalOnly]);
                 setPermissionsTeamId($organization->getKey());
                 $user->unsetRelation('roles')->assignRole($role);
+                if ($portalOnly) {
+                    $customer = $organization->customers()->orderBy('name')->orderBy('id')->first()
+                        ?? $organization->customers()->create(['name' => 'Willow Harbor Produce']);
+                    DB::table('customer_users')->insert([
+                        'organization_id' => $organization->id,
+                        'customer_id' => $customer->id,
+                        'user_id' => $user->id,
+                        'role' => $role,
+                        'site_ids' => '[]',
+                    ]);
+                }
             }
 
             if (! Storage::disk('local')->put("demo-logins/{$email}.txt", $password.PHP_EOL, 'private')) {

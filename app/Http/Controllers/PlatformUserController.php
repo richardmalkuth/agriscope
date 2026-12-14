@@ -5,6 +5,8 @@ namespace App\Http\Controllers;
 use App\Models\Organization;
 use App\Models\User;
 use Illuminate\Database\Query\Builder;
+use Illuminate\Http\RedirectResponse;
+use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Inertia\Inertia;
 use Inertia\Response;
@@ -14,8 +16,8 @@ class PlatformUserController extends Controller
 {
     public function index(): Response
     {
-        $users = User::query()->with('organizations:id,name')->orderBy('name')->orderBy('id')
-            ->simplePaginate(25, ['id', 'name', 'email', 'email_verified_at', 'two_factor_confirmed_at', 'two_factor_secret']);
+        $users = User::withTrashed()->with('organizations:id,name')->orderBy('name')->orderBy('id')
+            ->simplePaginate(25, ['id', 'name', 'email', 'email_verified_at', 'two_factor_confirmed_at', 'two_factor_secret', 'deleted_at']);
         $ids = $users->getCollection()->modelKeys();
         $systemIds = DB::table('system_administrators')->whereIn('user_id', $ids)->pluck('user_id')->flip();
         $roles = DB::table('model_has_roles as assignment')->join('roles', 'roles.id', '=', 'assignment.role_id')
@@ -30,7 +32,8 @@ class PlatformUserController extends Controller
 
             return [
                 ...$user->only('id', 'name', 'email'), 'systemAdministrator' => $system,
-                'systemActive' => $system && $user->hasVerifiedEmail() && $user->hasEnabledTwoFactorAuthentication(),
+                'disabled' => $user->trashed(),
+                'systemActive' => ! $user->trashed() && $system && $user->hasVerifiedEmail() && $user->hasEnabledTwoFactorAuthentication(),
                 'organizations' => $user->organizations->sortBy('name')->values()->map(fn (Organization $org): array => [
                     'name' => $org->name, 'roles' => $roles->get($user->id)?->get($org->id)?->pluck('name') ?? [],
                 ]),
@@ -40,9 +43,30 @@ class PlatformUserController extends Controller
         return Inertia::render('platform-users', ['users' => $rows, 'page' => $users->currentPage(), 'hasMore' => $users->hasMorePages()]);
     }
 
+    public function disable(Request $request, int $userId): RedirectResponse
+    {
+        abort_if($request->user()->id === $userId, 403);
+        $user = User::withTrashed()->findOrFail($userId);
+        if (! $user->trashed()) {
+            $user->delete();
+        }
+
+        return back();
+    }
+
+    public function enable(int $userId): RedirectResponse
+    {
+        $user = User::withTrashed()->findOrFail($userId);
+        if ($user->trashed()) {
+            $user->restore();
+        }
+
+        return back();
+    }
+
     public function show(int $userId): Response
     {
-        $user = User::findOrFail($userId);
+        $user = User::withTrashed()->findOrFail($userId);
         $memberships = $user->organizations()->orderBy('name')->get();
         $previousTeam = getPermissionsTeamId();
         try {

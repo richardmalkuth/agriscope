@@ -58,7 +58,7 @@ test('demo seeding issues a private platform login once and never elevates a pre
     $this->seed(DatabaseSeeder::class);
     expect($existing->isSystemAdministrator())->toBeFalse();
     $disk->assertMissing("demo-logins/{$email}.txt");
-    $existing->delete();
+    $existing->forceDelete();
     $this->seed(DatabaseSeeder::class);
     $platform = User::whereEmail($email)->sole();
     $disk->assertExists("demo-logins/{$email}.txt");

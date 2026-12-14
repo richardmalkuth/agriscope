@@ -24,7 +24,7 @@ class LocalFeedbackDemoSeeder extends Seeder
             DB::transaction(function () {
                 $org = Organization::whereName('Cloudbank Growers')->lockForUpdate()->sole();
                 $email = 'fern.buyer@example.test';
-                if (User::whereEmail($email)->exists()) {
+                if (User::withTrashed()->whereEmail($email)->exists()) {
                     return;
                 }
                 $customer = $org->customers()->create(['name' => 'Fern Harbor Produce']);
