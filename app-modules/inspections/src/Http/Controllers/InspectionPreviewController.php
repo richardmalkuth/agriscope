@@ -3,7 +3,6 @@
 namespace Modules\Inspections\Http\Controllers;
 
 use App\Actions\InspectionCatalog;
-use App\Actions\ReportingCalendar;
 use App\Models\Organization;
 use Illuminate\Database\Query\Builder;
 use Illuminate\Http\JsonResponse;
@@ -17,6 +16,7 @@ use Inertia\Response;
 use Modules\Inspections\Actions\ConfirmInspectionPreview;
 use Modules\Inspections\Actions\InspectionDemoWorkbook;
 use Modules\Inspections\Actions\InspectionReport;
+use Modules\Inspections\Actions\InspectionUploadWindow;
 use Modules\Inspections\Actions\InspectionWorkbookTemplate;
 use Modules\Inspections\Actions\PreviewInspectionWorkbook;
 use Symfony\Component\HttpFoundation\StreamedResponse;
@@ -38,8 +38,20 @@ class InspectionPreviewController
         return Inertia::render('inspection-upload', [
             'organization' => $org->only('id', 'name'),
             'demo' => $org->isPublicDemo(),
-            'currentYear' => (int) now()->format('o'), 'currentWeek' => (int) now()->format('W'),
+            'weeks' => InspectionUploadWindow::weeks($request->user()),
         ]);
+    }
+
+    /** @return array{int,int} */
+    private function selection(Request $request): array
+    {
+        $current = now(InspectionUploadWindow::TIMEZONE);
+        $request->validate(['year' => ['required_with:week', 'integer', 'between:1,9999'], 'week' => ['required_with:year', 'integer', 'between:1,53']]);
+        $year = $request->integer('year', (int) $current->format('o'));
+        $week = $request->integer('week', (int) $current->format('W'));
+        InspectionUploadWindow::ensureOpen($request->user(), $year, $week);
+
+        return [$year, $week];
     }
 
     private function workbookFilename(string $prefix): string
@@ -53,7 +65,9 @@ class InspectionPreviewController
     {
         $organization = $this->organization($request);
 
-        return response()->streamDownload(fn () => $template->write($organization, 'php://output'), $this->workbookFilename('pre-departure-inspection-v2'), [
+        [$year, $week] = $this->selection($request);
+
+        return response()->streamDownload(fn () => $template->write($organization, 'php://output', $year, $week), $this->workbookFilename('pre-departure-inspection-v2'), [
             'Content-Type' => 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
             'Cache-Control' => 'private, no-store',
         ]);
@@ -63,11 +77,11 @@ class InspectionPreviewController
     {
         $org = $this->organization($request);
         abort_unless($org->isPublicDemo(), 404);
-        $request->validate(['year' => ['required', 'integer', 'between:1,9999'], 'week' => ['required', 'integer', 'between:1,53']]);
+        [$year, $week] = $this->selection($request);
         abort_if(InspectionCatalog::options($org) === [], 422, 'Load an enabled Class A product assignment before downloading samples.');
-        $codes = InspectionDemoWorkbook::sampleCodes($org, $request->integer('year'), $request->integer('week'));
+        $codes = InspectionDemoWorkbook::sampleCodes($org, $year, $week);
 
-        return response()->streamDownload(fn () => $template->write($org, 'php://output', $codes), $this->workbookFilename('sample-inspection'), ['Cache-Control' => 'private, no-store']);
+        return response()->streamDownload(fn () => $template->write($org, 'php://output', $year, $week, $codes), $this->workbookFilename('sample-inspection'), ['Cache-Control' => 'private, no-store']);
     }
 
     public function confirm(Request $request, int $organizationId, int $previewId, ConfirmInspectionPreview $confirm): RedirectResponse
@@ -131,11 +145,7 @@ class InspectionPreviewController
             'year' => ['required', 'integer', 'between:1,9999'],
             'week' => ['required', 'integer', 'between:1,53'], 'workbook' => ['required', 'file', 'extensions:xlsx', 'max:5120'],
         ]);
-        $year = $request->integer('year');
-        $week = $request->integer('week');
-        if ($week > (new ReportingCalendar($year))->weekCount) {
-            throw ValidationException::withMessages(['week' => "ISO reporting year {$year} has only 52 weeks."]);
-        }
+        [$year, $week] = $this->selection($request);
         $file = $request->file('workbook');
         $fileError = null;
         try {

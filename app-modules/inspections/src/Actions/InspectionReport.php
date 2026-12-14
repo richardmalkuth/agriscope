@@ -75,7 +75,7 @@ class InspectionReport
     public function data(Organization $organization, Request $request, bool $details = false): array
     {
         $filters = $request->validate(['week' => ['sometimes', 'string', 'regex:/^(all|[0-9]{4}-W(0[1-9]|[1-4][0-9]|5[0-3]))$/D'], 'farm' => ['sometimes', 'string', 'regex:/^(all|[0-9]{3})$/D']]);
-        $current = now()->format('o-\WW');
+        $current = now(InspectionUploadWindow::TIMEZONE)->format('o-\WW');
         $week = $filters['week'] ?? $current;
         $farm = $filters['farm'] ?? 'all';
         $submissions = DB::table('inspection_submissions')->where('organization_id', $organization->id);

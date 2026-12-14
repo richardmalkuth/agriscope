@@ -34,16 +34,11 @@ type Selection = {
 type Props = {
     demo: boolean;
     organization: { id: number; name: string };
-    currentYear: number;
-    currentWeek: number;
+    weeks: string[];
 };
 
-export default function InspectionUpload({
-    organization,
-    demo,
-    currentYear,
-    currentWeek,
-}: Props) {
+export default function InspectionUpload({ organization, demo, weeks }: Props) {
+    const [currentYear, currentWeek] = weeks[0].split('-W');
     const form = useHttp<Selection, Result>({
         year: String(currentYear),
         week: String(currentWeek),
@@ -64,8 +59,31 @@ export default function InspectionUpload({
                 inspection date and grower fill in from the box code. Correct
                 any unknown farm codes before previewing.
             </p>
+            <label className="block">
+                Reporting week (Asia/Manila)
+                <select
+                    className="block rounded-md border p-2"
+                    value={form.data.year + '-W' + form.data.week}
+                    disabled={weeks.length === 1 || form.processing}
+                    onChange={(event) => {
+                        setResult(null);
+                        setFailure('');
+                        form.clearErrors();
+                        const [year, week] = event.target.value.split('-W');
+                        form.setData({ ...form.data, year, week });
+                    }}
+                >
+                    {weeks.map((week) => (
+                        <option key={week}>{week}</option>
+                    ))}
+                </select>
+            </label>
             <Button asChild variant="outline">
-                <a href={template.url(organization.id)}>
+                <a
+                    href={template.url(organization.id, {
+                        query: { year: form.data.year, week: form.data.week },
+                    })}
+                >
                     Download blank template
                 </a>
             </Button>
@@ -112,32 +130,6 @@ export default function InspectionUpload({
                 }}
             >
                 <fieldset disabled={form.processing} className="space-y-3">
-                    <label className="block">
-                        ISO reporting year
-                        <Input
-                            required
-                            type="number"
-                            min={1}
-                            max={9999}
-                            value={form.data.year}
-                            onChange={(e) =>
-                                form.setData('year', e.target.value)
-                            }
-                        />
-                    </label>
-                    <label className="block">
-                        ISO reporting week
-                        <Input
-                            required
-                            type="number"
-                            min={1}
-                            max={53}
-                            value={form.data.week}
-                            onChange={(e) =>
-                                form.setData('week', e.target.value)
-                            }
-                        />
-                    </label>
                     <label className="block">
                         Inspection workbook (.xlsx)
                         <Input

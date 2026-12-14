@@ -56,7 +56,10 @@ test('the blank demo protects formulas and rejects even a single input beyond it
     $this->seed(PublicDemoOrganizationSeeder::class);
     $demo = Organization::where('demo_key', Organization::PUBLIC_DEMO)->sole();
     $file = tempnam(sys_get_temp_dir(), 'inspection-demo');
-    app(InspectionWorkbookTemplate::class)->write($demo, $file);
+    $today = now('Asia/Manila');
+    $year = (int) $today->format('o');
+    $week = (int) $today->format('W');
+    app(InspectionWorkbookTemplate::class)->write($demo, $file, $year, $week);
     $book = IOFactory::load($file);
     $sheet = $book->getSheet(0);
     $base = IOFactory::load(base_path('app-modules/inspections/resources/templates/pre-departure-v2.xlsx'));
@@ -76,7 +79,7 @@ test('the blank demo protects formulas and rejects even a single input beyond it
     $sheet->setCellValue('L15', 12);
     try {
         (new Xlsx($book))->setPreCalculateFormulas(false)->save($file);
-        $result = app(PreviewInspectionWorkbook::class)->validateFile($file, (int) now()->format('o'), (int) now()->format('W'), (int) now()->format('Y'), [Demo::CODE => 1], Demo::LAST_ROW);
+        $result = app(PreviewInspectionWorkbook::class)->validateFile($file, $year, $week, [Demo::CODE => 1], Demo::LAST_ROW);
         expect($result['ready'])->toBeFalse()->and($result['errors'][0]['row'])->toBe(15);
     } finally {
         $book->disconnectWorksheets();

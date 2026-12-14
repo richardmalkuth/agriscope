@@ -3,6 +3,7 @@
 namespace Modules\Inspections\Actions;
 
 use App\Actions\InspectionCatalog;
+use App\Actions\ReportingCalendar;
 use App\Models\Organization;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\ValidationException;
@@ -16,7 +17,6 @@ final class PreviewInspectionWorkbook
     /** @return array{ready:bool,samples:int,errors:list<array{row:int,field:string,reason:string,submissionId?:int}>,unknownCode:bool,boxes:list<array<string,mixed>>} */
     public function handle(string $path, Organization $organization, int $year, int $week): array
     {
-        $packingYear = (int) now()->format('Y');
         $farms = $organization->operationalSites()->withTrashed()->whereRelation('type', 'name', 'Farm')->with('grower:id,name')->get(['id', 'grower_id', 'name', 'code', 'box_farm_code', 'archived_at']);
         $catalog = [];
         foreach ($farms as $farm) {
@@ -24,7 +24,7 @@ final class PreviewInspectionWorkbook
             $catalog[$code] = ($catalog[$code] ?? 0) + (int) ! $farm->trashed();
         }
 
-        $result = $this->validateFile($path, $year, $week, $packingYear, $catalog, $organization->isPublicDemo() ? InspectionDemoWorkbook::LAST_ROW : null);
+        $result = $this->validateFile($path, $year, $week, $catalog, $organization->isPublicDemo() ? InspectionDemoWorkbook::LAST_ROW : null);
         $options = InspectionCatalog::options($organization);
         $byCode = $farms->reject(fn ($farm) => $farm->trashed())->keyBy(fn ($farm) => $farm->box_farm_code ?? $farm->code);
         $existing = DB::table('inspection_boxes')->where('organization_id', $organization->id)
@@ -56,17 +56,23 @@ final class PreviewInspectionWorkbook
      * @param  array<int|string,int>  $catalog
      * @return array{ready:bool,samples:int,errors:list<array{row:int,field:string,reason:string,submissionId?:int}>,unknownCode:bool,boxes:list<array<string,mixed>>}
      */
-    public function validateFile(string $path, int $year, int $week, int $packingYear, array $catalog, ?int $lastInputRow = null): array
+    public function validateFile(string $path, int $year, int $week, array $catalog, ?int $lastInputRow = null): array
     {
         $errors = [];
         $samples = 0;
         $unknownCode = false;
         $headers = $this->templateHeaders();
+        $range = (new ReportingCalendar($year))->week($week);
+        $lastDay = $range->lastDay();
+        $legacyPackingYear = null;
         $seenSamples = [];
         $boxes = [];
         foreach ($this->reader->rows($path) as $number => $cells) {
-            if ($number === 1 && ($cells[1] ?? null) === 'Packing year' && ($cells[2] ?? null) !== (string) $packingYear) {
-                throw ValidationException::withMessages(['workbook' => "Download a fresh inspection template for packing year {$packingYear}."]);
+            if ($number === 1 && ($cells[1] ?? null) === 'ISO week' && ($cells[2] ?? '') !== $range->start->format('o-\WW')) {
+                throw ValidationException::withMessages(['workbook' => 'Download the template for the selected inspection week.']);
+            }
+            if ($number === 1 && ($cells[1] ?? null) === 'Packing year') {
+                $legacyPackingYear = (int) ($cells[2] ?? 0);
             }
             if ($number === 2) {
                 if (($cells[3] ?? null) === 'PH Code') {
@@ -108,6 +114,10 @@ final class PreviewInspectionWorkbook
                 if ($value === '[formula]') {
                     $errors[] = ['row' => $number, 'field' => 'Input column '.($index + 1), 'reason' => 'Enter a value in this input cell. Only calculated columns may contain formulas.'];
                 }
+            }
+            $packingYear = (int) (substr($code, 5, 2) === $range->start->format('m') ? $range->start : $lastDay)->format('Y');
+            if ($legacyPackingYear !== null && $legacyPackingYear !== $packingYear) {
+                throw ValidationException::withMessages(['workbook' => 'Download the template for the selected inspection week.']);
             }
             $row = $this->validator->validate($cells, $number, $year, $week, $packingYear, $catalog);
             if (! $row['errors']) {

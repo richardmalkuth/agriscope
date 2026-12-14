@@ -175,17 +175,14 @@ test('invalid time block packing date and weekday each identify the bad box row'
         ->assertJsonPath('errors.1.field', 'Boxcode')->assertJsonPath('errors.2.field', 'Daycode');
 });
 
-test('packing dates use the calendar year at upload independently of the reporting week', function (string $uploadedAt, bool $valid) {
+test('current-week packing dates follow the selected ISO week across New Year and leap day', function (string $uploadedAt, int $year, int $week, string $code, string $date) {
     $this->travelTo(new DateTimeImmutable($uploadedAt));
-    $sample = array_replace($this->sample, ['B' => '', 'C' => '0400702292']);
-    $response = $this->postJson($this->url, ['year' => 2028, 'week' => 9, 'workbook' => inspectionWorkbook([5 => $sample])])
-        ->assertOk()->assertJsonPath('ready', $valid);
-    if (! $valid) {
-        $response->assertJsonPath('errors.0.reason', fn ($reason) => str_contains($reason, '2027'));
-    }
+    $sample = array_replace($this->sample, ['B' => $date, 'C' => $code]);
+    $this->postJson($this->url, compact('year', 'week') + ['workbook' => inspectionWorkbook([5 => $sample])])
+        ->assertOk()->assertJsonPath('ready', true);
 })->with([
-    'last day of a common year' => ['2027-12-31 23:59:59 UTC', false],
-    'first day of a leap year' => ['2028-01-01 00:00:00 UTC', true],
+    ['2026-01-01 12:00 UTC', 2026, 1, '0400712291', '2025-12-29'],
+    ['2028-02-28 12:00 UTC', 2028, 9, '0400702292', '2028-02-29'],
 ]);
 
 test('the twelfth hand accepts a weight and fifth defect pair and reports its own invalid fields', function () {
@@ -282,7 +279,7 @@ test('the downloadable v2 template looks up growers by text code and previews on
             ->assertOk()->assertJsonPath('errors', [])->assertJsonPath('ready', true)->assertJsonPath('samples', 1);
         $this->travelTo(new DateTimeImmutable('2028-01-01'));
         $this->postJson($this->url, $this->selection + ['workbook' => $file])->assertUnprocessable()
-            ->assertJsonValidationErrors('workbook');
+            ->assertJsonValidationErrors('week');
     } finally {
         unset($sheet, $book, $response);
         gc_collect_cycles();
@@ -351,4 +348,44 @@ test('only current Class A assignments in the active organization can be confirm
     $this->post(route('inspection-upload.confirm', [$this->org, $preview]))->assertSessionHasErrors('confirmation');
     $upload($this->sample)->assertJsonPath('ready', false);
     $this->assertDatabaseCount('inspection_boxes', 0);
+});
+
+test('a pending multi-box preview closes at Manila midnight on Monday and a saved confirmation stays idempotent', function () {
+    $this->travelTo(new DateTimeImmutable('2027-01-03 15:59:59 UTC'));
+    $upload = fn (array $rows) => $this->postJson($this->url, $this->selection + ['workbook' => inspectionWorkbook($rows)])
+        ->assertOk()->assertJsonPath('ready', true)->json('previewId');
+    $saved = $upload([5 => $this->sample]);
+    $this->post(route('inspection-upload.confirm', [$this->org, $saved]))->assertSessionHasNoErrors();
+    $pending = $upload([5 => array_replace($this->sample, ['C' => '0500701037']), 6 => array_replace($this->sample, ['C' => '0600701037'])]);
+    $this->travelTo(new DateTimeImmutable('2027-01-03 16:00:00 UTC'));
+    $this->post(route('inspection-upload.confirm', [$this->org, $pending]))
+        ->assertSessionHasErrors(['confirmation' => 'ISO week 2026-W53 is not open for inspection uploads (Asia/Manila).']);
+    $this->post(route('inspection-upload.confirm', [$this->org, $saved]))->assertRedirect(route('inspection-upload.submission', [$this->org, DB::table('inspection_submissions')->soleValue('id')]));
+    $this->assertDatabaseCount('inspection_submissions', 1);
+    $this->assertDatabaseCount('inspection_boxes', 1);
+    $this->get(route('inspection-upload.show', $this->org))->assertInertia(fn (AssertableInertia $p) => $p->where('weeks', ['2027-W01']));
+});
+
+test('only system administrators may backfill past ISO weeks of 2026 and future weeks remain closed', function () {
+    $this->travelTo(new DateTimeImmutable('2026-12-14 12:00 Asia/Manila'));
+    $upload = fn (int $year, int $week) => $this->postJson($this->url, compact('year', 'week') + [
+        'workbook' => inspectionWorkbook([5 => array_replace($this->sample, ['C' => '0400712291', 'B' => '2025-12-29'])]),
+    ]);
+    $upload(2026, 1)->assertUnprocessable()->assertJsonValidationErrors('week');
+    $staff = User::factory()->withTwoFactor()->create();
+    DB::table('system_administrators')->insert(['user_id' => $staff->id]);
+    $this->actingAs($staff)->put(route('organizations.activate', $this->org))->assertRedirect();
+    $upload(2025, 1)->assertUnprocessable()->assertJsonValidationErrors('week');
+    $upload(2026, 53)->assertUnprocessable()->assertJsonValidationErrors('week');
+    $preview = $upload(2026, 1)->assertOk()->assertJsonPath('ready', true)->json('previewId');
+    $staff->organizations()->attach($this->org);
+    setPermissionsTeamId($this->org->id);
+    $staff->assignRole('Encoder');
+    DB::table('system_administrators')->where('user_id', $staff->id)->delete();
+    $this->post(route('inspection-upload.confirm', [$this->org, $preview]))->assertSessionHasErrors('confirmation');
+    $this->assertDatabaseCount('inspection_boxes', 0);
+    DB::table('system_administrators')->insert(['user_id' => $staff->id]);
+    $this->post(route('inspection-upload.confirm', [$this->org, $preview]))->assertSessionHasNoErrors();
+    $this->assertDatabaseHas('inspection_submissions', ['reporting_week' => '2026-W01']);
+    expect(json_decode(DB::table('inspection_boxes')->soleValue('sample'), true)['date'])->toBe('2025-12-29');
 });

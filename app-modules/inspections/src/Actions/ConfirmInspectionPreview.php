@@ -43,6 +43,7 @@ class ConfirmInspectionPreview
             if ($errors) {
                 throw ValidationException::withMessages(['confirmation' => implode(' ', $errors)]);
             }
+            InspectionUploadWindow::ensureOpen($user, $preview->iso_year, $preview->iso_week, 'confirmation');
             $id = DB::table('inspection_submissions')->insertGetId(['organization_id' => $organization->id, 'user_id' => $user->id,
                 'preview_id' => $previewId, 'filename' => $preview->filename, 'reporting_week' => sprintf('%04d-W%02d', $preview->iso_year, $preview->iso_week), 'created_at' => now()]);
             foreach ($boxes as $box) {

@@ -3,7 +3,9 @@
 namespace Modules\Inspections\Actions;
 
 use App\Actions\InspectionCatalog;
+use App\Actions\ReportingCalendar;
 use App\Models\Organization;
+use DateTimeImmutable;
 use PhpOffice\PhpSpreadsheet\Cell\DataType;
 use PhpOffice\PhpSpreadsheet\Cell\DataValidation;
 use PhpOffice\PhpSpreadsheet\IOFactory;
@@ -18,7 +20,7 @@ final class InspectionWorkbookTemplate
     public const LOOKUP_SHEET = 'Growers';
 
     /** @param list<string> $sampleCodes */
-    public function write(Organization $organization, string $destination, array $sampleCodes = []): void
+    public function write(Organization $organization, string $destination, int $year, int $week, array $sampleCodes = []): void
     {
         $farms = $organization->operationalSites()->whereRelation('type', 'name', 'Farm')
             ->whereHas('grower')->with('grower:id,name')->orderByRaw('COALESCE(box_farm_code, code)')
@@ -32,7 +34,7 @@ final class InspectionWorkbookTemplate
             $growers[$code] = $farm->grower->name;
         }
         $options = InspectionCatalog::options($organization);
-        $book = $this->build($growers, (int) now()->format('Y'), $organization->isPublicDemo(), $options);
+        $book = $this->build($growers, (new ReportingCalendar($year))->week($week)->start, $organization->isPublicDemo(), $options);
         try {
             if ($organization->isPublicDemo()) {
                 InspectionDemoWorkbook::prepare($book);
@@ -59,7 +61,7 @@ final class InspectionWorkbookTemplate
     /** @param array<int|string,string> $growers
      * @param  array<string,array{id:int,hand_code:string,brand:string,consignee:string,market:string}>  $options
      */
-    private function build(array $growers, int $year, bool $demo, array $options): Spreadsheet
+    private function build(array $growers, DateTimeImmutable $monday, bool $demo, array $options): Spreadsheet
     {
         $reader = IOFactory::createReader('Xlsx');
         if ($demo) {
@@ -74,8 +76,8 @@ final class InspectionWorkbookTemplate
         $book = $reader->load(__DIR__.'/../../resources/templates/pre-departure-v2.xlsx');
         $inspection = $book->getSheet(0);
         $inspection->setTitle('Pre-departure');
-        $inspection->setCellValue('B1', 'Packing year');
-        $inspection->setCellValue('C1', $year);
+        $inspection->setCellValue('B1', 'ISO week');
+        $inspection->setCellValue('C1', $monday->format('o-\WW'));
         $inspection->getStyle('C1')->getNumberFormat()->setFormatCode('0');
         $inspection->getStyle('B1:C1')->getProtection()->setLocked(Protection::PROTECTION_PROTECTED);
         $lookup = $book->createSheet()->setTitle(self::LOOKUP_SHEET);
@@ -113,8 +115,8 @@ final class InspectionWorkbookTemplate
             foreach (['M' => 2, 'N' => 3, 'O' => 4, 'P' => 5] as $letter => $index) {
                 $inspection->setCellValue($letter.$row, sprintf('=IF(A%1$d="","",IFERROR(VLOOKUP(A%1$d,Growers!$D$2:$H$%2$d,%3$d,FALSE),"Check selection"))', $row, $lookupEnd, $index));
             }
-            $date = "DATE(\$C\$1,MID(C{$row},6,2),MID(C{$row},8,2))";
-            $inspection->setCellValue("B{$row}", sprintf('=IF(C%1$d="","",IFERROR(IF(AND(LEN(C%1$d)>=10,TEXT(%2$s,"mmdd")=MID(C%1$d,6,4)),%2$s,"Check boxcode"),"Check boxcode"))', $row, $date));
+            $date = sprintf('DATE(%s,%s,%s)+VALUE(MID(C%d,10,1))-1', $monday->format('Y'), $monday->format('n'), $monday->format('j'), $row);
+            $inspection->setCellValue("B{$row}", sprintf('=IF(C%1$d="","",IFERROR(IF(AND(VALUE(MID(C%1$d,10,1))>=1,VALUE(MID(C%1$d,10,1))<=7,TEXT(%2$s,"mmdd")=MID(C%1$d,6,4)),%2$s,"Check boxcode"),"Check boxcode"))', $row, $date));
             $inspection->setCellValue("E{$row}", sprintf('=IF(D%1$d="","",IFERROR(VLOOKUP(D%1$d,Growers!$A$2:$B$%2$d,2,FALSE),"Unknown farm code"))', $row, $limit));
         }
         $inspection->getStyle("B5:B{$end}")->getNumberFormat()->setFormatCode('yyyy-mm-dd');

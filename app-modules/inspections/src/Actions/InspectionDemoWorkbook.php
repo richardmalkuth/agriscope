@@ -23,11 +23,8 @@ final class InspectionDemoWorkbook
         $dates = [];
         for ($day = 0; $day < 7; $day++) {
             $date = $start->addDays($day);
-            if ($date->year === now()->year) {
-                $dates[] = $date->format('mdN');
-            }
+            $dates[] = $date->format('mdN');
         }
-        abort_unless($dates !== [], 422, 'Choose a week containing dates in the current packing year.');
         $farms = $organization->operationalSites()->whereRelation('type', 'name', 'Farm')->whereHas('grower')
             ->get()->map(fn ($farm) => $farm->box_farm_code ?? $farm->code)->filter(fn ($code) => preg_match('/^[0-9]{3}$/D', $code) === 1)->shuffle();
         foreach ($farms as $farm) {
