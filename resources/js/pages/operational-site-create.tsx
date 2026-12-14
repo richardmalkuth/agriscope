@@ -1,4 +1,5 @@
 import { Form, Head, Link } from '@inertiajs/react';
+import { SearchableSelect } from '@/components/ui/searchable-select';
 import { useState } from 'react';
 import type { CodedRecord } from '@/types';
 import {
@@ -24,10 +25,7 @@ export default function CreateSite({ organization, growers, types }: Props) {
     return (
         <main className="w-full max-w-2xl space-y-6 p-4 sm:p-6">
             <Head title="Create Operational Site" />
-            <DirectoryHeader
-                title={'Create Operational Site'}
-                organization={organization.name}
-            />
+            <DirectoryHeader title={'Create Operational Site'} />
             {!growers.length && (
                 <p>
                     <Link
@@ -67,24 +65,26 @@ export default function CreateSite({ organization, growers, types }: Props) {
                         </select>
                         <InputError message={errors.operational_site_type_id} />
                         <Label htmlFor="grower_id">Grower</Label>
-                        <select
+                        <SearchableSelect
                             id="grower_id"
                             name="grower_id"
                             required={!facility}
-                            defaultValue=""
-                            className="h-9 rounded-md border bg-background px-3 text-sm"
-                        >
-                            <option value="" disabled={!facility}>
-                                {facility
-                                    ? 'Independent facility'
-                                    : 'Select a grower'}
-                            </option>
-                            {growers.map((g) => (
-                                <option key={g.id} value={g.id}>
-                                    {g.code} · {g.name}
-                                </option>
-                            ))}
-                        </select>
+                            placeholder="Select a grower"
+                            options={[
+                                ...(facility
+                                    ? [
+                                          {
+                                              value: '',
+                                              label: 'Independent facility',
+                                          },
+                                      ]
+                                    : []),
+                                ...growers.map((record) => ({
+                                    value: record.id,
+                                    label: `${record.code} · ${record.name}`,
+                                })),
+                            ]}
+                        />
                         <InputError message={errors.grower_id} />
                         {typeId && !facility && (
                             <>

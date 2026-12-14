@@ -17,10 +17,7 @@ export default function RecordForm({
     return (
         <main className="w-full max-w-2xl space-y-6 p-4 sm:p-6">
             <Head title={title} />
-            <DirectoryHeader
-                title={grower ? 'Edit ' + grower.name : title}
-                organization={organization.name}
-            />
+            <DirectoryHeader title={grower ? 'Edit ' + grower.name : title} />
             <Form
                 {...(grower
                     ? update.form([organization.id, grower.id])

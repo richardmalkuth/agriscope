@@ -1,4 +1,5 @@
 import { Form, Head, Link, usePage } from '@inertiajs/react';
+import { SearchableSelect } from '@/components/ui/searchable-select';
 import Heading from '@/components/heading';
 import InputError from '@/components/input-error';
 import DirectoryTable from '@/components/directory-table';
@@ -55,10 +56,7 @@ export default function WeeklyFarmReport({
     return (
         <main className="max-w-5xl space-y-6 p-6">
             <Head title="Weekly farm production report" />
-            <Heading
-                title="Weekly farm production report"
-                description={organization.name + ' · Banana'}
-            />
+            <Heading title="Weekly farm production report" />
             {hasReportGuide && (
                 <Link
                     className="underline"
@@ -81,26 +79,22 @@ export default function WeeklyFarmReport({
                     <>
                         <div className="grid gap-1">
                             <Label htmlFor="farm_id">Farm</Label>
-                            <select
+                            <SearchableSelect
+                                key={report?.farm.id ?? ''}
                                 id="farm_id"
                                 name="farm_id"
                                 defaultValue={report?.farm.id ?? ''}
                                 required
-                                className="rounded-md border bg-background p-2"
-                            >
-                                <option value="" disabled>
-                                    Select a farm
-                                </option>
-                                {farms.map((f) => (
-                                    <option key={f.id} value={f.id}>
-                                        {f.code} · {f.name}
-                                    </option>
-                                ))}
-                            </select>
+                                placeholder="Select a farm"
+                                options={farms.map((record) => ({
+                                    value: record.id,
+                                    label: `${record.code} · ${record.name}`,
+                                }))}
+                            />
                             <InputError message={filterErrors.farm_id} />
                         </div>
                         <div className="grid gap-1">
-                            <Label htmlFor="year">ISO year</Label>
+                            <Label htmlFor="year">Year</Label>
                             <Input
                                 className="w-28"
                                 type="number"
@@ -114,7 +108,7 @@ export default function WeeklyFarmReport({
                             <InputError message={filterErrors.year} />
                         </div>
                         <div className="grid gap-1">
-                            <Label htmlFor="week">ISO week</Label>
+                            <Label htmlFor="week">Week</Label>
                             <Input
                                 className="w-24"
                                 type="number"

@@ -45,14 +45,22 @@ test('workflow visibility requires an enabled workflow and permission in the act
 
     $this->actingAs($this->operator)->put(route('platform.organizations.updateWorkflow', [$this->first, 'inspection']), ['enabled' => true])->assertRedirect();
     $this->actingAs($member)->put(route('organizations.activate', $this->first))->assertRedirect();
-    $this->get(route('dashboard'))->assertInertia(fn (AssertableInertia $page) => $page->where('availableWorkflows', ['Inspection']));
+    $this->get(route('dashboard'))->assertInertia(fn (AssertableInertia $page) => $page->where('workflowNavigation.inspection', true)->where('workflowNavigation.inspectionUpload', true)->where('workflowNavigation.production', false));
     $this->put(route('organizations.activate', $this->second))->assertRedirect();
-    $this->get(route('dashboard'))->assertInertia(fn (AssertableInertia $page) => $page->where('availableWorkflows', []));
+    $this->get(route('dashboard'))->assertInertia(fn (AssertableInertia $page) => $page->where('workflowNavigation.inspection', false)->where('workflowNavigation.inspectionUpload', false));
 
     $viewer = User::factory()->create();
     $viewer->organizations()->attach($this->first);
     setPermissionsTeamId($this->first->id);
     $viewer->assignRole('Customer');
     $this->actingAs($viewer)->put(route('organizations.activate', $this->first))->assertRedirect();
-    $this->get(route('dashboard'))->assertInertia(fn (AssertableInertia $page) => $page->where('availableWorkflows', []));
+    $this->get(route('dashboard'))->assertInertia(fn (AssertableInertia $page) => $page->where('workflowNavigation.inspection', false)->where('workflowNavigation.inspectionUpload', false));
+
+    setPermissionsTeamId($this->first->id);
+    $viewer->givePermissionTo('inspection.view');
+    $this->get(route('inspection-upload.report', $this->first))->assertInertia(fn (AssertableInertia $page) => $page
+        ->where('workflowNavigation.inspection', true)
+        ->where('workflowNavigation.inspectionUpload', false));
+    $this->get(route('inspection-upload.show', $this->first))->assertForbidden();
+
 });

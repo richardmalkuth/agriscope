@@ -2,7 +2,6 @@
 
 namespace App\Http\Controllers;
 
-use App\Models\Organization;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
@@ -21,12 +20,7 @@ class OrganizationController extends Controller
             'portalCustomers' => $active ? $active->customers()->whereIn('id', DB::table('customer_users')->select('customer_id')
                 ->where('organization_id', $active->id)->where('user_id', $request->user()->id))->orderBy('name')->get(['id', 'name']) : [],
             'inspectionMetrics' => $active && Gate::allows('viewOperationalIssues', $active) ? app(InspectionReport::class)->data($active, $request) : null,
-            'canPreviewInspection' => $active && Gate::allows('previewInspectionUpload', $active),
-            'availableWorkflows' => $active ? collect(Organization::WORKFLOWS)
-                ->filter(fn (string $label, string $workflow): bool => match ($workflow) {
-                    'inspection' => Gate::allows('viewOperationalIssues', $active), 'production' => Gate::allows('viewProductionHistory', $active), 'customer-feedback' => Gate::allows('viewFeedbackInbox', $active), default => Gate::allows('viewWorkflow', [$active, $workflow])
-                })
-                ->values() : [],
+
         ]);
     }
 

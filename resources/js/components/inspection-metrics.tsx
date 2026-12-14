@@ -7,6 +7,7 @@ import {
     SelectTrigger,
     SelectValue,
 } from '@/components/ui/select';
+import { SearchableSelect } from '@/components/ui/searchable-select';
 import { dashboard } from '@/routes';
 import { report as inspectionReport } from '@/routes/inspection-upload';
 
@@ -14,7 +15,7 @@ export type Metrics = {
     week: string;
     farm: string;
     weeks: string[];
-    farms: string[];
+    farms: { code: string; name: string }[];
     score: number | null;
     defects: { code: string; name: string; total: number }[];
 };
@@ -38,22 +39,27 @@ export default function InspectionMetrics({
     }
     const filters = [
         {
-            label: 'ISO week',
+            label: 'Week',
             value: data.week,
             all: 'All weeks',
-            options: data.weeks,
+            searchable: data.weeks.length > 12,
+            options: data.weeks.map((week) => ({ value: week, label: week })),
             onChange: (week: string) => filter(week, data.farm),
         },
         {
             label: 'Box farm code',
             value: data.farm,
             all: 'All farms',
-            options: data.farms,
+            searchable: true,
+            options: data.farms.map((farm) => ({
+                value: farm.code,
+                label: `${farm.code} · ${farm.name}`,
+            })),
             onChange: (farm: string) => filter(data.week, farm),
         },
     ];
     return (
-        <section className="overflow-hidden rounded-xl border bg-card">
+        <section className="rounded-xl border bg-card">
             <header className="flex flex-wrap items-end justify-between gap-4 border-b p-4 sm:p-5">
                 <h2 className="text-lg font-semibold">Inspection results</h2>
                 <div className="flex flex-wrap gap-3">
@@ -62,27 +68,44 @@ export default function InspectionMetrics({
                             <span className="text-xs font-medium text-muted-foreground">
                                 {control.label}
                             </span>
-                            <Select
-                                value={control.value}
-                                onValueChange={control.onChange}
-                            >
-                                <SelectTrigger
-                                    aria-label={control.label}
-                                    className="min-w-32"
+                            {control.searchable ? (
+                                <SearchableSelect
+                                    label={control.label}
+                                    value={control.value}
+                                    onValueChange={control.onChange}
+                                    options={[
+                                        { value: 'all', label: control.all },
+                                        ...control.options,
+                                    ]}
+                                />
+                            ) : (
+                                <Select
+                                    value={control.value}
+                                    onValueChange={control.onChange}
                                 >
-                                    <SelectValue />
-                                </SelectTrigger>
-                                <SelectContent>
-                                    <SelectItem value="all">
-                                        {control.all}
-                                    </SelectItem>
-                                    {control.options.map((value) => (
-                                        <SelectItem key={value} value={value}>
-                                            {value}
+                                    <SelectTrigger
+                                        aria-label={control.label}
+                                        className="min-w-32"
+                                    >
+                                        <SelectValue />
+                                    </SelectTrigger>
+                                    <SelectContent>
+                                        <SelectItem value="all">
+                                            {control.all}
                                         </SelectItem>
-                                    ))}
-                                </SelectContent>
-                            </Select>
+                                        {control.options.map(
+                                            ({ value, label }) => (
+                                                <SelectItem
+                                                    key={value}
+                                                    value={value}
+                                                >
+                                                    {label}
+                                                </SelectItem>
+                                            ),
+                                        )}
+                                    </SelectContent>
+                                </Select>
+                            )}
                         </div>
                     ))}
                 </div>
@@ -94,9 +117,7 @@ export default function InspectionMetrics({
             ) : (
                 <div className="grid sm:grid-cols-[minmax(12rem,1fr)_2fr]">
                     <div className="flex flex-col justify-center gap-2 bg-emerald-50 p-5 dark:bg-emerald-950/40">
-                        <h3 className="text-sm font-medium">
-                            Overall inspection score
-                        </h3>
+                        <h3 className="text-sm font-medium">Overall score</h3>
                         <p className="text-4xl font-semibold tracking-tight text-emerald-800 tabular-nums dark:text-emerald-300">
                             {data.score}
                             <span className="text-2xl">%</span>

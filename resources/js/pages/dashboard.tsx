@@ -1,11 +1,5 @@
 import { Head, Link, usePage } from '@inertiajs/react';
-import {
-    ArrowRight,
-    ClipboardCheck,
-    Layers,
-    MessageSquare,
-    Sprout,
-} from 'lucide-react';
+import { ArrowRight } from 'lucide-react';
 import Heading from '@/components/heading';
 import InspectionMetrics, {
     type Metrics,
@@ -14,49 +8,15 @@ import { Button } from '@/components/ui/button';
 import { dashboard } from '@/routes';
 import { index as requests } from '@/routes/access-requests';
 import { show as showPortal } from '@/routes/customers/portal';
-import { show as inspectionUpload } from '@/routes/inspection-upload';
-import { index as operationalIssues } from '@/routes/issues';
-import { index as taskRegister } from '@/routes/issues/tasks';
-import { history as productionHistory } from '@/routes/production';
 import { edit as security } from '@/routes/security';
-import { index as feedbackInbox } from '@/routes/staff-feedback';
 
 type Props = {
     inspectionMetrics: Metrics | null;
-    canPreviewInspection: boolean;
     portalCustomers: { id: number; name: string }[];
-    availableWorkflows: string[];
-};
-
-const workflows = {
-    Production: {
-        icon: Sprout,
-        links: [
-            { label: 'Weekly production history', route: productionHistory },
-        ],
-    },
-    Inspection: {
-        icon: ClipboardCheck,
-        links: [
-            { label: 'Operational issues', route: operationalIssues },
-            { label: 'Corrective task register', route: taskRegister },
-            {
-                label: 'Upload inspections',
-                route: inspectionUpload,
-                requiresUploadPermission: true,
-            },
-        ],
-    },
-    'Customer Feedback': {
-        icon: MessageSquare,
-        links: [{ label: 'Customer feedback inbox', route: feedbackInbox }],
-    },
 };
 
 export default function Dashboard({
     inspectionMetrics,
-    canPreviewInspection,
-    availableWorkflows,
     portalCustomers,
 }: Props) {
     const { administration, organizationSwitcher } = usePage().props;
@@ -123,61 +83,6 @@ export default function Dashboard({
                     </ul>
                 </section>
             )}
-            {organization &&
-                (availableWorkflows.length > 0 ||
-                    portalCustomers.length === 0) && (
-                    <section className="grid gap-3">
-                        <Heading variant="small" title="Available workflows" />
-                        {availableWorkflows.length ? (
-                            <ul className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
-                                {availableWorkflows.map((name) => {
-                                    const workflow =
-                                        workflows[
-                                            name as keyof typeof workflows
-                                        ];
-                                    const Icon = workflow?.icon ?? Layers;
-                                    return (
-                                        <li
-                                            key={name}
-                                            className="rounded-xl border bg-card p-4"
-                                        >
-                                            <h3 className="mb-3 flex items-center gap-2 text-sm font-semibold">
-                                                <Icon className="size-5 text-emerald-700 dark:text-emerald-400" />
-                                                {name}
-                                            </h3>
-                                            {workflow?.links
-                                                .filter(
-                                                    (link) =>
-                                                        !(
-                                                            'requiresUploadPermission' in
-                                                            link
-                                                        ) ||
-                                                        canPreviewInspection,
-                                                )
-                                                .map((link) => (
-                                                    <Link
-                                                        key={link.label}
-                                                        className="flex items-center justify-between gap-2 border-t py-2 text-sm hover:underline"
-                                                        href={link.route(
-                                                            organization.id,
-                                                        )}
-                                                    >
-                                                        {link.label}
-                                                        <ArrowRight className="size-4 text-muted-foreground" />
-                                                    </Link>
-                                                ))}
-                                        </li>
-                                    );
-                                })}
-                            </ul>
-                        ) : (
-                            <p className="text-sm text-muted-foreground">
-                                No workflows are available for your account in{' '}
-                                {organization.name}.
-                            </p>
-                        )}
-                    </section>
-                )}
             {administration.systemAccess !== 'ready' && (
                 <footer className="border-t pt-4">
                     <Link

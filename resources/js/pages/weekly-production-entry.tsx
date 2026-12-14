@@ -1,4 +1,5 @@
 import { Form, Head, Link } from '@inertiajs/react';
+import { SearchableSelect } from '@/components/ui/searchable-select';
 import DirectoryTable from '@/components/directory-table';
 import Heading from '@/components/heading';
 import InputError from '@/components/input-error';
@@ -39,10 +40,7 @@ export default function WeeklyProductionEntry({
     return (
         <main className="max-w-5xl space-y-6 p-6">
             <Head title="Enter weekly production" />
-            <Heading
-                title="Enter weekly production"
-                description={organization.name + ' · Banana'}
-            />
+            <Heading title="Enter weekly production" />
             {hasEntryGuide && (
                 <a
                     className="underline"
@@ -60,26 +58,22 @@ export default function WeeklyProductionEntry({
                         <div className="flex flex-wrap items-start gap-3">
                             <div className="grid gap-1">
                                 <Label htmlFor="farm_id">Farm</Label>
-                                <select
+                                <SearchableSelect
+                                    key={initial.farm_id ?? ''}
                                     id="farm_id"
                                     name="farm_id"
-                                    required
                                     defaultValue={initial.farm_id ?? ''}
-                                    className="rounded-md border bg-background p-2"
-                                >
-                                    <option value="" disabled>
-                                        Select a farm
-                                    </option>
-                                    {farms.map((f) => (
-                                        <option value={f.id} key={f.id}>
-                                            {f.code} · {f.name}
-                                        </option>
-                                    ))}
-                                </select>
+                                    required
+                                    placeholder="Select a farm"
+                                    options={farms.map((record) => ({
+                                        value: record.id,
+                                        label: `${record.code} · ${record.name}`,
+                                    }))}
+                                />
                                 <InputError message={errors.farm_id} />
                             </div>
                             <div className="grid gap-1">
-                                <Label htmlFor="year">ISO year</Label>
+                                <Label htmlFor="year">Year</Label>
                                 <Input
                                     id="year"
                                     name="year"
@@ -93,7 +87,7 @@ export default function WeeklyProductionEntry({
                                 <InputError message={errors.year} />
                             </div>
                             <div className="grid gap-1">
-                                <Label htmlFor="week">ISO week</Label>
+                                <Label htmlFor="week">Week</Label>
                                 <Input
                                     id="week"
                                     name="week"

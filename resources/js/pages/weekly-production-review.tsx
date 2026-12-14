@@ -37,7 +37,7 @@ export default function WeeklyProductionReview({
             <Head title="Review weekly production" />
             <Heading
                 title="Review weekly production"
-                description={`${organization.name} · ${farm.code} · ${farm.name} · ${draft.year}-W${String(draft.week).padStart(2, '0')}`}
+                description={`${farm.code} · ${farm.name} · ${draft.year}-W${String(draft.week).padStart(2, '0')}`}
             />
             {draft.outdated && (
                 <section aria-label="Outdated preview" className="space-y-2">

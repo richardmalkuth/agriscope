@@ -2,11 +2,14 @@ import { Link, usePage } from '@inertiajs/react';
 import {
     BookOpen,
     Building2,
+    ClipboardCheck,
     ContactRound,
+    FolderOpen,
     FolderGit2,
     History,
     LayoutGrid,
     MapPin,
+    MessageSquare,
     Sprout,
     Users,
     UsersRound,
@@ -37,6 +40,16 @@ import { index as helpRevisions } from '@/routes/help/revisions';
 import { index as helpPublications } from '@/routes/platform/help';
 import { index as organizations } from '@/routes/platform/organizations';
 import { index as users } from '@/routes/platform/users';
+import {
+    show as inspectionUpload,
+    report as inspectionReport,
+} from '@/routes/inspection-upload';
+import { index as issues } from '@/routes/issues';
+import { index as tasks } from '@/routes/issues/tasks';
+import { history as productionHistory } from '@/routes/production';
+import { create as productionEntry } from '@/routes/production/entry';
+import { show as productionReport } from '@/routes/production/report';
+import { index as feedback } from '@/routes/staff-feedback';
 import type { NavItem } from '@/types';
 
 const footerNavItems: NavItem[] = [
@@ -57,12 +70,64 @@ export function AppSidebar() {
         customerDirectoryOrganizationId,
         organizationSwitcher: { activeId },
         administration,
+        workflowNavigation,
     } = usePage().props;
-    const mainNavItems: NavItem[] = [
+    const mainNavItems: React.ComponentProps<typeof NavMain>['items'] = [
         { title: 'Dashboard', href: dashboard(), icon: LayoutGrid },
     ];
+    if (activeId !== null) {
+        if (workflowNavigation.production) {
+            const items: NavItem[] = [
+                {
+                    title: 'Production History',
+                    href: productionHistory(activeId),
+                },
+                {
+                    title: 'Weekly Farm Production Report',
+                    href: productionReport(activeId),
+                },
+            ];
+            if (workflowNavigation.productionEntry) {
+                items.unshift({
+                    title: 'Weekly Production Entry',
+                    href: productionEntry(activeId),
+                });
+            }
+            mainNavItems.push({ title: 'Production', icon: Sprout, items });
+        }
+        if (workflowNavigation.inspection) {
+            const items: NavItem[] = [
+                {
+                    title: 'Farm Inspection Report',
+                    href: inspectionReport(activeId),
+                },
+                { title: 'Operational Issues', href: issues(activeId) },
+                { title: 'Corrective Task Register', href: tasks(activeId) },
+            ];
+            if (workflowNavigation.inspectionUpload) {
+                items.unshift({
+                    title: 'Pre-departure Inspection Upload',
+                    href: inspectionUpload(activeId),
+                });
+            }
+            mainNavItems.push({
+                title: 'Inspection',
+                icon: ClipboardCheck,
+                items,
+            });
+        }
+        if (workflowNavigation.feedback) {
+            mainNavItems.push({
+                title: 'Customer Feedback',
+                icon: MessageSquare,
+                href: feedback(activeId),
+            });
+        }
+    }
+
+    const directoryItems: NavItem[] = [];
     if (customerDirectoryOrganizationId !== null) {
-        mainNavItems.push({
+        directoryItems.push({
             title: 'Customers',
             href: customers(customerDirectoryOrganizationId),
             icon: ContactRound,
@@ -70,15 +135,23 @@ export function AppSidebar() {
     }
 
     if (activeId !== null && administration.canManageOperationalSites) {
-        mainNavItems.push({
+        directoryItems.push({
             title: 'Growers',
             href: growers(activeId),
             icon: Sprout,
         });
-        mainNavItems.push({
+        directoryItems.push({
             title: 'Operational Sites',
             href: sites(activeId),
             icon: MapPin,
+        });
+    }
+
+    if (directoryItems.length > 0) {
+        mainNavItems.push({
+            title: 'Directories',
+            icon: FolderOpen,
+            items: directoryItems,
         });
     }
 

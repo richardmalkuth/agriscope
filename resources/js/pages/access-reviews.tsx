@@ -36,7 +36,7 @@ export default function AccessReviews({
     return (
         <main className="max-w-2xl space-y-6 p-6">
             <Head title="Manage members" />
-            <Heading title="Manage members" description={organization.name} />
+            <Heading title="Manage members" />
             <Button asChild>
                 <Link href={create(organization.id)}>Invite a member</Link>
             </Button>

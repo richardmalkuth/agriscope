@@ -43,7 +43,7 @@ final class InspectionSampleValidator
             } else {
                 $date = (new DateTimeImmutable)->setDate($packingYear, (int) substr($box, 5, 2), (int) substr($box, 7, 2));
                 if ((int) $date->format('o') !== $year || (int) $date->format('W') !== $week) {
-                    $error('Date', "The box packing date must fall within ISO week {$week} of {$year}.");
+                    $error('Date', "The box packing date must fall within week {$week} of {$year}.");
                 } elseif ($box[9] >= '1' && $box[9] <= '7' && $date->format('N') !== $box[9]) {
                     $error('Daycode', 'Boxcode digit 10 must match the weekday of the encoded packing date.');
                 } elseif (($cells[1] ?? '') !== '' && $cells[1] !== $date->format('Y-m-d')) {

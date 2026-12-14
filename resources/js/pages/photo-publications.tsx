@@ -2,7 +2,6 @@ import { Form, Head, Link } from '@inertiajs/react';
 import Heading from '@/components/heading';
 import DirectoryTable from '@/components/directory-table';
 import { Button } from '@/components/ui/button';
-import { show } from '@/routes/issues';
 import { update } from '@/routes/issues/photos';
 import { index as taskPublications } from '@/routes/issues/tasks/publications';
 
@@ -22,9 +21,6 @@ export default function PhotoPublications({
     return (
         <main className="max-w-3xl space-y-6 p-6">
             <Head title="Publish completion photo" />
-            <Link className="underline" href={show([organizationId, issueId])}>
-                Back to issue history
-            </Link>
             <Heading
                 title={`Publish photo #${eventId}`}
                 description={`Choose which customers with access to task #${taskId} can open this photo.`}

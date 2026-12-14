@@ -23,11 +23,8 @@ export default function History({
 }) {
     return (
         <main className="w-full space-y-5 p-6">
-            <Head title="My inspection preview history" />
-            <Heading
-                title="My inspection preview history"
-                description={organization.name}
-            />
+            <Head title="Inspection preview history" />
+            <Heading title="Inspection preview history" />
             <Link className="underline" href={show(organization.id)}>
                 Preview a workbook
             </Link>
@@ -36,7 +33,7 @@ export default function History({
                 columns={[
                     'Workbook',
                     'Previewed',
-                    'ISO week',
+                    'Week',
                     'Status',
                     'Samples reviewed',
                     'Actions',

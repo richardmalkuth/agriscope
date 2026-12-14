@@ -23,6 +23,13 @@ declare module '@inertiajs/core' {
                 options: { id: number; name: string }[];
                 activeId: number | null;
             };
+            workflowNavigation: {
+                production: boolean;
+                productionEntry: boolean;
+                inspection: boolean;
+                inspectionUpload: boolean;
+                feedback: boolean;
+            };
             customerDirectoryOrganizationId: number | null;
             sidebarOpen: boolean;
             [key: string]: unknown;

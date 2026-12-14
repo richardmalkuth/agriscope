@@ -28,10 +28,7 @@ export default function Directory({ organization, sites }: Props) {
     return (
         <main className="w-full min-w-0 space-y-6 p-4 sm:p-6">
             <Head title="Operational Sites" />
-            <DirectoryHeader
-                title="Operational Sites"
-                organization={organization.name}
-            >
+            <DirectoryHeader title="Operational Sites">
                 <Button asChild>
                     <Link href={create(organization.id)}>
                         Add operational site

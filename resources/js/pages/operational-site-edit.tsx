@@ -1,4 +1,5 @@
 import { Form, Head } from '@inertiajs/react';
+import { SearchableSelect } from '@/components/ui/searchable-select';
 import { Label } from '@/components/ui/label';
 import { Input } from '@/components/ui/input';
 import InputError from '@/components/input-error';
@@ -25,10 +26,7 @@ export default function EditSite({
     return (
         <main className="w-full max-w-2xl space-y-6 p-4 sm:p-6">
             <Head title="Edit Operational Site" />
-            <DirectoryHeader
-                title={'Edit ' + site.name}
-                organization={organization.name}
-            />
+            <DirectoryHeader title={'Edit ' + site.name} />
             <Form
                 {...update.form([organization.id, site.id])}
                 errorBag="editSite"
@@ -41,24 +39,22 @@ export default function EditSite({
                                 <Label htmlFor="grower_id">
                                     Operating grower
                                 </Label>
-                                <select
-                                    name="grower_id"
+                                <SearchableSelect
                                     id="grower_id"
+                                    name="grower_id"
                                     defaultValue={site.grower?.id ?? ''}
-                                    className="h-9 rounded-md border bg-background px-3 text-sm"
-                                >
-                                    <option value="">
-                                        Independent facility
-                                    </option>
-                                    {growers.map((grower) => (
-                                        <option
-                                            key={grower.id}
-                                            value={grower.id}
-                                        >
-                                            {grower.code} · {grower.name}
-                                        </option>
-                                    ))}
-                                </select>
+                                    placeholder="Independent facility"
+                                    options={[
+                                        {
+                                            value: '',
+                                            label: 'Independent facility',
+                                        },
+                                        ...growers.map((record) => ({
+                                            value: record.id,
+                                            label: `${record.code} · ${record.name}`,
+                                        })),
+                                    ]}
+                                />
                                 <InputError message={errors.grower_id} />
                             </>
                         )}

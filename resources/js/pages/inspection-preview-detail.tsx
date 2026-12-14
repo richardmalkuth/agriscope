@@ -5,7 +5,7 @@ import { Button } from '@/components/ui/button';
 import { Head, Link, useForm } from '@inertiajs/react';
 import Heading from '@/components/heading';
 import DirectoryTable from '@/components/directory-table';
-import { history, show, confirm, submission } from '@/routes/inspection-upload';
+import { show, confirm, submission } from '@/routes/inspection-upload';
 import type { PreviewSummary } from './inspection-preview-history';
 export default function Detail({
     organization,
@@ -27,14 +27,9 @@ export default function Detail({
     return (
         <main className="max-w-5xl space-y-5 p-6">
             <Head title="Inspection preview" />
-            <Link className="underline" href={history(organization.id)}>
-                Back to my preview history
-            </Link>
             <Heading
                 title={preview.filename}
                 description={
-                    organization.name +
-                    ' · ' +
                     preview.iso_year +
                     ' W' +
                     preview.iso_week +

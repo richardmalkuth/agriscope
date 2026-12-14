@@ -33,7 +33,7 @@ final class InspectionUploadWindow
     {
         $key = sprintf('%04d-W%02d', $year, $week);
         if (! in_array($key, self::weeks($user), true)) {
-            throw ValidationException::withMessages([$field => "ISO week {$key} is not open for inspection uploads (Asia/Manila)."]);
+            throw ValidationException::withMessages([$field => "Week {$key} is not open for inspection uploads (Asia/Manila)."]);
         }
     }
 }

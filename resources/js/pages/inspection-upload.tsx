@@ -2,6 +2,14 @@ import { Head, Link, useHttp } from '@inertiajs/react';
 import { useState } from 'react';
 import Heading from '@/components/heading';
 import { Button } from '@/components/ui/button';
+import { SearchableSelect } from '@/components/ui/searchable-select';
+import {
+    Select,
+    SelectContent,
+    SelectItem,
+    SelectTrigger,
+    SelectValue,
+} from '@/components/ui/select';
 import { Input } from '@/components/ui/input';
 import { create as addGrower } from '@/routes/growers';
 import { create as addSite } from '@/routes/operational-sites';
@@ -46,38 +54,59 @@ export default function InspectionUpload({ organization, demo, weeks }: Props) {
     });
     const [result, setResult] = useState<Result | null>(null);
     const [failure, setFailure] = useState('');
+    const selectedWeek = form.data.year + '-W' + form.data.week;
+
+    function changeWeek(selected: string) {
+        setResult(null);
+        setFailure('');
+        form.clearErrors();
+        const [year, week] = selected.split('-W');
+        form.setData({ ...form.data, year, week });
+    }
+
     return (
         <main className="max-w-4xl space-y-5 p-6">
             <Head title="Pre-departure inspection upload" />
-            <Heading
-                title="Pre-departure inspection upload"
-                description={`${organization.name} · Each box code identifies its source farm. One workbook can cover multiple farms.`}
-            />
-            <p>
-                Choose the product, consignee, and market together in column A
-                for each sampled box. Keep the leading zero in column C. The
-                inspection date and grower fill in from the box code. Correct
-                any unknown farm codes before previewing.
+            <Heading title="Pre-departure inspection upload" />
+            <p className="text-sm text-muted-foreground">
+                One workbook can cover multiple farms. Choose the product,
+                consignee, and market together in column A for each sampled box.
+                Keep the leading zero in column C. The inspection date and
+                grower fill in from the box code. Correct any unknown farm codes
+                before previewing.
             </p>
-            <label className="block">
-                Reporting week (Asia/Manila)
-                <select
-                    className="block rounded-md border p-2"
-                    value={form.data.year + '-W' + form.data.week}
-                    disabled={weeks.length === 1 || form.processing}
-                    onChange={(event) => {
-                        setResult(null);
-                        setFailure('');
-                        form.clearErrors();
-                        const [year, week] = event.target.value.split('-W');
-                        form.setData({ ...form.data, year, week });
-                    }}
-                >
-                    {weeks.map((week) => (
-                        <option key={week}>{week}</option>
-                    ))}
-                </select>
-            </label>
+            <div className="grid w-fit gap-1">
+                <label htmlFor="inspection-week">Week (Asia/Manila)</label>
+                {weeks.length > 12 ? (
+                    <SearchableSelect
+                        id="inspection-week"
+                        value={selectedWeek}
+                        disabled={form.processing}
+                        onValueChange={changeWeek}
+                        options={weeks.map((week) => ({
+                            value: week,
+                            label: week,
+                        }))}
+                    />
+                ) : (
+                    <Select
+                        value={selectedWeek}
+                        onValueChange={changeWeek}
+                        disabled={weeks.length === 1 || form.processing}
+                    >
+                        <SelectTrigger id="inspection-week">
+                            <SelectValue />
+                        </SelectTrigger>
+                        <SelectContent>
+                            {weeks.map((week) => (
+                                <SelectItem key={week} value={week}>
+                                    {week}
+                                </SelectItem>
+                            ))}
+                        </SelectContent>
+                    </Select>
+                )}
+            </div>
             <Button asChild variant="outline">
                 <a
                     href={template.url(organization.id, {

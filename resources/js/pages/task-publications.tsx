@@ -1,8 +1,7 @@
-import { Form, Head, Link } from '@inertiajs/react';
+import { Form, Head } from '@inertiajs/react';
 import Heading from '@/components/heading';
 import DirectoryTable from '@/components/directory-table';
 import { Button } from '@/components/ui/button';
-import { show } from '@/routes/issues';
 import { publish, withdraw } from '@/routes/issues/tasks/publications';
 import type { PublishedTask } from '@/types/published-task';
 
@@ -20,9 +19,6 @@ export default function TaskPublications({
     return (
         <main className="max-w-3xl space-y-6 p-6">
             <Head title="Customer publication" />
-            <Link href={show([organizationId, issueId])} className="underline">
-                Back to issue
-            </Link>
             <Heading
                 title={`Publish task #${task.id}`}
                 description="Choose which customers can see the following task details."

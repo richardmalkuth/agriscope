@@ -8,7 +8,7 @@ import DirectoryTable, {
 } from '@/components/directory-table';
 import type { DirectoryPage } from '@/components/directory-table';
 import type { CodedRecord } from '@/types';
-import { edit, index } from '@/routes/growers';
+import { edit } from '@/routes/growers';
 import { edit as editSite, show } from '@/routes/operational-sites';
 export default function Grower({
     organization,
@@ -28,23 +28,13 @@ export default function Grower({
     return (
         <main className="w-full min-w-0 space-y-6 p-4 sm:p-6">
             <Head title={grower.name} />
-            <nav
-                aria-label="Record actions"
-                className="flex flex-wrap items-center justify-between gap-2"
-            >
-                <Button asChild variant="outline">
-                    <Link href={index(organization.id)}>Back to growers</Link>
-                </Button>
+            <DirectoryHeader title={grower.code + ' · ' + grower.name}>
                 <Button asChild>
                     <Link href={edit([organization.id, grower.id])}>
                         Edit grower
                     </Link>
                 </Button>
-            </nav>
-            <DirectoryHeader
-                title={grower.code + ' · ' + grower.name}
-                organization={organization.name}
-            />
+            </DirectoryHeader>
             <Heading variant="small" title="Operational Sites" />
             <DirectoryTable
                 label="Operational Sites"

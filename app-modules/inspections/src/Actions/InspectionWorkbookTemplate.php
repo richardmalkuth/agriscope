@@ -76,7 +76,7 @@ final class InspectionWorkbookTemplate
         $book = $reader->load(__DIR__.'/../../resources/templates/pre-departure-v2.xlsx');
         $inspection = $book->getSheet(0);
         $inspection->setTitle('Pre-departure');
-        $inspection->setCellValue('B1', 'ISO week');
+        $inspection->setCellValue('B1', 'Week');
         $inspection->setCellValue('C1', $monday->format('o-\WW'));
         $inspection->getStyle('C1')->getNumberFormat()->setFormatCode('0');
         $inspection->getStyle('B1:C1')->getProtection()->setLocked(Protection::PROTECTION_PROTECTED);

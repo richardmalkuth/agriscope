@@ -307,7 +307,8 @@ test('confirmation is private until saved, final, tenant scoped and atomic acros
     $this->assertDatabaseCount('inspection_boxes', 2);
     $upload($rows)->assertJsonPath('ready', false)->assertJsonCount(2, 'errors');
     $this->get(route('inspection-upload.submission', [$this->org, $saved]))->assertInertia(fn (AssertableInertia $p) => $p->has('boxes', 2));
-    $this->get(route('dashboard'))->assertInertia(fn (AssertableInertia $p) => $p->where('inspectionMetrics.score', 50)->where('inspectionMetrics.defects.0.code', 'UW'));
+    $this->get(route('dashboard'))->assertInertia(fn (AssertableInertia $p) => $p->where('inspectionMetrics.score', 50)->where('inspectionMetrics.defects.0.code', 'UW')
+        ->where('inspectionMetrics.farms', [['code' => '007', 'name' => $this->farm->name]]));
     $report = route('inspection-upload.report', $this->org);
     $this->get($report.'?week=all&farm=007')->assertInertia(fn (AssertableInertia $p) => $p->where('report.rows.0.boxes', 2)->where('report.rows.0.affected', 1)->where('report.rows.0.occurrences', 15)->has('report.boxes.data', 2));
     $this->get($report.'?week=2026-W01')->assertInertia(fn (AssertableInertia $p) => $p->where('report.score', null));
@@ -359,7 +360,7 @@ test('a pending multi-box preview closes at Manila midnight on Monday and a save
     $pending = $upload([5 => array_replace($this->sample, ['C' => '0500701037']), 6 => array_replace($this->sample, ['C' => '0600701037'])]);
     $this->travelTo(new DateTimeImmutable('2027-01-03 16:00:00 UTC'));
     $this->post(route('inspection-upload.confirm', [$this->org, $pending]))
-        ->assertSessionHasErrors(['confirmation' => 'ISO week 2026-W53 is not open for inspection uploads (Asia/Manila).']);
+        ->assertSessionHasErrors(['confirmation' => 'Week 2026-W53 is not open for inspection uploads (Asia/Manila).']);
     $this->post(route('inspection-upload.confirm', [$this->org, $saved]))->assertRedirect(route('inspection-upload.submission', [$this->org, DB::table('inspection_submissions')->soleValue('id')]));
     $this->assertDatabaseCount('inspection_submissions', 1);
     $this->assertDatabaseCount('inspection_boxes', 1);

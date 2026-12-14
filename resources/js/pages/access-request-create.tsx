@@ -11,10 +11,7 @@ export default function CreateRequest({
     return (
         <main className="max-w-2xl space-y-6 p-6">
             <Head title="Request an access change" />
-            <Heading
-                title="Request an access change"
-                description={organization.name}
-            />
+            <Heading title="Request an access change" />
             <Form
                 {...store.form(organization.id)}
                 resetOnSuccess

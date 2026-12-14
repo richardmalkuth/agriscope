@@ -14,11 +14,11 @@ type Props = {
     }[];
 };
 
-export default function OrganizationAudit({ organizationName, events }: Props) {
+export default function OrganizationAudit({ events }: Props) {
     return (
         <main className="space-y-4 p-6">
             <Head title="Audit history" />
-            <Heading title="Audit history" description={organizationName} />
+            <Heading title="Audit history" />
             <DirectoryTable
                 label="Audit history"
                 columns={['Time', 'Action', 'Actor', 'Granted role']}

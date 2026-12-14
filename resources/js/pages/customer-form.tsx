@@ -15,7 +15,7 @@ export default function RecordForm({
     return (
         <main className="max-w-2xl space-y-6 p-6">
             <Head title={title} />
-            <Heading title={title} description={organization.name} />
+            <Heading title={title} />
             <Form
                 {...(customer
                     ? update.form([organization.id, customer.id])

@@ -16,7 +16,6 @@ type Item = {
 };
 
 export default function ProductCatalog({
-    organization,
     items,
 }: {
     organization: { id: number; name: string };
@@ -25,7 +24,7 @@ export default function ProductCatalog({
     return (
         <main className="max-w-6xl space-y-6 p-6">
             <Head title="Product catalog" />
-            <Heading title="Product catalog" description={organization.name} />
+            <Heading title="Product catalog" />
             <DirectoryTable
                 label="Product catalog"
                 columns={[

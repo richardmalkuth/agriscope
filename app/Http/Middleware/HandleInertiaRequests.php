@@ -69,6 +69,18 @@ class HandleInertiaRequests extends Middleware
                     'activeId' => $user?->hasVerifiedEmail() ? $request->attributes->get('activeOrganization')?->getKey() : null,
                 ];
             }),
+            'workflowNavigation' => Inertia::always(function () use ($request): array {
+                $organization = $request->attributes->get('activeOrganization');
+                $available = $organization instanceof Organization && $request->user()?->hasVerifiedEmail();
+
+                return [
+                    'production' => $available && Gate::allows('viewProductionHistory', $organization),
+                    'productionEntry' => $available && Gate::allows('enterWeeklyProduction', $organization),
+                    'inspection' => $available && Gate::allows('viewOperationalIssues', $organization),
+                    'inspectionUpload' => $available && Gate::allows('previewInspectionUpload', $organization),
+                    'feedback' => $available && Gate::allows('viewFeedbackInbox', $organization),
+                ];
+            }),
             'customerDirectoryOrganizationId' => Inertia::always(function () use ($request): ?int {
                 $organization = $request->attributes->get('activeOrganization');
 

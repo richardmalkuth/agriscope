@@ -81,7 +81,9 @@ class InspectionReport
         $submissions = DB::table('inspection_submissions')->where('organization_id', $organization->id);
         $base = DB::table('inspection_boxes as b')->join('inspection_submissions as s', 's.id', '=', 'b.submission_id')
             ->where('s.organization_id', $organization->id)->where('b.organization_id', $organization->id);
-        $farms = (clone $base)->distinct()->orderBy('b.farm_code')->pluck('b.farm_code');
+        $farms = (clone $base)->join('operational_sites as f', 'f.id', '=', 'b.farm_id')
+            ->where('f.organization_id', $organization->id)->groupBy('b.farm_code')->orderBy('b.farm_code')
+            ->select('b.farm_code as code')->selectRaw('min(f.name) as name')->get();
         $base->when($week !== 'all', fn (Builder $q) => $q->where('s.reporting_week', $week))
             ->when($farm !== 'all', fn (Builder $q) => $q->where('b.farm_code', $farm));
         $score = (clone $base)->avg('b.score');

@@ -1,4 +1,5 @@
 import { Form, Head, Link } from '@inertiajs/react';
+import { SearchableSelect } from '@/components/ui/searchable-select';
 import Heading from '@/components/heading';
 import InputError from '@/components/input-error';
 import DirectoryTable, {
@@ -45,7 +46,7 @@ function boxes(value: Quantity) {
 const calendarFilters = [
     { field: 'quarter', label: 'Quarter', limit: 4 },
     { field: 'period', label: 'Period', limit: 13 },
-    { field: 'week', label: 'ISO week', limit: 53 },
+    { field: 'week', label: 'Week', limit: 53 },
 ] as const;
 export default function WeeklyProductionHistory({
     canEnter,
@@ -59,10 +60,7 @@ export default function WeeklyProductionHistory({
     return (
         <main className="max-w-7xl space-y-6 p-6">
             <Head title="Weekly production history" />
-            <Heading
-                title="Weekly production history"
-                description={organization.name + ' · Banana'}
-            />
+            <Heading title="Weekly production history" />
             <div className="flex flex-wrap gap-3">
                 <Button asChild variant="outline">
                     <Link
@@ -96,7 +94,7 @@ export default function WeeklyProductionHistory({
                 {({ errors, processing }) => (
                     <>
                         <div className="grid gap-1">
-                            <Label htmlFor="year">ISO year</Label>
+                            <Label htmlFor="year">Year</Label>
                             <Input
                                 id="year"
                                 name="year"
@@ -130,19 +128,20 @@ export default function WeeklyProductionHistory({
                         ))}
                         <div className="grid gap-1">
                             <Label htmlFor="farm_id">Farm</Label>
-                            <select
-                                className={selectClass}
+                            <SearchableSelect
+                                key={filters.farm_id ?? ''}
                                 id="farm_id"
                                 name="farm_id"
                                 defaultValue={filters.farm_id ?? ''}
-                            >
-                                <option value="">All farms</option>
-                                {farms.map((f) => (
-                                    <option key={f.id} value={f.id}>
-                                        {f.code} · {f.name}
-                                    </option>
-                                ))}
-                            </select>
+                                placeholder="All farms"
+                                options={[
+                                    { value: '', label: 'All farms' },
+                                    ...farms.map((record) => ({
+                                        value: record.id,
+                                        label: `${record.code} · ${record.name}`,
+                                    })),
+                                ]}
+                            />
                             <InputError message={errors.farm_id} />
                         </div>
                         <Button disabled={processing}>Apply filters</Button>
@@ -162,7 +161,7 @@ export default function WeeklyProductionHistory({
             <DirectoryTable
                 label="Weekly banana production"
                 columns={[
-                    'ISO week',
+                    'Week',
                     'Farm',
                     'Brand',
                     'Pack',

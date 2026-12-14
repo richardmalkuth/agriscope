@@ -31,7 +31,7 @@ class WeeklyProductionHistoryController
         $period = $request->integer('period') ?: null;
         $quarter = $request->integer('quarter') ?: null;
         if ($week !== null && $week > $calendar->weekCount) {
-            throw ValidationException::withMessages(['week' => "ISO year {$year} has {$calendar->weekCount} weeks."]);
+            throw ValidationException::withMessages(['week' => "Year {$year} has {$calendar->weekCount} weeks."]);
         }
         $farms = $organization->operationalSites()->withTrashed()->whereRelation('type', 'name', 'Farm')->orderBy('name')->orderBy('id')->get(['id', 'name', 'code']);
         $farmId = $request->integer('farm_id') ?: null;

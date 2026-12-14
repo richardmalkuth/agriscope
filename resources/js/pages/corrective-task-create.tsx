@@ -1,10 +1,10 @@
-import { Form, Head, Link } from '@inertiajs/react';
+import { Form, Head } from '@inertiajs/react';
+import { SearchableSelect } from '@/components/ui/searchable-select';
 import Heading from '@/components/heading';
 import InputError from '@/components/input-error';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
-import { show } from '@/routes/issues';
 import { store } from '@/routes/issues/tasks';
 
 export default function CorrectiveTaskCreate({
@@ -43,22 +43,16 @@ export default function CorrectiveTaskCreate({
                             />
                             <InputError message={errors.required_action} />
                             <Label htmlFor="assignee_id">Assignee</Label>
-                            <select
-                                name="assignee_id"
+                            <SearchableSelect
                                 id="assignee_id"
+                                name="assignee_id"
                                 required
-                                defaultValue=""
-                                className="rounded-md border bg-background p-2"
-                            >
-                                <option disabled value="">
-                                    Select a staff member
-                                </option>
-                                {assignees.map((user) => (
-                                    <option key={user.id} value={user.id}>
-                                        {user.name}
-                                    </option>
-                                ))}
-                            </select>
+                                placeholder="Select a staff member"
+                                options={assignees.map((record) => ({
+                                    value: record.id,
+                                    label: record.name,
+                                }))}
+                            />
                             <InputError message={errors.assignee_id} />
                             <Label htmlFor="due_date">Due date</Label>
                             <Input
@@ -80,9 +74,6 @@ export default function CorrectiveTaskCreate({
                     assignment.
                 </p>
             )}
-            <Link className="underline" href={show([organizationId, issueId])}>
-                Back to issue
-            </Link>
         </main>
     );
 }

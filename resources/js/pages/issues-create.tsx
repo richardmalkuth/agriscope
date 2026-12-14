@@ -1,4 +1,5 @@
 import { Form, Head, Link } from '@inertiajs/react';
+import { SearchableSelect } from '@/components/ui/searchable-select';
 import Heading from '@/components/heading';
 import InputError from '@/components/input-error';
 import { Button } from '@/components/ui/button';
@@ -43,22 +44,17 @@ export default function IssuesCreate({
                     {({ errors, processing }) => (
                         <>
                             <Label htmlFor="site">Operational Site</Label>
-                            <select
+                            <SearchableSelect
                                 id="site"
                                 name="operational_site_id"
-                                className="rounded-md border bg-background p-2"
-                                required
                                 defaultValue={source?.operational_site_id ?? ''}
-                            >
-                                <option disabled value="">
-                                    Select a site
-                                </option>
-                                {sites.map((site) => (
-                                    <option key={site.id} value={site.id}>
-                                        {site.code} · {site.name}
-                                    </option>
-                                ))}
-                            </select>
+                                required
+                                placeholder="Select a site"
+                                options={sites.map((record) => ({
+                                    value: record.id,
+                                    label: `${record.code} · ${record.name}`,
+                                }))}
+                            />
                             <InputError message={errors.operational_site_id} />
                             {[
                                 {

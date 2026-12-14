@@ -68,7 +68,7 @@ final class PreviewInspectionWorkbook
         $seenSamples = [];
         $boxes = [];
         foreach ($this->reader->rows($path) as $number => $cells) {
-            if ($number === 1 && ($cells[1] ?? null) === 'ISO week' && ($cells[2] ?? '') !== $range->start->format('o-\WW')) {
+            if ($number === 1 && in_array($cells[1] ?? null, ['Week', 'ISO week'], true) && ($cells[2] ?? '') !== $range->start->format('o-\WW')) {
                 throw ValidationException::withMessages(['workbook' => 'Download the template for the selected inspection week.']);
             }
             if ($number === 1 && ($cells[1] ?? null) === 'Packing year') {

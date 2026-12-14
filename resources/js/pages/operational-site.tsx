@@ -1,4 +1,5 @@
 import { Form, Head, Link } from '@inertiajs/react';
+import { SearchableSelect } from '@/components/ui/searchable-select';
 import { useState } from 'react';
 import { DirectoryHeader } from '@/components/directory-layout';
 import Heading from '@/components/heading';
@@ -8,7 +9,7 @@ import type { CodedRecord } from '@/types';
 import DirectoryTable from '@/components/directory-table';
 import { Button } from '@/components/ui/button';
 import { Label } from '@/components/ui/label';
-import { index, show, edit } from '@/routes/operational-sites';
+import { show, edit } from '@/routes/operational-sites';
 import { save, remove } from '@/routes/operational-sites/assignments';
 
 type Assignment = CodedRecord & {
@@ -42,25 +43,13 @@ export default function OperationalSite({
     return (
         <main className="w-full min-w-0 space-y-6 p-4 sm:p-6">
             <Head title={site.name} />
-            <nav
-                aria-label="Record actions"
-                className="flex flex-wrap items-center justify-between gap-2"
-            >
-                <Button asChild variant="outline">
-                    <Link href={index(organization.id)}>
-                        Back to Operational Sites
-                    </Link>
-                </Button>
+            <DirectoryHeader title={site.code + ' · ' + site.name}>
                 <Button asChild>
                     <Link href={edit([organization.id, site.id])}>
                         Edit operational site
                     </Link>
                 </Button>
-            </nav>
-            <DirectoryHeader
-                title={site.code + ' · ' + site.name}
-                organization={organization.name}
-            />
+            </DirectoryHeader>
             <dl className="grid grid-cols-[auto_1fr] gap-2">
                 <dt>{facility ? 'Operating grower' : 'Grower'}</dt>
                 <dd>
@@ -154,23 +143,18 @@ export default function OperationalSite({
                             <Label htmlFor="farm_id">
                                 Add or edit farm assignment
                             </Label>
-                            <select
-                                name="farm_id"
+                            <SearchableSelect
                                 id="farm_id"
-                                required
+                                name="farm_id"
                                 value={farmId}
-                                onChange={(e) => setFarmId(e.target.value)}
-                                className="rounded-md border bg-background p-2"
-                            >
-                                <option value="" disabled>
-                                    Select a farm
-                                </option>
-                                {availableFarms.map((f) => (
-                                    <option key={f.id} value={f.id}>
-                                        {f.code} · {f.name}
-                                    </option>
-                                ))}
-                            </select>
+                                onValueChange={setFarmId}
+                                required
+                                placeholder="Select a farm"
+                                options={availableFarms.map((record) => ({
+                                    value: record.id,
+                                    label: `${record.code} · ${record.name}`,
+                                }))}
+                            />
                             <InputError message={errors.farm_id} />
                             <FacilityCodeFields
                                 key={farmId}

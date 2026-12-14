@@ -20,7 +20,7 @@ export default function Directory({ organization, growers }: Props) {
     return (
         <main className="w-full min-w-0 space-y-6 p-4 sm:p-6">
             <Head title="Growers" />
-            <DirectoryHeader title="Growers" organization={organization.name}>
+            <DirectoryHeader title="Growers">
                 <Button asChild>
                     <Link href={create(organization.id)}>Add grower</Link>
                 </Button>

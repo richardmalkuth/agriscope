@@ -56,7 +56,7 @@ class WeeklyProductionEntryController
         $year = (int) $input['year'];
         $week = (int) $input['week'];
         if ($week > (new ReportingCalendar($year))->weekCount) {
-            throw ValidationException::withMessages(['week' => "ISO year {$year} has only 52 weeks."]);
+            throw ValidationException::withMessages(['week' => "Year {$year} has only 52 weeks."]);
         }
         $quantities = [];
         foreach ($input['boxes'] as $id => $quantity) {

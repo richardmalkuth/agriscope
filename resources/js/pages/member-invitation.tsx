@@ -13,7 +13,7 @@ export default function MemberInvitation({
     return (
         <main className="max-w-2xl space-y-6 p-6">
             <Head title="Invite a member" />
-            <Heading title="Invite a member" description={organization.name} />
+            <Heading title="Invite a member" />
             <Form
                 {...invite.form(organization.id)}
                 resetOnSuccess

@@ -19,7 +19,7 @@ final class InspectionDemoWorkbook
     public static function sampleCodes(Organization $organization, int $year, int $week): array
     {
         $start = CarbonImmutable::now()->setISODate($year, $week, 1);
-        abort_unless((int) $start->format('o') === $year, 422, 'Choose a valid ISO week.');
+        abort_unless((int) $start->format('o') === $year, 422, 'Choose a valid week.');
         $dates = [];
         for ($day = 0; $day < 7; $day++) {
             $date = $start->addDays($day);

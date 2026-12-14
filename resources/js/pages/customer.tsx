@@ -1,13 +1,15 @@
 import { Form, Head, Link } from '@inertiajs/react';
+import { SearchableSelect } from '@/components/ui/searchable-select';
 import CustomerPortalAccess from '@/components/customer-portal-access';
 import type { PortalAccessProps } from '@/components/customer-portal-access';
 import Heading from '@/components/heading';
+import { DirectoryHeader } from '@/components/directory-layout';
 import InputError from '@/components/input-error';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { store } from '@/routes/customers/contacts';
-import { edit, index } from '@/routes/customers';
+import { edit } from '@/routes/customers';
 
 import {
     store as assignGrower,
@@ -33,12 +35,13 @@ export default function Customer({
     return (
         <main className="max-w-2xl space-y-6 p-6">
             <Head title={customer.name} />
-            <Heading title={customer.name} description={organization.name} />
-            <Button asChild variant="outline">
-                <Link href={edit([organization.id, customer.id])}>
-                    Edit customer
-                </Link>
-            </Button>
+            <DirectoryHeader title={customer.name}>
+                <Button asChild variant="outline">
+                    <Link href={edit([organization.id, customer.id])}>
+                        Edit customer
+                    </Link>
+                </Button>
+            </DirectoryHeader>
             <dl className="grid grid-cols-[auto_1fr] gap-x-4 gap-y-2">
                 <dt>Customer ID</dt>
                 <dd>{customer.id}</dd>
@@ -96,25 +99,16 @@ export default function Customer({
                         {({ errors, processing }) => (
                             <>
                                 <Label htmlFor="grower-id">Grower</Label>
-                                <select
+                                <SearchableSelect
                                     id="grower-id"
                                     name="grower_id"
                                     required
-                                    defaultValue=""
-                                    className="rounded-md border bg-background p-2"
-                                >
-                                    <option value="" disabled>
-                                        Select a grower
-                                    </option>
-                                    {available.map((grower) => (
-                                        <option
-                                            key={grower.id}
-                                            value={grower.id}
-                                        >
-                                            {grower.name} ({grower.code})
-                                        </option>
-                                    ))}
-                                </select>
+                                    placeholder="Select a grower"
+                                    options={available.map((record) => ({
+                                        value: record.id,
+                                        label: `${record.code} · ${record.name}`,
+                                    }))}
+                                />
                                 <InputError message={errors.grower_id} />
                                 <Button className="w-fit" disabled={processing}>
                                     Assign grower
@@ -179,9 +173,6 @@ export default function Customer({
                 target={[organization.id, customer.id]}
                 {...portalAccess}
             />
-            <Link className="underline" href={index(organization.id)}>
-                Back to customers
-            </Link>
         </main>
     );
 }

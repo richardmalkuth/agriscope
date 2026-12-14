@@ -1,7 +1,7 @@
-import { Form, Head, Link } from '@inertiajs/react';
+import { Form, Head } from '@inertiajs/react';
 import Heading from '@/components/heading';
 import { Button } from '@/components/ui/button';
-import { index, updateWorkflow } from '@/routes/platform/organizations';
+import { updateWorkflow } from '@/routes/platform/organizations';
 export default function EditOrganization({
     organization,
     workflows,
@@ -53,9 +53,6 @@ export default function EditOrganization({
                     );
                 })}
             </ul>
-            <Link className="underline" href={index()}>
-                Back to organizations
-            </Link>
         </main>
     );
 }

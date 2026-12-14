@@ -37,7 +37,7 @@ class WeeklyFarmReportController
         $week = $request->integer('week');
         $calendar = new ReportingCalendar($year);
         if ($week > $calendar->weekCount) {
-            throw ValidationException::withMessages(['week' => "ISO year {$year} has {$calendar->weekCount} weeks."]);
+            throw ValidationException::withMessages(['week' => "Year {$year} has {$calendar->weekCount} weeks."]);
         }
         $farm = $org->operationalSites()->withTrashed()->whereRelation('type', 'name', 'Farm')->findOrFail($request->integer('farm_id'), ['id', 'code', 'name']);
         $range = $calendar->week($week);
@@ -94,7 +94,7 @@ class WeeklyFarmReportController
             if ($out === false) {
                 throw new \RuntimeException('Could not open report output.');
             }
-            fputcsv($out, ['Organization', 'Farm code', 'Farm name', 'ISO year', 'ISO week', 'Week start', 'Week end', 'Row type', 'Brand', 'Pack', 'Grade', 'Produced boxes'], escape: '', eol: "\r\n");
+            fputcsv($out, ['Organization', 'Farm code', 'Farm name', 'Year', 'Week', 'Week start', 'Week end', 'Row type', 'Brand', 'Pack', 'Grade', 'Produced boxes'], escape: '', eol: "\r\n");
             $context = [$this->csvText($org->name), $this->csvText($farm->code), $this->csvText($farm->name), $year, $week, $selection['start'], $selection['end']];
             foreach ($rows as $row) {
                 fputcsv($out, [...$context, 'Item', $this->csvText($row->brand), $this->csvText($row->pack), $this->csvText($row->grade), $row->boxes], escape: '', eol: "\r\n");
