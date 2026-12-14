@@ -13,7 +13,8 @@ use Inertia\Testing\AssertableInertia;
 
 beforeEach(function () {
     $this->org = Organization::factory()->create(['enabled_workflows' => ['production', 'inspection']]);
-    $this->admin = User::factory()->create();
+    $this->admin = User::factory()->withTwoFactor()->create();
+    DB::table('system_administrators')->insert(['user_id' => $this->admin->id]);
     app(ConfigureOrganizationRoles::class)->handle($this->org, $this->admin);
     $this->actingAs($this->admin)->put(route('organizations.activate', $this->org));
 });
@@ -52,12 +53,12 @@ test('archiving one customer revokes invitations publications and access permane
     $this->put(route('customers.portal.publish', [$this->org, $customer, $site]))->assertSessionHasNoErrors();
     $member = User::factory()->create();
     foreach ([$customer, $other] as $target) {
-        $this->post(route('customers.portal.invite', [$this->org, $target]), ['role' => Customer::ADMINISTRATOR, 'email' => $member->email])->assertSessionHasNoErrors();
+        $this->post(route('customers.portal.invite', [$this->org, $target]), ['role' => Customer::ROLE, 'email' => $member->email])->assertSessionHasNoErrors();
         $id = DB::table('organization_invitations')->where('customer_id', $target->id)->soleValue('id');
         $this->actingAs($member)->post(route('invitations.accept', $id))->assertSessionHasNoErrors();
         $this->actingAs($this->admin)->put(route('organizations.activate', $this->org))->assertRedirect();
     }
-    $this->post(route('customers.portal.invite', [$this->org, $customer]), ['role' => Customer::ADMINISTRATOR, 'email' => 'pending@example.test'])->assertSessionHasNoErrors();
+    $this->post(route('customers.portal.invite', [$this->org, $customer]), ['role' => Customer::ROLE, 'email' => 'pending@example.test'])->assertSessionHasNoErrors();
     $url = route('directory.archive', [$this->org, 'customers', $customer]);
     $this->put($url, ['archived' => true])->assertSessionHasNoErrors();
     $this->assertDatabaseMissing('customer_site_publications', ['customer_id' => $customer->id]);

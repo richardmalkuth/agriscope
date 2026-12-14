@@ -34,18 +34,14 @@ class CustomerPortalController extends Controller
     public function invite(Request $request, int $organizationId, int $customerId): RedirectResponse
     {
         $customer = $this->customer($request, $organizationId, $customerId, true);
+        Gate::authorize('reviewAccess', $customer->organization);
         $data = $request->validate([
-            'role' => ['required', 'string', Rule::in(Customer::PORTAL_ROLES)],
+            'role' => ['required', 'string', Rule::in([Customer::ROLE])],
             'email' => ['required', 'email', 'max:255'],
-            'site_ids' => ['prohibited_if:role,'.Customer::ADMINISTRATOR, 'required_unless:role,'.Customer::ADMINISTRATOR, 'array', 'list'],
-            'site_ids.*' => ['required', 'integer', 'distinct'],
+            'site_ids' => ['prohibited'],
         ]);
         DB::transaction(function () use ($request, $customer, $data): void {
             Customer::whereKey($customer->id)->lockForUpdate()->firstOrFail();
-            $sites = array_map('intval', $data['site_ids'] ?? []);
-            if ($customer->eligibleSites()->whereKey($sites)->count() !== count($sites)) {
-                throw ValidationException::withMessages(['site_ids' => 'Choose sites belonging to this customer’s assigned growers.']);
-            }
             $pending = DB::table('organization_invitations')->where('customer_id', $customer->id)->where('email', $data['email'])
                 ->whereNull('accepted_at')->whereNull('revoked_at')->where('expires_at', '>', now())->exists();
             $member = DB::table('customer_users')->join('users', 'users.id', '=', 'customer_users.user_id')
@@ -55,10 +51,10 @@ class CustomerPortalController extends Controller
             }
             $id = DB::table('organization_invitations')->insertGetId([
                 'organization_id' => $customer->organization_id, 'customer_id' => $customer->id,
-                'email' => $data['email'], 'role' => $data['role'], 'site_ids' => json_encode($sites, JSON_THROW_ON_ERROR),
+                'email' => $data['email'], 'role' => $data['role'], 'site_ids' => '[]',
                 'invited_by' => $request->user()->id, 'expires_at' => now()->addWeek(), 'created_at' => now(), 'updated_at' => now(),
             ]);
-            $this->audit($request, $customer, 'customer_invitation.issued', ['invitation_id' => $id, 'granted_role' => $data['role'], 'site_ids' => $sites]);
+            $this->audit($request, $customer, 'customer_invitation.issued', ['invitation_id' => $id, 'granted_role' => $data['role']]);
             Notification::route('mail', $data['email'])->notify(new OrganizationInvitationIssued($customer->organization->name));
         });
 
@@ -68,6 +64,7 @@ class CustomerPortalController extends Controller
     public function revoke(Request $request, int $organizationId, int $customerId, int $invitationId): RedirectResponse
     {
         $customer = $this->customer($request, $organizationId, $customerId, true);
+        Gate::authorize('reviewAccess', $customer->organization);
         DB::transaction(function () use ($request, $customer, $invitationId): void {
             $updated = DB::table('organization_invitations')->where('customer_id', $customer->id)->where('id', $invitationId)
                 ->whereNull('revoked_at')->whereNull('accepted_at')->update(['revoked_at' => now(), 'updated_at' => now()]);
@@ -81,6 +78,7 @@ class CustomerPortalController extends Controller
     public function removeMember(Request $request, int $organizationId, int $customerId, int $userId): RedirectResponse
     {
         $customer = $this->customer($request, $organizationId, $customerId, true);
+        Gate::authorize('reviewAccess', $customer->organization);
         DB::transaction(function () use ($request, $customer, $userId): void {
             app(RevokeCustomerMember::class)->handle($customer, $userId);
             $this->audit($request, $customer, 'customer_member.removed', ['user_id' => $userId]);

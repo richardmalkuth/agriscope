@@ -50,7 +50,7 @@ test('administrators create classified sites only in the active organization', f
 
 test('a viewer cannot manage operational sites through the menu or by direct request', function () {
     setPermissionsTeamId($this->daybreak->id);
-    $this->member->assignRole('Viewer');
+    $this->member->assignRole('Encoder');
     $site = OperationalSite::factory()->for($this->daybreak)->create();
     $this->actingAs($this->member)->put(route('organizations.activate', $this->daybreak))->assertRedirect();
     $this->get(route('dashboard'))->assertInertia(fn (AssertableInertia $page) => $page->where('administration.canManageOperationalSites', false));

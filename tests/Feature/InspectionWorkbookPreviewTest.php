@@ -120,11 +120,10 @@ test('inspection preview enforces tenant farm workflow and dedicated internal pe
     $member = User::factory()->create();
     $member->organizations()->attach($this->org);
     setPermissionsTeamId($this->org->id);
-    $member->assignRole('Data Encoder');
     $this->actingAs($member)->put(route('organizations.activate', $this->org));
     $this->postJson($this->url)->assertForbidden();
     setPermissionsTeamId($this->org->id);
-    $member->givePermissionTo('inspection.upload');
+    $member->assignRole('Encoder');
     $this->postJson($this->url, $this->selection + ['workbook' => inspectionWorkbook([5 => array_replace($this->sample, ['C' => '0409901037'])])])
         ->assertOk()->assertJsonPath('canManageCatalog', false);
     $member->organizations()->updateExistingPivot($this->org, ['portal_only' => true]);

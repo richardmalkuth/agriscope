@@ -1,9 +1,11 @@
 <?php
 
 use App\Actions\InspectionCatalog;
+use App\Models\Customer;
 use App\Models\Organization;
 use App\Models\User;
 use Database\Seeders\PublicDemoOrganizationSeeder;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\URL;
 use Modules\Inspections\Actions\InspectionDemoWorkbook as Demo;
 use Modules\Inspections\Actions\InspectionWorkbookTemplate;
@@ -21,7 +23,7 @@ afterEach(function () {
     ini_set('memory_limit', $this->workbookMemoryLimit);
 });
 
-test('verified public registrants enter only the designated demo with coordinator access', function () {
+test('verified public registrants enter only the designated demo with encoder access', function () {
     $foreign = Organization::factory()->create(['name' => 'AgriScope Demo']);
     $this->seed(PublicDemoOrganizationSeeder::class);
     $demo = Organization::where('demo_key', Organization::PUBLIC_DEMO)->sole();
@@ -33,7 +35,7 @@ test('verified public registrants enter only the designated demo with coordinato
         ->and(array_column($options, 'brand'))->toContain('Prism Orchard')
         ->and(array_column($options, 'consignee'))->toContain('Moonbend Imports')
         ->and(InspectionCatalog::options($foreign))->toBe([]);
-    $this->post(route('register.store'), ['name' => 'Ari', 'email' => 'ari@example.test', 'password' => 'password', 'password_confirmation' => 'password', 'organization_id' => $foreign->id, 'role' => 'Organization Administrator'])->assertRedirect();
+    $this->post(route('register.store'), ['name' => 'Ari', 'email' => 'ari@example.test', 'password' => 'password', 'password_confirmation' => 'password', 'organization_id' => $foreign->id, 'demo_role' => 'Encoder', 'role' => 'Organization Administrator'])->assertRedirect();
     $user = User::whereEmail('ari@example.test')->sole();
     expect($user->organizations()->exists())->toBeFalse();
     $this->get(route('inspection-upload.show', $demo))->assertRedirect(route('verification.notice'));
@@ -41,7 +43,7 @@ test('verified public registrants enter only the designated demo with coordinato
     $this->get(route('dashboard'))->assertOk()->assertSessionHas('active_organization_id', $demo->id);
     expect($user->organizations()->sole()->id)->toBe($demo->id);
     setPermissionsTeamId($demo->id);
-    expect($user->getRoleNames()->all())->toBe(['Operations Coordinator']);
+    expect($user->getRoleNames()->all())->toBe(['Encoder']);
     $this->get(route('inspection-upload.show', $demo))->assertOk();
     $this->get(route('production.report.show', $demo))->assertOk();
     $this->get(route('customers.index', $demo))->assertForbidden();
@@ -80,4 +82,38 @@ test('the blank demo protects formulas and rejects even a single input beyond it
         $book->disconnectWorksheets();
         unlink($file);
     }
+});
+
+test('public enrollment rejects privileged roles and gives customers one stable demo account after verification', function () {
+    $this->seed(PublicDemoOrganizationSeeder::class);
+    $demo = Organization::where('demo_key', Organization::PUBLIC_DEMO)->sole();
+    $foreign = Customer::factory()->create();
+    $input = ['name' => 'Visitor', 'email' => 'visitor@example.test', 'password' => 'password', 'password_confirmation' => 'password'];
+    $this->post(route('register.store'), $input + ['demo_role' => 'Organization Administrator'])->assertSessionHasErrors('demo_role');
+    $this->post(route('register.store'), $input + ['demo_role' => 'Customer'])->assertSessionHasErrors('company_name');
+    $this->post(route('register.store'), $input + ['demo_role' => 'Customer', 'company_name' => $foreign->name, 'customer_id' => $foreign->id])->assertSessionHasNoErrors();
+    $user = User::whereEmail($input['email'])->sole();
+    expect($user->company_name)->toBe($foreign->name)->and($user->organizations()->exists())->toBeFalse();
+    $user->markEmailAsVerified();
+    $this->actingAs($user)->get(route('dashboard'))->assertOk();
+    $membership = DB::table('customer_users')->where('user_id', $user->id)->sole();
+    expect($membership->organization_id)->toBe($demo->id)->and($membership->customer_id)->not->toBe($foreign->id);
+    $this->get(route('customers.portal.show', [$demo, $membership->customer_id]))->assertOk();
+    $this->get(route('customers.portal.show', [$demo, $demo->customers()->where('id', '!=', $membership->customer_id)->firstOrFail()]))->assertNotFound();
+    $this->get(route('inspection-upload.show', $demo))->assertForbidden();
+    $this->assertDatabaseCount('customer_users', 1);
+});
+
+test('a public manager works only in the demo and cannot manage members', function () {
+    $this->seed(PublicDemoOrganizationSeeder::class);
+    $demo = Organization::where('demo_key', Organization::PUBLIC_DEMO)->sole();
+    $foreign = Organization::factory()->create();
+    $this->post(route('register.store'), ['name' => 'Demo Manager', 'email' => 'manager@example.test', 'password' => 'password', 'password_confirmation' => 'password', 'demo_role' => 'Manager', 'organization_id' => $foreign->id])->assertSessionHasNoErrors();
+    $user = User::whereEmail('manager@example.test')->sole();
+    $user->markEmailAsVerified();
+    $this->actingAs($user)->get(route('inspection-upload.show', $demo))->assertOk();
+    $this->get(route('access-reviews.index', $demo))->assertForbidden();
+    $this->put(route('organizations.activate', $foreign))->assertNotFound();
+    setPermissionsTeamId($demo->id);
+    expect($user->getRoleNames()->all())->toBe(['Manager']);
 });

@@ -46,7 +46,7 @@ test('provisioning grants the appointed membership and requires a system adminis
     $this->put(route('organizations.activate', $org))->assertRedirect();
     $this->get(route('organizations.audit', $org))->assertOk();
     $this->actingAs($firstAdmin)->put(route('organizations.activate', $org))->assertRedirect();
-    $this->get(route('access-reviews.index', $org))->assertOk();
+    $this->get(route('access-reviews.index', $org))->assertForbidden();
     $this->get($url)->assertForbidden();
 });
 
@@ -80,11 +80,11 @@ test('system access follows the active organization and ends on revocation', fun
     $this->actingAs($enrolled)->get(route('dashboard'))->assertInertia(fn (AssertableInertia $page) => $page->has('organizationSwitcher.options', 2)->where('administration.systemAccess', 'ready')->where('administration.canManageMembers', false));
     $this->put(route('organizations.activate', $first))->assertRedirect();
     $this->get(route('access-reviews.index', $first))->assertInertia(fn (AssertableInertia $page) => $page->where('administration.canManageMembers', true));
-    $this->post(route('access-reviews.invite', $first), ['email' => 'guest@example.test', 'role' => 'Viewer'])->assertRedirect();
+    $this->post(route('access-reviews.invite', $first), ['email' => 'guest@example.test', 'role' => 'Encoder'])->assertRedirect();
     $this->assertDatabaseHas('audit_events', ['organization_id' => $first->id, 'user_id' => $enrolled->id, 'action' => 'invitation.issued']);
     $this->put(route('organizations.activate', $second))->assertRedirect();
     $this->get(route('organizations.audit', $first))->assertNotFound();
-    $this->post(route('access-reviews.invite', $first), ['email' => 'other@example.test', 'role' => 'Viewer'])->assertNotFound();
+    $this->post(route('access-reviews.invite', $first), ['email' => 'other@example.test', 'role' => 'Encoder'])->assertNotFound();
     $this->assertDatabaseCount('organization_invitations', 1);
     $this->get(route('organizations.audit', $second))->assertOk();
     DB::table('system_administrators')->where('user_id', $enrolled->id)->delete();

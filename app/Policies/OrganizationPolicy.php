@@ -76,7 +76,7 @@ class OrganizationPolicy
     public function reviewAccess(User $user, Organization $organization): bool
     {
         return getPermissionsTeamId() === $organization->getKey()
-            && ($user->hasSystemAccess() || $user->can('access-requests.review'));
+            && $user->hasSystemAccess();
     }
 
     public function viewAudit(User $user, Organization $organization): bool

@@ -1,4 +1,5 @@
 import { Form, Head } from '@inertiajs/react';
+import { useState } from 'react';
 import InputError from '@/components/input-error';
 import PasswordInput from '@/components/password-input';
 import TextLink from '@/components/text-link';
@@ -15,14 +16,13 @@ type Props = {
 };
 
 export default function Register({ passwordRules, demoAvailable }: Props) {
+    const [role, setRole] = useState('Encoder');
     return (
         <>
             <Head title="Register" />
             {demoAvailable && (
                 <p>
-                    Verify your email to join AgriScope Demo as an Operations
-                    Coordinator. You can upload inspection workbooks and view
-                    farm reports.
+                    Verify your email to join the AgriScope Demo organization.
                 </p>
             )}
             <Form
@@ -41,7 +41,6 @@ export default function Register({ passwordRules, demoAvailable }: Props) {
                                     type="text"
                                     required
                                     autoFocus
-                                    tabIndex={1}
                                     autoComplete="name"
                                     name="name"
                                     placeholder="Full name"
@@ -58,7 +57,6 @@ export default function Register({ passwordRules, demoAvailable }: Props) {
                                     id="email"
                                     type="email"
                                     required
-                                    tabIndex={2}
                                     autoComplete="email"
                                     name="email"
                                     placeholder="email@example.com"
@@ -71,7 +69,6 @@ export default function Register({ passwordRules, demoAvailable }: Props) {
                                 <PasswordInput
                                     id="password"
                                     required
-                                    tabIndex={3}
                                     autoComplete="new-password"
                                     name="password"
                                     placeholder="Password"
@@ -87,7 +84,6 @@ export default function Register({ passwordRules, demoAvailable }: Props) {
                                 <PasswordInput
                                     id="password_confirmation"
                                     required
-                                    tabIndex={4}
                                     autoComplete="new-password"
                                     name="password_confirmation"
                                     placeholder="Confirm password"
@@ -98,10 +94,52 @@ export default function Register({ passwordRules, demoAvailable }: Props) {
                                 />
                             </div>
 
+                            {demoAvailable && (
+                                <div className="grid gap-2">
+                                    <Label htmlFor="demo_role">Demo role</Label>
+                                    <select
+                                        id="demo_role"
+                                        name="demo_role"
+                                        value={role}
+                                        onChange={(event) =>
+                                            setRole(event.target.value)
+                                        }
+                                    >
+                                        {['Encoder', 'Manager', 'Customer'].map(
+                                            (option) => (
+                                                <option key={option}>
+                                                    {option}
+                                                </option>
+                                            ),
+                                        )}
+                                    </select>
+                                    <InputError message={errors.demo_role} />
+                                    {role === 'Customer' && (
+                                        <>
+                                            <Label htmlFor="company_name">
+                                                Company name
+                                            </Label>
+                                            <Input
+                                                id="company_name"
+                                                name="company_name"
+                                                maxLength={255}
+                                                required
+                                            />
+                                            <InputError
+                                                message={errors.company_name}
+                                            />
+                                            <p>
+                                                For this demo, you’ll be
+                                                assigned a fictional customer
+                                                account.
+                                            </p>
+                                        </>
+                                    )}
+                                </div>
+                            )}
                             <Button
                                 type="submit"
                                 className="mt-2 w-full"
-                                tabIndex={5}
                                 data-test="register-user-button"
                             >
                                 {processing && <Spinner />}
@@ -111,9 +149,7 @@ export default function Register({ passwordRules, demoAvailable }: Props) {
 
                         <div className="text-center text-sm text-muted-foreground">
                             Already have an account?{' '}
-                            <TextLink href={login()} tabIndex={6}>
-                                Log in
-                            </TextLink>
+                            <TextLink href={login()}>Log in</TextLink>
                         </div>
                     </>
                 )}

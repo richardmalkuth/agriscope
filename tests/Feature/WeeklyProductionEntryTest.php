@@ -15,7 +15,7 @@ beforeEach(function () {
     app(ConfigureOrganizationRoles::class)->handle($this->org);
     $this->actor->organizations()->attach($this->org);
     setPermissionsTeamId($this->org->id);
-    $this->actor->assignRole('Data Encoder');
+    $this->actor->assignRole('Encoder');
     $this->actingAs($this->actor)->put(route('organizations.activate', $this->org))->assertRedirect();
     $this->farm = OperationalSite::factory()->for($this->org)->create();
     $this->one = ProductSpecification::factory()->for($this->org)->create(['grade' => 'A']);

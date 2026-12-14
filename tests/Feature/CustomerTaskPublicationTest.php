@@ -11,13 +11,18 @@ use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Storage;
 use Inertia\Testing\AssertableInertia;
 use Modules\Inspections\Models\OperationalIssue;
+use Spatie\Permission\Models\Role;
 
 beforeEach(function () {
     $this->org = Organization::factory()->create(['enabled_workflows' => ['inspection']]);
     $this->manager = User::factory()->create();
     app(ConfigureOrganizationRoles::class)->handle($this->org, $this->manager);
     setPermissionsTeamId($this->org->id);
-    $this->manager->assignRole('Operations Manager');
+    // Preserve coverage for site-scoped accounts created before role consolidation.
+    foreach (['Customer Viewer', 'Customer Operational Site User', Customer::ADMINISTRATOR] as $legacyRole) {
+        Role::findOrCreate($legacyRole, 'web');
+    }
+    $this->manager->assignRole('Manager');
     $grower = Grower::factory()->for($this->org)->create();
     $this->site = OperationalSite::factory()->for($this->org)->for($grower)->create();
     [$this->customer,$this->neighbor] = Customer::factory()->count(2)->for($this->org)->create();
@@ -101,7 +106,7 @@ test('a private photo follows its completion submission through reopening and pu
     $reviewer = User::factory()->create();
     $reviewer->organizations()->attach($this->org);
     setPermissionsTeamId($this->org->id);
-    $reviewer->assignRole('Operations Manager');
+    $reviewer->assignRole('Manager');
     $this->actingAs($reviewer)->post($open)->assertOk()->assertHeader('Content-Type', 'image/png')->assertStreamedContent($bytes);
     $this->post($url, ['revision' => 3, 'status' => 'Closed', 'photo' => $upload()])->assertSessionHasErrors('photo');
     $this->post($url, ['revision' => 3, 'status' => 'Closed'])->assertSessionHasNoErrors();
@@ -164,7 +169,7 @@ test('a completion photo is explicitly shared per customer and submission, and w
     $reviewer = User::factory()->create();
     $reviewer->organizations()->attach($this->org);
     setPermissionsTeamId($this->org->id);
-    $reviewer->assignRole('Operations Manager');
+    $reviewer->assignRole('Manager');
     $this->actingAs($reviewer)->post($transition, ['revision' => 3, 'status' => 'Reopened', 'note' => 'Submit another photo.'])->assertSessionHasNoErrors();
     $this->actingAs($this->manager)->post($transition, ['revision' => 4, 'status' => 'In Progress'])->assertSessionHasNoErrors();
     $this->post($transition, ['revision' => 5, 'status' => 'Pending Verification', 'note' => 'Second check.', 'photo' => UploadedFile::fake()->createWithContent('second.png', $bytes)])->assertSessionHasNoErrors();

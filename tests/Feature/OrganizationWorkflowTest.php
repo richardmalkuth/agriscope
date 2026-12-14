@@ -40,7 +40,7 @@ test('workflow visibility requires an enabled workflow and permission in the act
     $member->organizations()->attach([$this->first->id, $this->second->id]);
     foreach ([$this->first, $this->second] as $organization) {
         setPermissionsTeamId($organization->id);
-        $member->unsetRelation('roles')->assignRole('Operations Manager');
+        $member->unsetRelation('roles')->assignRole('Manager');
     }
 
     $this->actingAs($this->operator)->put(route('platform.organizations.updateWorkflow', [$this->first, 'inspection']), ['enabled' => true])->assertRedirect();
@@ -52,7 +52,7 @@ test('workflow visibility requires an enabled workflow and permission in the act
     $viewer = User::factory()->create();
     $viewer->organizations()->attach($this->first);
     setPermissionsTeamId($this->first->id);
-    $viewer->assignRole('Viewer');
+    $viewer->assignRole('Customer');
     $this->actingAs($viewer)->put(route('organizations.activate', $this->first))->assertRedirect();
     $this->get(route('dashboard'))->assertInertia(fn (AssertableInertia $page) => $page->where('availableWorkflows', []));
 });

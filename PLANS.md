@@ -31,8 +31,8 @@ Planned work:
 - Make the private S3-compatible storage provider configurable per deployment. Configure queue workers and the scheduler. Use Laravel Horizon for Redis queue monitoring and restrict access to authorized platform operators.
 - Preserve and harden Fortify registration, email verification, password recovery, and two-factor authentication.
 - Set up `internachi/modular` for local workflow packages, include module tests in CI, and add backend checks for each organization’s enabled workflows.
-- Provide verified registration into AgriScope Demo as an Operations Coordinator, invitations, and auditable organization access requests.
-- Restrict initial entry to administrator-issued invitations addressed to verified recipients. Members describe needed access changes inside their active organization.
+- Provide verified registration into AgriScope Demo as an Encoder, Manager, or Customer, invitations, and auditable organization access requests.
+- Restrict first-time live organization membership to System Administrator invitations addressed to verified recipients. Members describe needed access changes inside their active organization.
 - Add organizations, memberships, tenant settings, and audit history. Retain audit events for one year from the event date. Configure Spatie Laravel Permission 8.x with teams enabled and `organization_id` as the team key before running the package migrations.
 - Establish active-organization resolution, tenant context propagation, scoped route binding, policy conventions, cache/object-key conventions, and explicit system administration permissions.
 - Add fictional organization/user factories and a role/access matrix.
@@ -104,6 +104,9 @@ Objective: demonstrate field-quality workflow from template to verified correcti
 
 Planned work:
 
+- Enforce the Asia/Manila confirmation window and the System Administrator exception for historical 2026 weeks. Resolve box dates against the selected ISO week and test the Sunday cutoff and year boundaries.
+- Deliver single and bulk farm-week publication on one weekly list. Show customer-only live summaries by recorded consignee. Keep packing open within the organization and defer restricted customer–grower rules.
+- Link internal issues to a closed farm-week with an optional defect and allow publication independently of issue creation.
 - Upload an inspection workbook with samples from multiple farms and one unknown farm code. Verify zero samples are saved, the preview identifies the code and affected rows, and catalog creation links follow the uploader’s permissions. A code found only in another organization produces the same unknown-code error.
 - Provide a dedicated Pre-departure Inspection upload page with its own permission and v2 sampling template with one inspection worksheet and a Growers lookup worksheet. Test with separate production and inspection uploaders: each can complete their assigned workflow, and direct requests to the other workflow are denied. Verify that each upload rejects the other workflow’s template. Use both historical inspection layouts as references for the same pre-departure inspection at the paired Packing Facility. Test fresh empty template downloads, extra-sheet rejection, repeated box codes, unknown or ambiguous farm codes, mismatched weeks, and all-or-nothing confirmation. Test that retries and corrections preserve one weekly inspection with multiple sample rows. Reconcile weekly sample coverage alongside the production import while keeping receipt and inspection quantities separate.
 - Versioned templates, sections, items, response types, weights, thresholds, and publish lifecycle.
@@ -124,7 +127,7 @@ Exit criteria:
 - A published template can be completed without later edits changing old inspections.
 - Scoring and critical-finding rules match the approved design.
 - An inspection with a score of 80 and no critical finding passes; the same score with a critical finding fails. A “not applicable” answer does not dilute the weighted average.
-- The assignee submits completion evidence for Pending Verification. Only a Site Manager or Operations Manager within scope can verify and close the task. Reopening preserves the prior closure and evidence in the task history.
+- The assignee submits completion evidence for Pending Verification. A Manager, Organization Administrator, or System Administrator within scope can verify and close the task. Reopening preserves the prior closure and evidence in the task history.
 - Customer users see only explicitly visible inspection/task/file material.
 - A published inspection does not reveal unpublished findings, files, or corrective tasks; customer-scoped requests for those records are denied.
 - Publishing one finding does not reveal other findings from the same inspection.
@@ -160,7 +163,7 @@ Objective: answer how-to questions safely from approved evidence.
 
 Planned work:
 
-- Allow Operations Managers and System Administrators to draft versioned articles for one shared AgriScope help library. Reserve approval and publication for System Administrators. Record the audience for each publication.
+- Allow Managers, Organization Administrators, and System Administrators to draft versioned articles for one shared AgriScope help library. Reserve approval and publication for System Administrators. Record the audience for each publication.
 - Chunking/indexing pipeline with organization-aware source identifiers.
 - Safe current-page context contract and documented import-error source adapter.
 - Once approved articles, the import-error guide, and source permissions are ready, compare providers using the same fictional import rejection. Check explanation accuracy, citations, behavior for a user without access, and cost per answer before selecting a provider.

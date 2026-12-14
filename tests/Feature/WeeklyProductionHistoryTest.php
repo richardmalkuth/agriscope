@@ -47,7 +47,7 @@ test('production history denies inactive tenants, foreign farm filters, disabled
     $viewer = User::factory()->create();
     $viewer->organizations()->attach($this->org, ['portal_only' => true]);
     setPermissionsTeamId($this->org->id);
-    $viewer->assignRole('Customer Administrator');
+    $viewer->assignRole('Customer');
     $viewer->givePermissionTo('production.view');
     $this->actingAs($viewer)->put(route('organizations.activate', $this->org));
     $this->get($this->url)->assertForbidden();

@@ -9,6 +9,7 @@ use App\Models\Organization;
 use App\Models\User;
 use Illuminate\Support\Facades\DB;
 use Inertia\Testing\AssertableInertia;
+use Spatie\Permission\Models\Role;
 
 beforeEach(function () {
     $this->org = Organization::factory()->create(['enabled_workflows' => ['customer-feedback']]);
@@ -26,6 +27,10 @@ beforeEach(function () {
     $this->member = User::factory()->create();
     $this->member->organizations()->attach($this->org, ['portal_only' => true]);
     setPermissionsTeamId($this->org->id);
+    // Preserve coverage for site-scoped accounts created before role consolidation.
+    foreach (['Customer Viewer', 'Customer Operational Site User', Customer::ADMINISTRATOR] as $legacyRole) {
+        Role::findOrCreate($legacyRole, 'web');
+    }
     foreach ([[$this->customer, 'Customer Operational Site User'], [$this->other, 'Customer Viewer']] as [$customer,$role]) {
         $this->member->assignRole($role);
         DB::table('customer_users')->insert(['customer_id' => $customer->id, 'organization_id' => $this->org->id, 'user_id' => $this->member->id, 'role' => $role, 'site_ids' => json_encode([$this->site->id])]);
@@ -98,7 +103,7 @@ test('staff review feedback and two staff submissions resolve to one audited iss
     $colleague = User::factory()->create();
     $colleague->organizations()->attach($this->org);
     setPermissionsTeamId($this->org->id);
-    $colleague->assignRole('Operations Manager');
+    $colleague->assignRole('Manager');
     $review = route('issues.feedback.create', $params);
     $submit = route('issues.feedback.store', $params);
     $data = array_replace($this->payload, ['description' => 'Four bruised cartons on arrival.', 'severity' => 'High', 'category' => 'Handling']);

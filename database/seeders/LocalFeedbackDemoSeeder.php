@@ -39,8 +39,8 @@ class LocalFeedbackDemoSeeder extends Seeder
                 $user->save();
                 $user->organizations()->attach($org, ['portal_only' => true]);
                 setPermissionsTeamId($org->id);
-                $user->assignRole(Customer::ADMINISTRATOR);
-                DB::table('customer_users')->insert(['organization_id' => $org->id, 'customer_id' => $customer->id, 'user_id' => $user->id, 'role' => Customer::ADMINISTRATOR, 'site_ids' => '[]']);
+                $user->assignRole(Customer::ROLE);
+                DB::table('customer_users')->insert(['organization_id' => $org->id, 'customer_id' => $customer->id, 'user_id' => $user->id, 'role' => Customer::ROLE, 'site_ids' => '[]']);
                 if (! Storage::disk('local')->put("demo-logins/{$email}.txt", $password.PHP_EOL, 'private')) {
                     throw new RuntimeException('Could not save local demo login.');
                 }

@@ -34,7 +34,7 @@ class OrganizationInvitationController extends Controller
                     $customer = Customer::where('organization_id', $invite->organization_id)->whereKey($invite->customer_id)->lockForUpdate()->firstOrFail();
                     $sites = json_decode($invite->site_ids, true, flags: JSON_THROW_ON_ERROR);
                     abort_unless(in_array($invite->role, Customer::PORTAL_ROLES, true), 409);
-                    if ($invite->role !== Customer::ADMINISTRATOR && (! $sites || $customer->eligibleSites()->whereKey($sites)->count() !== count($sites))) {
+                    if (! in_array($invite->role, [Customer::ROLE, Customer::ADMINISTRATOR], true) && (! $sites || $customer->eligibleSites()->whereKey($sites)->count() !== count($sites))) {
                         throw ValidationException::withMessages(['invitation' => 'The site assignment has changed. Ask the administrator for a new invitation.']);
                     }
                     if ($membership === null) {

@@ -12,7 +12,7 @@ test('switching organizations immediately changes permissions and record scope',
     $unrelated = Organization::factory()->create();
     $user = User::factory()->create();
     $user->organizations()->attach([$first->id, $second->id]);
-    foreach ([[$first, 'Operations Manager'], [$second, 'Viewer']] as [$organization, $role]) {
+    foreach ([[$first, 'Manager'], [$second, 'Encoder']] as [$organization, $role]) {
         setPermissionsTeamId($organization->id);
         $user->unsetRelation('roles')->assignRole($role);
     }
@@ -33,7 +33,7 @@ test('revoking membership invalidates the active session and old role grants', f
     $user = User::factory()->create();
     $user->organizations()->attach($organization);
     setPermissionsTeamId($organization->id);
-    $user->assignRole('Operations Manager');
+    $user->assignRole('Manager');
     $this->actingAs($user)->put(route('organizations.activate', $organization))->assertRedirect();
     $user->organizations()->detach($organization);
     $this->get(route('organizations.audit', $organization))->assertNotFound()->assertSessionMissing('active_organization_id');

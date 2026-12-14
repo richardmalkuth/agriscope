@@ -14,7 +14,8 @@ beforeEach(function () {
     $this->daybreak = Organization::whereName('Daybreak Fruit Cooperative')->sole();
     $this->cloudbank = Organization::whereName('Cloudbank Growers')->sole();
     $this->applicant = User::factory()->create();
-    $this->reviewer = User::factory()->create();
+    $this->reviewer = User::factory()->withTwoFactor()->create();
+    DB::table('system_administrators')->insert(['user_id' => $this->reviewer->id]);
     $this->reviewer->organizations()->attach($this->daybreak);
     setPermissionsTeamId($this->daybreak->id);
     $this->reviewer->assignRole('Organization Administrator');
@@ -25,7 +26,7 @@ test('only the verified recipient can accept an invitation and receive the assig
     $guest = User::factory()->create();
     $url = route('access-reviews.invite', $this->daybreak);
     $this->actingAs($this->reviewer)->put(route('organizations.activate', $this->daybreak));
-    $input = ['email' => $this->applicant->email, 'role' => 'Viewer'];
+    $input = ['email' => $this->applicant->email, 'role' => 'Encoder'];
     $this->post($url, array_merge($input, ['role' => 'System Administrator']))->assertSessionHasErrors('role');
     $this->post($url, $input)->assertRedirect();
     $this->post($url, $input)->assertSessionHasErrors('email');
@@ -39,8 +40,8 @@ test('only the verified recipient can accept an invitation and receive the assig
     $this->applicant->forceFill(['email_verified_at' => null])->save();
     $this->post($accept)->assertRedirect(route('verification.notice'));
     $this->applicant->markEmailAsVerified();
-    $this->get(route('access-requests.index'))->assertInertia(fn (AssertableInertia $p) => $p->where('invitations.0.id', $id)->where('invitations.0.role', 'Viewer'));
-    $this->post($accept, ['role' => 'Operations Manager'])->assertRedirect(route('dashboard'));
+    $this->get(route('access-requests.index'))->assertInertia(fn (AssertableInertia $p) => $p->where('invitations.0.id', $id)->where('invitations.0.role', 'Encoder'));
+    $this->post($accept, ['role' => 'Manager'])->assertRedirect(route('dashboard'));
     $this->post($accept)->assertNotFound();
     $this->put(route('organizations.activate', $this->daybreak))->assertRedirect();
     $this->get(route('organizations.audit', $this->daybreak))->assertForbidden();
@@ -51,7 +52,7 @@ test('only the verified recipient can accept an invitation and receive the assig
 test('an invitation can be revoked or expire before acceptance', function () {
     $this->actingAs($this->reviewer)->put(route('organizations.activate', $this->daybreak));
     $url = route('access-reviews.invite', $this->daybreak);
-    $input = ['email' => $this->applicant->email, 'role' => 'Viewer'];
+    $input = ['email' => $this->applicant->email, 'role' => 'Encoder'];
     $this->post($url, $input)->assertRedirect();
     $id = DB::table('organization_invitations')->sole()->id;
     $this->delete(route('access-reviews.revoke', [$this->cloudbank, $id]))->assertNotFound();
@@ -79,7 +80,7 @@ test('an existing member describes their work and a scoped administrator decides
     $this->reviewer->assignRole('Organization Administrator');
     $this->actingAs($this->reviewer)->put(route('organizations.activate', $this->cloudbank));
     $this->get(route('access-reviews.index', $this->cloudbank))->assertInertia(fn (AssertableInertia $p) => $p->has('pending', 0));
-    $approve = ['decision' => 'approved', 'granted_role' => 'Operations Manager'];
+    $approve = ['decision' => 'approved', 'granted_role' => 'Manager'];
     foreach ([$this->daybreak, $this->cloudbank] as $org) {
         $this->patch(route('access-reviews.decide', [$org, $id]), $approve)->assertNotFound();
     }
@@ -101,7 +102,7 @@ test('a change request cannot restore revoked membership', function () {
     $this->applicant->organizations()->detach($this->daybreak);
     $this->actingAs($this->reviewer)->put(route('organizations.activate', $this->daybreak));
     $url = route('access-reviews.decide', [$this->daybreak, $id]);
-    $this->patch($url, ['decision' => 'approved', 'granted_role' => 'Viewer'])->assertConflict();
+    $this->patch($url, ['decision' => 'approved', 'granted_role' => 'Encoder'])->assertConflict();
     $this->patch($url, ['decision' => 'declined'])->assertRedirect();
     expect($this->applicant->organizations()->exists())->toBeFalse();
 });
@@ -116,7 +117,7 @@ test('the member directory includes only active organization memberships and rol
     $this->reviewer->organizations()->attach($this->cloudbank);
     $this->applicant->organizations()->attach($this->cloudbank);
     setPermissionsTeamId($this->cloudbank->id);
-    $this->reviewer->assignRole('Viewer');
+    $this->reviewer->assignRole('Encoder');
     $this->actingAs($this->reviewer)->put(route('organizations.activate', $this->daybreak));
     $this->get(route('access-reviews.index', $this->daybreak))
         ->assertInertia(fn (AssertableInertia $page) => $page
@@ -125,5 +126,5 @@ test('the member directory includes only active organization memberships and rol
             ->where('members.data.0.roles', ['Organization Administrator']));
     $this->get(route('access-reviews.index', $this->cloudbank))->assertNotFound();
     $this->put(route('organizations.activate', $this->cloudbank));
-    $this->get(route('access-reviews.index', $this->cloudbank))->assertForbidden();
+    $this->get(route('access-reviews.index', $this->cloudbank))->assertOk();
 });

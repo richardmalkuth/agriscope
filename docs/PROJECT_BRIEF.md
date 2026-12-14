@@ -68,37 +68,25 @@ These are domain observations, not code or schema to copy.
 
 ## 4. Users and Access Model
 
-Confirmed role vocabulary:
+The application uses a shared sign-in and an active organization selected in the server-side session. Revalidate membership or verified System Administrator authority on every request.
 
-- System Administrator
-- Organization Administrator
-- Operations Manager
-- Operational Site Manager
-- Inspector
-- Data Encoder
-- Customer Administrator
-- Customer Operational Site User
-- Customer Viewer
+| Role                       | Responsibilities                                                                                                                     |
+| -------------------------- | ------------------------------------------------------------------------------------------------------------------------------------ |
+| Encoder                    | Enter production, upload and confirm inspection data, and view operational reports.                                                  |
+| Manager                    | Encoder permissions plus operational review, corrective tasks, report publication, and exports.                                      |
+| Organization Administrator | Manager permissions plus organization catalog and directory administration.                                                          |
+| Customer                   | Access the assigned customer’s published records and submit feedback within the enabled workflows.                                   |
+| System Administrator       | Select any organization after email verification and confirmed 2FA. Manage membership, invitations, roles, and resource assignments. |
 
-Roles grant permissions; they must not directly imply record visibility. Backend policies and resource scopes determine which organization, customer, operational site, production, inspection, finding, task, file, export, dashboard, report, and AI source a user may access.
+Public registrants choose Encoder, Manager, or Customer in AgriScope Demo. Verification activates enrollment. A Customer enters a company name for reference and receives one randomly selected active demo customer account. In live organizations the System Administrator assigns access through verified-email invitations.
 
-Proposed access model:
+### Weekly inspection publication
 
-- Visitors register and verify their email to explore the standard application in AgriScope Demo.
-- Public registration is enabled. After email verification, a registrant receives automatic Operations Coordinator access to the designated fictional demo organization for inspection uploads and reports.
-- Public registration grants no operational membership. First-time entry to an existing organization requires accepting an administrator-issued invitation addressed to the user’s verified email.
-- A member can describe a needed change within their active organization. Only administrators see grantable roles and select the actual role and resource scope.
-- A user can belong to one or more organizations through an organization membership.
-- Multi-organization users select one active organization through an authenticated server-side session; membership is revalidated on every request.
-- A verified System Administrator with confirmed two-factor authentication can select any organization in the deployment and perform administrative reads and writes within that organization. Revalidate that authority on each request, audit switches and changes, and enforce enabled workflows and customer publication rules.
-- Internal memberships receive organization-scoped roles and permissions.
-- A customer-facing membership is linked to one or more customers inside the organization.
-- A Customer Administrator can access approved customer-facing records at sites operated by that customer’s assigned growers.
-- A Customer Operational Site User receives an explicit operational-site allow-list in addition to the customer constraint.
-- A Customer Viewer receives read-only permissions and the same customer/operational-site resource constraints.
-- Customer visibility never means all internal records at a shared operational site are visible. Customer-facing records or publications need an explicit customer audience.
-
-A System Administrator provisions a new organization and appoints its first administrator. Authorized administrators invite subsequent members and review access changes within the selected organization.
+- All three organizations use Asia/Manila. Ordinary uploads must be confirmed during the current ISO week, through Sunday. System Administrators may also upload historical 2026 weeks. The box code and selected week determine the packing date. Any invalid row or repeated box code blocks the workbook.
+- Packing is open within each organization. Reserve the customer–grower assignment table for a future restricted mode. Customer-facing inspection results are scoped by actual consignee on confirmed boxes.
+- On one page, Managers, Organization Administrators, and System Administrators can select one or more closed farm-weeks with confirmed data and publish them. The page lists one farm per row for the chosen week and supports selecting all unpublished farms with data.
+- Publication is one-time and requires no review gate. Customer summaries update when historical boxes are added. Show farm, three-digit code, ISO week and dates, sample count, mean box score, and top five defects. Scope every aggregate to the signed-in customer. Box detail and withdrawal are outside the MVP.
+- Staff with Manager permissions can raise multiple internal issues for a closed farm-week. Prefill the farm and week, allow an optional defect, and keep issue creation independent of publication.
 
 ## 5. Functional Requirements
 
@@ -158,7 +146,7 @@ Read hand groups and defect/count pairs using the versioned template headers, pr
 - Score each applicable question on a 0–100 scale, then calculate a weighted average using only applicable scored questions; exclude “not applicable” answers and their weights. A final score of at least 80 passes unless any critical finding forces a fail. Keep the numeric score visible when a critical finding overrides the pass result.
 - Inspections tied to an Operational Site and optional customer context
 - Findings or operational issues with category, severity, status, evidence, and ownership
-- Each corrective task has an assignee, due date, and status history. Tasks progress from Open to In Progress to Pending Verification to Closed. The assignee submits completion evidence for verification. A Site Manager or Operations Manager with access to the Operational Site verifies the evidence and closes the task. A closed task can be Reopened.
+- Each corrective task has an assignee, due date, and status history. Tasks progress from Open to In Progress to Pending Verification to Closed. The assignee submits completion evidence for verification. A Manager or Organization Administrator with access to the Operational Site verifies the evidence and closes the task. A closed task can be Reopened.
 - Documents and photographs attached through authorized application services
 - Inspections remain internal until an authorized staff member publishes an inspection to a specific customer. Within that customer's authorized Operational Sites, the published view includes the inspection date, score, and approved summary. Publishing an inspection does not automatically expose its findings, photographs, documents, or corrective tasks; each needs its own visibility rule.
 - Authorized staff may publish a finding individually to a specific customer. Within that customer's authorized Operational Sites, the published finding shows its approved description, severity, and status. Other findings from the same inspection remain internal unless separately published.
@@ -373,7 +361,7 @@ The assistant receives no general SQL tool, no write tools, and no ability to di
 
 The portfolio MVP should demonstrate one complete banana/tropical-fruit operating loop:
 
-1. A visitor registers and verifies an email to enter AgriScope Demo as an Operations Coordinator.
+1. A visitor registers and verifies an email to enter AgriScope Demo with their chosen demo role.
 2. A verified user accepts their invitation. As a member, they describe the work they need to do and an administrator reviews the change within that organization.
 3. The organization configures customers, Farms, and Commodities. It records one weekly cacao harvest in kilograms for a Farm.
 4. A data encoder downloads and uploads one versioned weekly-production workbook.
@@ -413,7 +401,7 @@ Confirmed foundation decisions:
 - **Grower structure.** Keep the Operational Site directory. Grower identifies the operator and Operational Site identifies the location. The MVP supports many-to-many farm–facility assignments with independent site codes.
 
 - **Organization selection**: use a session-based organization switcher for multi-organization users. The session identifies the active organization but never grants access; membership or System Administrator eligibility and resource scope are revalidated on every request.
-- **Onboarding and portfolio access.** Verified public registrants explore the application as Operations Coordinators in AgriScope Demo. Real organizations admit new members by verified-email invitation. Existing members request changes in plain language within their active organization.
+- **Onboarding and portfolio access.** Verified public registrants explore the application as Encoders, Managers, or Customers in AgriScope Demo. Real organizations admit new members by verified-email invitation. Existing members request changes in plain language within their active organization.
 - **Customer–Grower assignments.** Assign each customer to its supplying growers. Farms and packing facilities remain Operational Sites under each grower.
 - **Box origin lookup.** A customer can enter the text code printed on a banana or cacao box to find published source-farm details. Resolve the code in the active organization, for an assigned grower, within the user’s site scope. If multiple authorized growers use the code, require the customer to select the grower. Preserve leading zeros. The shared site code identifies the farm and its paired packing facility. Shipment or lot identification would require a separate reference.
 
@@ -447,7 +435,7 @@ Confirmed foundation decisions:
 
 - **Private file storage.** Each deployment configures its own S3-compatible storage provider. Choose the public demo’s provider when selecting its host.
 
-- **Help article publishing.** The MVP uses one shared library for AgriScope workflows. Organization-specific procedures are deferred. Operations Managers and System Administrators can draft articles. Only System Administrators can approve and publish them.
+- **Help article publishing.** The MVP uses one shared library for AgriScope workflows. Organization-specific procedures are deferred. Managers, Organization Administrators, and System Administrators can draft articles. Only System Administrators can approve and publish them.
 
 - **AI provider selection** takes place in Phase 6 once approved help articles, the import-error guide, and source-access rules are ready. Compare candidates on answer accuracy, citations, access boundaries, and cost using the same AgriScope questions.
 

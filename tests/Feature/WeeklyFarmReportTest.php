@@ -75,7 +75,7 @@ test('farm report and download enforce tenant farm workflow and staff permission
     $viewer = User::factory()->create();
     $viewer->organizations()->attach($this->org);
     setPermissionsTeamId($this->org->id);
-    $viewer->assignRole('Data Encoder');
+    $viewer->assignRole('Encoder');
     $this->actingAs($viewer)->put(route('organizations.activate', $this->org));
     $this->get($this->report)->assertInertia(fn (AssertableInertia $p) => $p->where('canExport', false)->where('report.total', null));
     $this->post($this->download, $this->selection)->assertForbidden();

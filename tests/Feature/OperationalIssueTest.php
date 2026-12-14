@@ -20,7 +20,7 @@ beforeEach(function () {
     app(ConfigureOrganizationRoles::class)->handle($this->org);
     app(ConfigureOrganizationRoles::class)->handle($this->other, $this->outsider);
     setPermissionsTeamId($this->org->id);
-    foreach ([[$this->manager, 'Operations Manager'], [$this->worker, 'Data Encoder'], [$this->portal, 'Operations Manager']] as [$user,$role]) {
+    foreach ([[$this->manager, 'Manager'], [$this->worker, 'Encoder'], [$this->portal, 'Manager']] as [$user,$role]) {
         $user->organizations()->attach($this->org, ['portal_only' => $user->is($this->portal)]);
         $user->assignRole($role);
     }
@@ -59,7 +59,7 @@ test('assignee submits evidence and an independent reviewer closes or reopens wi
     $evidence = ['revision' => 2, 'status' => 'Pending Verification', 'note' => 'Replaced four damaged cartons.'];
     $this->post($url, $evidence)->assertSessionHasNoErrors();
     setPermissionsTeamId($this->org->id);
-    $this->worker->assignRole('Operations Manager');
+    $this->worker->assignRole('Manager');
     $this->post($url, ['revision' => 3, 'status' => 'Closed'])->assertForbidden();
     $this->actingAs($this->manager)->post($url, ['revision' => 3, 'status' => 'Closed'])->assertSessionHasNoErrors();
     $this->post($url, ['revision' => 4, 'status' => 'Reopened'])->assertSessionHasErrors('note');
@@ -136,7 +136,7 @@ test('issue help follows the current staff member through assignment, submission
     $this->post($url, ['revision' => 1, 'status' => 'In Progress'])->assertSessionHasNoErrors();
     $this->post($url, ['revision' => 2, 'status' => 'Pending Verification', 'note' => 'Replaced the cartons.'])->assertSessionHasNoErrors();
     setPermissionsTeamId($this->org->id);
-    $this->worker->assignRole('Operations Manager');
+    $this->worker->assignRole('Manager');
     $this->get($page)->assertInertia(fn (AssertableInertia $p) => $p->has('helpSections', 2)->where('helpSections.1.heading', 'Submit completion evidence'));
     $this->actingAs($this->manager)->get($page)->assertInertia(fn (AssertableInertia $p) => $p->has('helpSections', 2)->where('helpSections.1.heading', 'Verify the fix')->where('helpSections.1.anchor', 'section-7'));
     $this->get(route('help.staff', [$this->org, 'section' => 'section-7']))->assertInertia(fn (AssertableInertia $p) => $p->has('sections', 1)->where('sections.0.heading', 'Verify the fix'));

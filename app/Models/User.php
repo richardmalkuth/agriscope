@@ -21,6 +21,8 @@ use Spatie\Permission\Traits\HasRoles;
  * @property string $name
  * @property string $email
  * @property CarbonImmutable|null $email_verified_at
+ * @property string|null $demo_role
+ * @property string|null $company_name
  * @property string $password
  * @property string|null $two_factor_secret
  * @property string|null $two_factor_recovery_codes
@@ -49,7 +51,7 @@ class User extends Authenticatable implements MustVerifyEmail
     public function canDraftHelp(?Organization $organization): bool
     {
         return $this->hasSystemAccess() || ($organization !== null && getPermissionsTeamId() === $organization->id
-            && $this->hasRole('Operations Manager')
+            && $this->hasAnyRole('Manager', 'Organization Administrator')
             && $this->organizations()->whereKey($organization->id)->wherePivot('portal_only', false)->exists());
     }
 

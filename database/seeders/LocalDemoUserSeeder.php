@@ -18,20 +18,17 @@ class LocalDemoUserSeeder extends Seeder
             return;
         }
 
-        $this->call(OrganizationSeeder::class);
+        $this->call([OrganizationSeeder::class, PublicDemoOrganizationSeeder::class]);
         $previousTeam = getPermissionsTeamId();
 
         try {
             $this->createUser('sysadmin', 'sysadmin@example.test', [], systemAdministrator: true);
-            $this->createUser('Mira Vale', 'mira.vale@example.test', ['Daybreak Fruit Cooperative' => 'Organization Administrator']);
-            $this->createUser('Noel Reed', 'noel.reed@example.test', ['Cloudbank Growers' => 'Organization Administrator']);
-            $this->createUser('Alex Rivera', 'alex.rivera@example.test', [
-                'Daybreak Fruit Cooperative' => 'Operations Manager',
-                'Cloudbank Growers' => 'Viewer',
-            ]);
-            $this->createUser('Sam Ortega', 'sam.ortega@example.test', [
-                'Cloudbank Growers' => 'Operations Manager',
-            ]);
+            foreach (['demo' => 'AgriScope Demo', 'cbg' => 'Cloudbank Growers', 'dfc' => 'Daybreak Fruit Cooperative'] as $prefix => $organization) {
+                foreach (['admin' => 'Organization Administrator', 'manager' => 'Manager', 'encoder' => 'Encoder'] as $suffix => $role) {
+                    $name = "{$prefix}_{$suffix}01";
+                    $this->createUser($name, "{$name}@example.test", [$organization => $role]);
+                }
+            }
         } finally {
             setPermissionsTeamId($previousTeam);
         }

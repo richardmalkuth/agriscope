@@ -17,14 +17,14 @@ class Organization extends Model
 
     public const PUBLIC_DEMO = 'public-demo';
 
-    public const COORDINATOR_ROLE = 'Operations Coordinator';
+    public const PUBLIC_ROLES = ['Encoder', 'Manager', 'Customer'];
 
     public function isPublicDemo(): bool
     {
         return $this->demo_key === self::PUBLIC_DEMO;
     }
 
-    public const INTERNAL_ACCESS_ROLES = ['Viewer', 'Operations Manager', 'Data Encoder'];
+    public const INTERNAL_ACCESS_ROLES = ['Encoder', 'Manager', 'Organization Administrator'];
 
     public const WORKFLOWS = [
         'production' => 'Production',

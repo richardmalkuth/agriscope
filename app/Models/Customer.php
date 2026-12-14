@@ -22,9 +22,11 @@ class Customer extends Model
 
     public const DELETED_AT = 'archived_at';
 
+    public const ROLE = 'Customer';
+
     public const ADMINISTRATOR = 'Customer Administrator';
 
-    public const PORTAL_ROLES = [self::ADMINISTRATOR, 'Customer Operational Site User', 'Customer Viewer'];
+    public const PORTAL_ROLES = [self::ROLE, self::ADMINISTRATOR, 'Customer Operational Site User', 'Customer Viewer'];
 
     /** @return Builder<OperationalSite> */
     public function eligibleSites(): Builder

@@ -7,6 +7,7 @@ use App\Models\Organization;
 use App\Models\User;
 use Illuminate\Support\Facades\DB;
 use Inertia\Testing\AssertableInertia;
+use Spatie\Permission\Models\Role;
 
 beforeEach(function () {
     $this->org = Organization::factory()->create(['enabled_workflows' => ['customer-feedback', 'inspection']]);
@@ -14,7 +15,11 @@ beforeEach(function () {
     app(ConfigureOrganizationRoles::class)->handle($this->org);
     $this->staff->organizations()->attach($this->org);
     setPermissionsTeamId($this->org->id);
-    $this->staff->assignRole('Operations Manager');
+    // Preserve coverage for site-scoped accounts created before role consolidation.
+    foreach (['Customer Viewer', 'Customer Operational Site User', Customer::ADMINISTRATOR] as $legacyRole) {
+        Role::findOrCreate($legacyRole, 'web');
+    }
+    $this->staff->assignRole('Manager');
     $this->admin = User::factory()->withTwoFactor()->create();
     DB::table('system_administrators')->insert(['user_id' => $this->admin->id]);
     $this->customer = Customer::factory()->for($this->org)->create();

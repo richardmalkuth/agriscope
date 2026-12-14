@@ -15,20 +15,20 @@ test('a system administrator can inspect organization roles, inherited permissio
     $daybreak = Organization::whereName('Daybreak Fruit Cooperative')->sole();
     $subject->organizations()->attach([$cloud->id, $daybreak->id]);
     setPermissionsTeamId($daybreak->id);
-    $subject->assignRole('Operations Manager');
+    $subject->assignRole('Manager');
     setPermissionsTeamId($cloud->id);
-    $subject->unsetRelation('roles')->assignRole('Viewer');
-    $subject->givePermissionTo('access-requests.review');
+    $subject->unsetRelation('roles')->assignRole('Encoder');
+    $subject->givePermissionTo('audit.view');
     setPermissionsTeamId(null);
 
     $this->actingAs($operator)->get(route('platform.users.index'))->assertInertia(fn (AssertableInertia $p) => $p
-        ->where('users.0.name', 'A Member')->where('users.0.organizations.0.roles', ['Viewer'])
-        ->where('users.0.organizations.1.roles', ['Operations Manager'])->where('users.1.systemActive', true)
+        ->where('users.0.name', 'A Member')->where('users.0.organizations.0.roles', ['Encoder'])
+        ->where('users.0.organizations.1.roles', ['Manager'])->where('users.1.systemActive', true)
         ->has('users.1.organizations', 0)->missing('users.0.two_factor_secret'));
     $this->get(route('platform.users.show', $subject))->assertInertia(fn (AssertableInertia $p) => $p
         ->where('account.email', $subject->email)->missing('account.password')->missing('account.two_factor_recovery_codes')
-        ->where('organizations.0.name', $cloud->name)->where('organizations.0.direct', ['access-requests.review'])
-        ->has('organizations.0.roles.0.permissions', 0)->where('organizations.1.name', $daybreak->name)
+        ->where('organizations.0.name', $cloud->name)->where('organizations.0.direct', ['audit.view'])
+        ->has('organizations.0.roles.0.permissions', 5)->where('organizations.1.name', $daybreak->name)
         ->where('organizations.1.roles.0.permissions', ['audit.view', 'customer-feedback.respond', 'customer-feedback.view', 'inspection.manage-tasks', 'inspection.upload', 'inspection.view', 'inspection.work', 'production.enter', 'production.export', 'production.view'])->has('organizations.1.direct', 0));
     $this->get(route('platform.users.show', $operator))->assertInertia(fn (AssertableInertia $p) => $p
         ->where('account.systemAdministrator', true)->where('account.twoFactor', true)->has('organizations', 0));

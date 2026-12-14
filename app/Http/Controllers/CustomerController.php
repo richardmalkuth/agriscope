@@ -148,19 +148,21 @@ class CustomerController extends Controller
         $organization = $this->organization($request, $organizationId);
         $customer = $organization->customers()->findOrFail($customerId);
 
+        $canManageMembers = Gate::allows('reviewAccess', $organization);
+
         return Inertia::render('customer', [
             'organization' => $organization->only('id', 'name'),
             'growers' => $organization->growers()->select(['id', 'name', 'code'])
                 ->withExists(['customers as assigned' => fn ($query) => $query->whereKey($customerId)])
                 ->orderBy('name')->orderBy('code')->get(),
-            'portalRoles' => Customer::PORTAL_ROLES,
+            'canManageMembers' => $canManageMembers,
             'portalSites' => $customer->eligibleSites()->with('type:id,name', 'grower:id,name')->orderBy('name')->orderBy('id')
                 ->get(['id', 'name', 'code', 'operational_site_type_id', 'grower_id']),
             'publishedSites' => DB::table('customer_site_publications')->where('customer_id', $customerId)->pluck('operational_site_id'),
-            'portalMembers' => DB::table('customer_users as m')->join('users as u', 'u.id', '=', 'm.user_id')
+            'portalMembers' => ! $canManageMembers ? [] : DB::table('customer_users as m')->join('users as u', 'u.id', '=', 'm.user_id')
                 ->where('m.customer_id', $customerId)->orderBy('u.name')->get(['u.id', 'u.name', 'u.email', 'm.role', 'm.site_ids'])
                 ->map(fn (object $member): array => [...(array) $member, 'site_ids' => json_decode($member->site_ids, true, flags: JSON_THROW_ON_ERROR)]),
-            'portalInvitations' => DB::table('organization_invitations')->where('customer_id', $customerId)
+            'portalInvitations' => ! $canManageMembers ? [] : DB::table('organization_invitations')->where('customer_id', $customerId)
                 ->whereNull('accepted_at')->whereNull('revoked_at')->where('expires_at', '>', now())->orderByDesc('id')->get(['id', 'email', 'role']),
             'contacts' => $customer->contacts()->where('organization_id', $organization->id)
                 ->orderBy('name')->orderBy('id')->get(['id', 'name', 'email']),
