@@ -15,6 +15,8 @@ use PhpOffice\PhpSpreadsheet\Cell\Coordinate;
 use PhpOffice\PhpSpreadsheet\Cell\DataType;
 use PhpOffice\PhpSpreadsheet\IOFactory;
 use PhpOffice\PhpSpreadsheet\Spreadsheet;
+use PhpOffice\PhpSpreadsheet\Style\Protection;
+use PhpOffice\PhpSpreadsheet\Worksheet\Worksheet;
 use PhpOffice\PhpSpreadsheet\Writer\Xlsx;
 
 function inspectionWorkbook(array $samples, bool $extraSheet = false): UploadedFile
@@ -243,7 +245,7 @@ test('file-level inspection rejections are retained for ninety days', function (
     $this->assertDatabaseCount('inspection_previews', 0);
 });
 
-test('the downloadable v2 template looks up growers by text code and previews only the inspection sheet', function () {
+test('the downloadable v2 template looks up farm names by text code and previews only the inspection sheet', function () {
     // The round trip opens and writes the styled workbook twice in one PHP process.
     $previousLimit = ini_set('memory_limit', '256M');
     try {
@@ -254,22 +256,27 @@ test('the downloadable v2 template looks up growers by text code and previews on
         $this->get(route('inspection-upload.template', $foreign))->assertNotFound();
         $response = $this->get(route('inspection-upload.template', $this->org))->assertDownload();
         $disposition = $response->headers->get('Content-Disposition');
-        expect($disposition)->toMatch('/filename=pre-departure-inspection-v2_2027-01-03_12-00-00Z_[0-9a-f]{16}\.xlsx$/');
-        expect($this->get(route('inspection-upload.template', $this->org))->assertDownload()->headers->get('Content-Disposition'))->not->toBe($disposition);
+        expect($disposition)->toMatch('/filename=pre-departure-inspection-v2_2027-01-03_12-00-00\.xlsx$/');
+        expect($this->get(route('inspection-upload.template', $this->org))->assertDownload()->headers->get('Content-Disposition'))->toBe($disposition);
         $file = UploadedFile::fake()->create('template.xlsx');
         file_put_contents($file->getPathname(), $response->streamedContent());
         $book = IOFactory::load($file->getPathname());
         expect($book->getSheetNames())->toBe(['Pre-departure', 'Growers'])
-            ->and($book->getSheet(1)->rangeToArray('A2:B2')[0])->toBe(['007', $this->farm->grower->name])
+            ->and($book->getSheet(1)->rangeToArray('A2:B2')[0])->toBe(['007', $this->farm->name])
             ->and($book->getSheet(1)->getHighestDataRow())->toBe(2);
         $sheet = $book->getSheet(0);
-        expect($sheet->getCell('B5')->getCalculatedValue())->toBe('');
+        expect($sheet->getCell('E2')->getValue())->toBe('Farm Name')
+            ->and($sheet->getCell('C5')->getCalculatedValue())->toBe('');
         foreach (array_diff_key($this->sample, ['B' => true]) as $column => $value) {
-            $sheet->setCellValueExplicit($column.'5', $value, DataType::TYPE_STRING);
+            $sheet->setCellValueExplicit(($column === 'C' ? 'B' : $column).'5', $column === 'C' ? $value.'5' : $value, DataType::TYPE_STRING);
         }
         Calculation::getInstance($book)->clearCalculationCache();
-        expect($sheet->getCell('B5')->getFormattedValue())->toBe('2027-01-03');
-        expect($sheet->getCell('E5')->getCalculatedValue())->toBe($this->farm->grower->name);
+        expect($sheet->getCell('C5')->getFormattedValue())->toBe('2027-01-03');
+        expect($sheet->getCell('D5')->getCalculatedValue())->toBe('007')
+            ->and($sheet->getCell('G5')->getCalculatedValue())->toBe('04')
+            ->and((int) $sheet->getCell('H5')->getCalculatedValue())->toBe(7)
+            ->and((int) $sheet->getCell('F5')->getCalculatedValue())->toBe(5);
+        expect($sheet->getCell('E5')->getCalculatedValue())->toBe($this->farm->name);
         expect($sheet->getCell('O5')->getCalculatedValue())->toBe('Demo consignee')
             ->and($sheet->getCell('P5')->getCalculatedValue())->toBe('Demo market')
             ->and($sheet->getCell('M5')->getFormattedValue())->toBe('6');
@@ -305,6 +312,7 @@ test('confirmation is private until saved, final, tenant scoped and atomic acros
     $this->actingAs($other);
     $this->post(route('inspection-upload.confirm', [$this->org, $late]))->assertSessionHasErrors('confirmation');
     $this->assertDatabaseCount('inspection_boxes', 2);
+    expect(DB::table('inspection_boxes')->distinct()->pluck('customer_id')->all())->toBe([$this->org->customers()->sole()->id]);
     $upload($rows)->assertJsonPath('ready', false)->assertJsonCount(2, 'errors');
     $this->get(route('inspection-upload.submission', [$this->org, $saved]))->assertInertia(fn (AssertableInertia $p) => $p->has('boxes', 2));
     $this->get(route('dashboard'))->assertInertia(fn (AssertableInertia $p) => $p->where('inspectionMetrics.score', 50)->where('inspectionMetrics.defects.0.code', 'UW')
@@ -319,20 +327,89 @@ test('confirmation is private until saved, final, tenant scoped and atomic acros
     $this->get(route('inspection-upload.report', $foreign))->assertInertia(fn (AssertableInertia $p) => $p->where('report.score', null)->has('report.rows', 0));
 });
 
-test('the demo example downloads with three uploadable boxes and is unavailable in live organizations', function () {
+test('a calculated packer code requires an eleventh digit between one and nine', function () {
+    $row = array_replace($this->sample, ['C' => '0400701037X', 'F' => '=RIGHT(C5,1)']);
+    $this->postJson($this->url, $this->selection + ['workbook' => inspectionWorkbook([5 => $row])])
+        ->assertOk()->assertJsonPath('ready', false)
+        ->assertJsonPath('errors.0.row', 5)->assertJsonPath('errors.0.field', 'Packer Code');
+});
+
+test('the demo example downloads with ten uploadable boxes and is unavailable in live organizations', function () {
     $url = route('inspection-upload.sample', $this->org).'?year=2026&week=53';
     $this->get($url)->assertNotFound();
     $this->org->forceFill(['demo_key' => Organization::PUBLIC_DEMO])->save();
+    $this->get(route('inspection-upload.template', $this->org))->assertNotFound();
+    $this->org->productSpecifications()->update(['pack_type' => 'HP', 'packs_per_box' => 9]);
+    inspectionFarm($this->org, '008');
     $file = UploadedFile::fake()->create('sample.xlsx');
     $download = $this->get($url)->assertDownload();
     $disposition = $download->headers->get('Content-Disposition');
-    expect($disposition)->toMatch('/filename=sample-inspection_2027-01-03_12-00-00Z_[0-9a-f]{16}\.xlsx$/');
-    expect($this->get($url)->assertDownload()->headers->get('Content-Disposition'))->not->toBe($disposition);
+    expect($disposition)->toMatch('/filename=sample-inspection_2027-01-03_12-00-00\.xlsx$/');
+    expect($this->get($url)->assertDownload()->headers->get('Content-Disposition'))->toBe($disposition);
     file_put_contents($file->getPathname(), $download->streamedContent());
-    $id = $this->postJson($this->url, $this->selection + ['workbook' => $file])->assertOk()->assertJsonPath('ready', true)->assertJsonPath('samples', 3)->json('previewId');
+    $book = IOFactory::load($file->getPathname());
+    try {
+        $sheet = $book->getSheet(0);
+        expect($sheet->getPaneTopLeftCell())->toBe('C5')
+            ->and($sheet->getSelectedCells())->toBe('A1')
+            ->and($sheet->getProtection()->getSheet())->toBeTrue()
+            ->and($book->getSheet(1)->getSheetState())->toBe(Worksheet::SHEETSTATE_HIDDEN);
+        foreach (['A5', 'B5', 'F5', 'L5', 'Q5', 'W14', 'B15'] as $cell) {
+            expect($sheet->getStyle($cell)->getProtection()->getLocked())->not->toBe(Protection::PROTECTION_UNPROTECTED);
+        }
+        $codes = array_map(fn (int $row) => $sheet->getCell("B{$row}")->getValue(), range(5, 14));
+        expect(array_unique($codes))->toHaveCount(10);
+        $farmCodes = array_values(array_unique(array_map(fn (string $code) => substr($code, 2, 3), $codes)));
+        sort($farmCodes);
+        expect($farmCodes)->toBe(['007', '008']);
+        foreach (range(5, 14) as $row) {
+            expect((string) $sheet->getCell("M{$row}")->getCalculatedValue())->toBe('9');
+            $packerCode = substr((string) $sheet->getCell("B{$row}")->getValue(), -1);
+            expect($packerCode)->toMatch('/^[1-9]$/D')
+                ->and((string) $sheet->getCell("F{$row}")->getCalculatedValue())->toBe($packerCode);
+            foreach (range(0, 11) as $hand) {
+                $column = 17 + $hand * 15;
+                $values = array_map(fn (int $offset) => $sheet->getCell([$column + $offset, $row])->getValue(), [0, 1, 2, 3, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14]);
+                if ($hand >= 9) {
+                    expect($values)->toBe(array_fill(0, 14, null));
+
+                    continue;
+                }
+                [$weight, $calibration, $length, $fingers] = $values;
+                expect($weight)->toBeGreaterThan(0)
+                    ->and($calibration)->toBeGreaterThan(0)->and($length)->toBeGreaterThan(0)
+                    ->and($fingers)->toBeGreaterThan(0);
+                $codesOnHand = [];
+                $affectedFingers = 0;
+                foreach (array_chunk(array_slice($values, 4), 2) as [$defect, $count]) {
+                    if ($defect === null) {
+                        expect($count)->toBeNull();
+
+                        continue;
+                    }
+                    expect($codesOnHand)->not->toContain($defect);
+                    $codesOnHand[] = $defect;
+                    $affectedFingers += $count;
+                    if (in_array($defect, ['UW', 'SGRT', 'UC', 'OC'], true)) {
+                        expect($count)->toBe($fingers);
+                    } else {
+                        expect($count)->toBeGreaterThanOrEqual(1)->toBeLessThanOrEqual(3);
+                    }
+                }
+                expect($affectedFingers)->toBeLessThanOrEqual($fingers);
+            }
+        }
+    } finally {
+        $book->disconnectWorksheets();
+    }
+    $id = $this->postJson($this->url, $this->selection + ['workbook' => $file])->assertOk()->assertJsonPath('ready', true)->assertJsonPath('samples', 10)->json('previewId');
     $this->assertDatabaseCount('inspection_boxes', 0);
     $this->post(route('inspection-upload.confirm', [$this->org, $id]))->assertRedirect();
-    $this->assertDatabaseCount('inspection_boxes', 3);
+    $this->assertDatabaseCount('inspection_boxes', 10);
+    foreach (DB::table('inspection_boxes')->pluck('sample') as $sample) {
+        $box = json_decode($sample, true, flags: JSON_THROW_ON_ERROR);
+        expect($box['packer'])->toBe(substr($box['code'], -1));
+    }
 });
 
 test('only current Class A assignments in the active organization can be confirmed', function () {
@@ -390,3 +467,52 @@ test('only system administrators may backfill past ISO weeks of 2026 and future 
     $this->assertDatabaseHas('inspection_submissions', ['reporting_week' => '2026-W01']);
     expect(json_decode(DB::table('inspection_boxes')->soleValue('sample'), true)['date'])->toBe('2025-12-29');
 });
+
+test('the system administrator can generate and upload samples for a selected historical week outside the demo', function () {
+    $staff = User::factory()->withTwoFactor()->create();
+    DB::table('system_administrators')->insert(['user_id' => $staff->id]);
+    $this->actingAs($staff)->put(route('organizations.activate', $this->org))->assertRedirect();
+    $this->get(route('inspection-upload.show', $this->org))->assertInertia(fn (AssertableInertia $page) => $page
+        ->where('demo', false)->where('canDownloadSample', true)->where('weeks.0', '2026-W53'));
+
+    $route = route('inspection-upload.sample', $this->org);
+    $this->get($route.'?year=2027&week=1')->assertSessionHasErrors('week');
+    $download = $this->get($route.'?year=2026&week=1')->assertDownload();
+    $file = UploadedFile::fake()->create('historical-sample.xlsx');
+    file_put_contents($file->getPathname(), $download->streamedContent());
+
+    $response = $this->postJson($this->url, ['year' => 2026, 'week' => 1, 'workbook' => $file])
+        ->assertOk()->assertJsonPath('ready', true)->assertJsonPath('samples', 10);
+    $this->post(route('inspection-upload.confirm', [$this->org, $response->json('previewId')]))->assertSessionHasNoErrors();
+    $this->assertDatabaseHas('inspection_submissions', ['reporting_week' => '2026-W01']);
+});
+
+test('the database defect catalog controls counting and report names and keeps retired results readable', function () {
+    DB::table('inspection_defects')->insert(['code' => 'TEST', 'name' => 'Test whole-hand defect', 'counts_all_fingers' => true]);
+    $upload = fn (array $row) => $this->postJson($this->url, $this->selection + ['workbook' => inspectionWorkbook([5 => $row])]);
+    $row = array_replace($this->sample, ['V' => 'TEST']);
+    $upload(array_replace($row, ['W' => '1']))->assertOk()->assertJsonPath('ready', false)
+        ->assertJsonPath('errors.0.reason', 'For TEST, enter the number of fingers in the hand.');
+    $ready = $upload($row)->assertOk()->assertJsonPath('ready', true)->json('previewId');
+    DB::table('inspection_defects')->where('code', 'TEST')->update(['active' => false]);
+    $this->post(route('inspection-upload.confirm', [$this->org, $ready]))->assertSessionHasErrors('confirmation');
+    $this->assertDatabaseCount('inspection_boxes', 0);
+
+    DB::table('inspection_defects')->where('code', 'TEST')->update(['active' => true]);
+    $this->post(route('inspection-upload.confirm', [$this->org, $ready]))->assertSessionHasNoErrors();
+    DB::table('inspection_defects')->where('code', 'TEST')->update(['active' => false, 'name' => 'Renamed defect']);
+    $upload(array_replace($row, ['C' => '0500701037']))->assertOk()->assertJsonPath('ready', false)
+        ->assertJsonPath('errors.0.reason', 'Unknown defect code TEST.');
+    $this->get(route('dashboard'))->assertInertia(fn (AssertableInertia $page) => $page
+        ->where('inspectionMetrics.defects.0.code', 'TEST')
+        ->where('inspectionMetrics.defects.0.name', 'Renamed defect'));
+});
+
+test('the seeded whole-hand defects require the full finger count', function (string $code) {
+    $row = array_replace($this->sample, ['V' => $code]);
+    $this->postJson($this->url, $this->selection + ['workbook' => inspectionWorkbook([5 => array_replace($row, ['W' => '14'])])])
+        ->assertOk()->assertJsonPath('ready', false)
+        ->assertJsonPath('errors.0.reason', "For {$code}, enter the number of fingers in the hand.");
+    $this->postJson($this->url, $this->selection + ['workbook' => inspectionWorkbook([5 => $row])])
+        ->assertOk()->assertJsonPath('ready', true);
+})->with(['SGRT', 'UC', 'OC']);

@@ -8,6 +8,7 @@ use Modules\Inspections\Http\Controllers\OperationalIssueController;
 use Modules\Inspections\Http\Controllers\PhotoPublicationController;
 use Modules\Inspections\Http\Controllers\PortalTaskController;
 use Modules\Inspections\Http\Controllers\TaskPublicationController;
+use Modules\Inspections\Http\Controllers\WeeklyInspectionPublicationController;
 use Modules\Inspections\Http\Middleware\RequireInspectionAccess;
 
 Route::middleware(['web', 'auth', 'verified', RequireInspectionAccess::class])
@@ -56,3 +57,14 @@ Route::middleware(['web', 'auth', 'verified', RequireInspectionAccess::class])
         Route::get('template', 'template')->middleware('throttle:12,1')->name('template');
         Route::post('preview', 'preview')->middleware('throttle:12,1')->name('preview');
     });
+
+Route::middleware(['web', 'auth', 'verified'])
+    ->prefix('organizations/{organizationId}/inspection-publications')->whereNumber('organizationId')
+    ->name('inspection-publications.')->controller(WeeklyInspectionPublicationController::class)->group(function () {
+        Route::get('/', 'index')->name('index');
+        Route::post('/', 'store')->name('store');
+    });
+
+Route::middleware(['web', 'auth', 'verified'])
+    ->get('organizations/{organizationId}/customers/{customerId}/portal/inspection-summaries', [WeeklyInspectionPublicationController::class, 'customer'])
+    ->whereNumber(['organizationId', 'customerId'])->name('customer-inspection-summaries.index');

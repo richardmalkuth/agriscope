@@ -6,14 +6,18 @@ use App\Models\Organization;
 use Carbon\CarbonImmutable;
 use Illuminate\Support\Facades\DB;
 use PhpOffice\PhpSpreadsheet\Cell\Coordinate;
+use PhpOffice\PhpSpreadsheet\Cell\DataType;
 use PhpOffice\PhpSpreadsheet\Spreadsheet;
 use PhpOffice\PhpSpreadsheet\Style\Protection;
+use PhpOffice\PhpSpreadsheet\Worksheet\Worksheet;
 
 final class InspectionDemoWorkbook
 {
     public const CODE = '047';
 
     public const LAST_ROW = 14;
+
+    public const SAMPLE_COUNT = 10;
 
     /** @return list<string> */
     public static function sampleCodes(Organization $organization, int $year, int $week): array
@@ -27,24 +31,112 @@ final class InspectionDemoWorkbook
         }
         $farms = $organization->operationalSites()->whereRelation('type', 'name', 'Farm')->whereHas('grower')
             ->get()->map(fn ($farm) => $farm->box_farm_code ?? $farm->code)->filter(fn ($code) => preg_match('/^[0-9]{3}$/D', $code) === 1)->shuffle();
-        foreach ($farms as $farm) {
+        $pools = [];
+        foreach ($farms->unique() as $farm) {
             $available = [];
             foreach ($dates as $date) {
                 for ($hour = 4; $hour <= 11; $hour++) {
-                    foreach (str_split('0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZ') as $suffix) {
-                        $available[] = sprintf('%02d%s%s%s', $hour, $farm, $date, $suffix);
+                    foreach (range(1, 9) as $packer) {
+                        $available[] = sprintf('%02d%s%s%s', $hour, $farm, $date, $packer);
                     }
                 }
             }
             $used = DB::table('inspection_boxes')->where('organization_id', $organization->id)->where('farm_code', $farm)->pluck('box_code')->all();
             $available = array_values(array_diff($available, $used));
-            if (count($available) >= 3) {
+            if ($available !== []) {
                 shuffle($available);
-
-                return array_slice($available, 0, 3);
+                $pools[] = array_slice($available, 0, self::SAMPLE_COUNT);
+                if (count($pools) === self::SAMPLE_COUNT) {
+                    break;
+                }
             }
         }
-        abort(422, 'There are too few available demo box codes for this week.');
+
+        $samples = [];
+        while ($pools !== [] && count($samples) < self::SAMPLE_COUNT) {
+            foreach ($pools as $index => &$pool) {
+                $samples[] = array_pop($pool);
+                if ($pool === []) {
+                    unset($pools[$index]);
+                }
+                if (count($samples) === self::SAMPLE_COUNT) {
+                    break;
+                }
+            }
+            unset($pool);
+        }
+        abort_if(count($samples) < self::SAMPLE_COUNT, 422, 'There are too few available demo box codes for this week.');
+        shuffle($samples);
+
+        return $samples;
+    }
+
+    /**
+     * @param  array<string,array{hand_code:string}>  $options
+     * @return array<string,int>
+     */
+    public static function handCounts(array $options): array
+    {
+        $counts = [];
+        foreach ($options as $label => $option) {
+            $code = $option['hand_code'];
+            if (ctype_digit($code) && (int) $code >= 1 && (int) $code <= InspectionSampleValidator::HAND_COUNT) {
+                $counts[$label] = (int) $code;
+            }
+        }
+
+        return $counts;
+    }
+
+    /** @param list<string> $codes
+     * @param  non-empty-array<string,int>  $handCounts
+     */
+    public static function fillSamples(Worksheet $sheet, array $codes, array $handCounts): void
+    {
+        $defectRules = InspectionDefects::activeCountingRules();
+        $defects = array_keys($defectRules);
+        $ordinaryDefects = array_keys(array_filter($defectRules, fn (bool $wholeHand) => ! $wholeHand));
+        foreach ($codes as $index => $code) {
+            $row = 5 + $index;
+            $product = array_rand($handCounts);
+            $sheet->setCellValueExplicit("A{$row}", $product, DataType::TYPE_STRING);
+            $sheet->setCellValueExplicit("B{$row}", $code, DataType::TYPE_STRING);
+            $handCount = $handCounts[$product];
+            $boxWeight = 0;
+            for ($hand = 0; $hand < $handCount; $hand++) {
+                $column = 17 + $hand * InspectionSampleValidator::HAND_WIDTH;
+                $weight = round(random_int(1200, 1400) / (100 * $handCount), 2);
+                $boxWeight += $weight;
+                $fingers = random_int(12, 20);
+                $roll = random_int(1, 100);
+                $defectKinds = match (true) {
+                    $roll <= 15 => 0,
+                    $roll <= 45 => 1,
+                    $roll <= 70 => 2,
+                    $roll <= 85 => 3,
+                    $roll <= 95 => 4,
+                    default => 5,
+                };
+                $defectPool = $defectKinds === 1 ? $defects : $ordinaryDefects;
+                shuffle($defectPool);
+                $entries = [];
+                $affectedFingers = 0;
+                foreach (array_slice($defectPool, 0, $defectKinds) as $defect) {
+                    $count = $defectRules[$defect] ? $fingers : random_int(1, 3);
+                    $entries[] = $defect;
+                    $entries[] = $count;
+                    $affectedFingers += $count;
+                }
+                $fingers = max($fingers, $affectedFingers);
+                $sheet->fromArray([[$weight, random_int(38, 46), random_int(190, 240) / 10, $fingers]], null, Coordinate::stringFromColumnIndex($column).$row);
+                if ($entries !== []) {
+                    $sheet->fromArray([$entries], null, Coordinate::stringFromColumnIndex($column + 5).$row);
+                }
+            }
+            $sheet->setCellValue("L{$row}", round($boxWeight, 2));
+        }
+        $sheet->getStyle('A1:GO'.self::LAST_ROW)->getProtection()->setLocked(Protection::PROTECTION_PROTECTED);
+        $sheet->setCellValue('D1', 'This sample workbook is ready to upload. It contains fictional inspection data.');
     }
 
     public static function prepare(Spreadsheet $book): void
@@ -54,10 +146,10 @@ final class InspectionDemoWorkbook
         $sheet->setAutoFilter('B4:P14');
         $sheet->getStyle('A:GO')->getProtection()->setLocked(Protection::PROTECTION_PROTECTED);
         $sheet->getStyle('A1:GO14')->getProtection()->setLocked(Protection::PROTECTION_PROTECTED);
-        $sheet->mergeCells('D1:P1')->setCellValue('D1', 'One box per row (5–14). Enter the box code with its leading zero. Choose the product in column A. Date, farm code and grower fill automatically. Correct unknown farm codes before upload.');
+        $sheet->mergeCells('D1:P1')->setCellValue('D1', 'One box per row (5–14). Enter the box code with its leading zero. Choose the product in column A. Date, farm details and packer code fill automatically. Correct unknown farm codes before upload.');
         $sheet->getStyle('D1')->getAlignment()->setWrapText(true);
         $sheet->getRowDimension(1)->setRowHeight(45);
-        for ($column = 3; $column <= 197; $column++) {
+        for ($column = 2; $column <= 197; $column++) {
             $letter = Coordinate::stringFromColumnIndex($column);
             if ($sheet->getCell($letter.'5')->isFormula()) {
                 continue;
@@ -66,7 +158,7 @@ final class InspectionDemoWorkbook
             $style->getProtection()->setLocked(Protection::PROTECTION_UNPROTECTED);
         }
         $sheet->getStyle('A5:A14')->getProtection()->setLocked(Protection::PROTECTION_UNPROTECTED);
-        $sheet->getStyle('C5:C14')->getNumberFormat()->setFormatCode('@');
+        $sheet->getStyle('B5:B14')->getNumberFormat()->setFormatCode('@');
         foreach ($book->getWorksheetIterator() as $tab) {
             $tab->getProtection()->setSheet(true)->setPassword(bin2hex(random_bytes(16)));
         }

@@ -62,6 +62,9 @@ test('the blank demo protects formulas and rejects even a single input beyond it
     app(InspectionWorkbookTemplate::class)->write($demo, $file, $year, $week);
     $book = IOFactory::load($file);
     $sheet = $book->getSheet(0);
+    expect($sheet->getFreezePane())->toBe('C5')
+        ->and($sheet->getPaneTopLeftCell())->toBe('C5')
+        ->and($sheet->getSelectedCells())->toBe('A1');
     $base = IOFactory::load(base_path('app-modules/inspections/resources/templates/pre-departure-v2.xlsx'));
     foreach (['A5', 'C14', 'L5', 'Q5', 'V14', 'AF14'] as $cell) {
         expect($sheet->getStyle($cell)->getFill()->getHashCode())
@@ -71,10 +74,10 @@ test('the blank demo protects formulas and rejects even a single input beyond it
     expect($sheet->getHighestDataRow())->toBe(14)
         ->and($sheet->getProtection()->getPassword())->not->toBe('')
         ->and($book->getSheet(1)->getProtection()->getPassword())->not->toBe('')
-        ->and($sheet->getCell('C5')->getValue())->toBeNull()
-        ->and($sheet->getStyle('C14')->getProtection()->getLocked())->toBe(Protection::PROTECTION_UNPROTECTED)
-        ->and($sheet->getStyle('B14')->getProtection()->getLocked())->toBe(Protection::PROTECTION_PROTECTED)
-        ->and($sheet->getStyle('C15')->getProtection()->getLocked())->not->toBe(Protection::PROTECTION_UNPROTECTED)
+        ->and($sheet->getCell('B5')->getValue())->toBeNull()
+        ->and($sheet->getStyle('B14')->getProtection()->getLocked())->toBe(Protection::PROTECTION_UNPROTECTED)
+        ->and($sheet->getStyle('C14')->getProtection()->getLocked())->toBe(Protection::PROTECTION_PROTECTED)
+        ->and($sheet->getStyle('B15')->getProtection()->getLocked())->not->toBe(Protection::PROTECTION_UNPROTECTED)
         ->and($book->getSheet(1)->getCell('A2')->getValue())->toBe(Demo::CODE);
     $sheet->setCellValue('L15', 12);
     try {

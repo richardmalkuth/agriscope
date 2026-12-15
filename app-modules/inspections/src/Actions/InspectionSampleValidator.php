@@ -10,20 +10,12 @@ final class InspectionSampleValidator
 
     public const HAND_WIDTH = 15;
 
-    /** @var list<string> */
-    private const DEFECTS = [
-        'CRD', 'NB', 'NS', 'PB', 'PS', 'NI', 'MF', 'TB', 'KC', 'OS', 'OB', 'MS', 'WS',
-        'CS', 'NLS', 'OLS', 'BZ', 'SPK', 'CB', 'SP', 'SC', 'OD', 'NT', 'SB', 'SS', 'FRK',
-        'CE', 'FS', 'CH', 'MQ', 'WF', 'SF', 'UC', 'OC', 'UW', 'UBP', 'MB', 'MH', 'FR',
-        'TFF', 'CHR', 'CHI', 'CHM', 'PSP', 'MUF', 'BNZ', 'FF', 'GLS', 'FRT', 'DD', 'UP',
-        'SM', 'UB', 'SCR', 'OVI', 'AD', 'CHS', 'GS', 'CHD', 'SGRT', 'SI', 'SMK', 'BC',
-    ];
-
     /** @param array<int,mixed> $cells
      * @param  array<string|int,int>  $catalog
+     * @param  array<string,bool>  $defectRules
      * @return array{errors:list<array{row:int,field:string,reason:string}>,unknownCode:bool}
      */
-    public function validate(array $cells, int $row, int $year, int $week, int $packingYear, array $catalog): array
+    public function validate(array $cells, int $row, int $year, int $week, int $packingYear, array $catalog, array $defectRules): array
     {
         $errors = [];
         $unknownCode = false;
@@ -92,13 +84,13 @@ final class InspectionSampleValidator
                     continue;
                 }
                 $field = 'Hand '.$hand.' · defect '.($slot + 1);
-                if (! in_array($defect, self::DEFECTS, true)) {
+                if (! array_key_exists($defect, $defectRules)) {
                     $error($field, $defect === '' ? 'Enter the defect code for this count.' : "Unknown defect code {$defect}.");
                 }
                 if (! ctype_digit($count) || (int) $count < 1 || (int) $count > (int) $fingers) {
                     $error($field, 'Enter a positive whole count within the number of fingers in this hand.');
-                } elseif ($defect === 'UW' && (int) $count !== (int) $fingers) {
-                    $error($field, 'For UW, enter the number of fingers in the underweight hand.');
+                } elseif (($defectRules[$defect] ?? false) && (int) $count !== (int) $fingers) {
+                    $error($field, "For {$defect}, enter the number of fingers in the hand.");
                 }
             }
         }

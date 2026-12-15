@@ -41,6 +41,8 @@ final class InspectionWorkbookReader
             $book = $reader->load($path);
             $sheet = $book->getSheet(0);
             $epoch = new DateTimeImmutable($book->getExcelCalendar() === Date::CALENDAR_MAC_1904 ? '1904-01-01' : '1899-12-30');
+            $boxCodeFirst = strcasecmp(trim((string) $sheet->getCell('B2')->getValue()), 'Boxcode') === 0;
+            $dateIndex = $boxCodeFirst ? 2 : 1;
             foreach ($sheet->getRowIterator() as $row) {
                 $cells = [];
                 foreach ($row->getCellIterator(iterateOnlyExistingCells: true) as $cell) {
@@ -48,13 +50,17 @@ final class InspectionWorkbookReader
                     $value = $cell->getValue();
                     if ($cell->isFormula()) {
                         $value = '[formula]';
-                    } elseif ($index === 1 && $row->getRowIndex() >= 5 && $cell->getDataType() === DataType::TYPE_NUMERIC && is_numeric($value) && $value >= 1 && $value < 2958466) {
+                    } elseif ($index === $dateIndex && $row->getRowIndex() >= 5 && $cell->getDataType() === DataType::TYPE_NUMERIC && is_numeric($value) && $value >= 1 && $value < 2958466) {
                         $value = $epoch->modify('+'.(int) $value.' days')->format('Y-m-d');
                     } elseif ($value instanceof RichText) {
                         $value = $value->getPlainText();
                     }
                     $cells = array_pad($cells, $index, null);
                     $cells[] = $value === null ? null : trim((string) $value);
+                }
+                if ($boxCodeFirst && $row->getRowIndex() >= 2) {
+                    $cells = array_pad($cells, 3, null);
+                    [$cells[1], $cells[2]] = [$cells[2], $cells[1]];
                 }
                 yield $row->getRowIndex() => $cells;
             }

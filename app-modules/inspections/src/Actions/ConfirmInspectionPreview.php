@@ -27,11 +27,20 @@ class ConfirmInspectionPreview
             $farms = $organization->operationalSites()->whereRelation('type', 'name', 'Farm')
                 ->whereIn('id', array_unique(array_column($boxes, 'farm_id')))->lockForUpdate()->get()->keyBy('id');
             $catalog = InspectionCatalog::options($organization, true);
+            $defectRules = InspectionDefects::activeCountingRules(lock: true);
             $errors = [];
             foreach ($boxes as $box) {
                 $option = $catalog[$box['selection'] ?? ''] ?? null;
                 if ($option === null || $option['id'] !== ($box['customer_product_specification_id'] ?? null)) {
                     $errors[] = "Row {$box['row']}: the product selection is unavailable. Download a fresh template and preview again.";
+                }
+                foreach ($box['hands'] as $hand) {
+                    foreach ($hand['defects'] as $defect) {
+                        $code = $defect['code'];
+                        if (! array_key_exists($code, $defectRules) || ($defectRules[$code] && $defect['count'] !== $hand['fingers'])) {
+                            $errors[] = "Row {$box['row']}: the rule for defect {$code} changed. Preview the workbook again.";
+                        }
+                    }
                 }
                 $farm = $farms->get($box['farm_id']);
                 if ($existing->has($box['code'])) {
@@ -48,7 +57,7 @@ class ConfirmInspectionPreview
                 'preview_id' => $previewId, 'filename' => $preview->filename, 'reporting_week' => sprintf('%04d-W%02d', $preview->iso_year, $preview->iso_week), 'created_at' => now()]);
             foreach ($boxes as $box) {
                 $boxId = DB::table('inspection_boxes')->insertGetId(['organization_id' => $organization->id, 'submission_id' => $id,
-                    'farm_id' => $box['farm_id'], 'box_code' => $box['code'], 'farm_code' => $box['farm_code'], 'occurrences' => $box['occurrences'],
+                    'farm_id' => $box['farm_id'], 'customer_id' => $catalog[$box['selection']]['customer_id'], 'box_code' => $box['code'], 'farm_code' => $box['farm_code'], 'occurrences' => $box['occurrences'],
                     'score' => $box['score'], 'sample' => json_encode($box, JSON_THROW_ON_ERROR)]);
                 foreach ($box['defects'] as $code => $count) {
                     DB::table('inspection_box_defects')->insert(['box_id' => $boxId, 'code' => $code, 'occurrences' => $count]);

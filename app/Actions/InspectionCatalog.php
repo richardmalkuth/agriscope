@@ -7,7 +7,7 @@ use Illuminate\Support\Facades\DB;
 
 final class InspectionCatalog
 {
-    /** @return array<string,array{id:int,hand_code:string,brand:string,consignee:string,market:string}> */
+    /** @return array<string,array{id:int,customer_id:int,hand_code:string,brand:string,consignee:string,market:string}> */
     public static function options(Organization $org, bool $lock = false): array
     {
         $query = DB::table('customer_product_specifications as a')
@@ -19,10 +19,10 @@ final class InspectionCatalog
             $query->sharedLock();
         }
         $options = [];
-        foreach ($query->get(['a.id', 's.brand', 's.pack_type', 's.packs_per_box', 's.nominal_box_weight_kg', 'c.name as consignee', 'm.name as market']) as $row) {
+        foreach ($query->get(['a.id', 'a.customer_id', 's.brand', 's.pack_type', 's.packs_per_box', 's.nominal_box_weight_kg', 'c.name as consignee', 'm.name as market']) as $row) {
             $pack = $row->pack_type === 'HP' ? 'hands' : 'clusters';
             $label = sprintf('%s · %s · %d %s · %s kg · %s · %s [#%d]', $row->brand, $row->pack_type, $row->packs_per_box, $pack, (float) $row->nominal_box_weight_kg, $row->consignee, $row->market, $row->id);
-            $options[$label] = ['id' => $row->id, 'hand_code' => ($row->pack_type === 'CP' ? 'CL' : '').$row->packs_per_box, 'brand' => $row->brand, 'consignee' => $row->consignee, 'market' => $row->market];
+            $options[$label] = ['id' => $row->id, 'customer_id' => $row->customer_id, 'hand_code' => ($row->pack_type === 'CP' ? 'CL' : '').$row->packs_per_box, 'brand' => $row->brand, 'consignee' => $row->consignee, 'market' => $row->market];
         }
 
         return $options;

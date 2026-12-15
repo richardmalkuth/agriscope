@@ -13,6 +13,7 @@ use PhpOffice\PhpSpreadsheet\NamedRange;
 use PhpOffice\PhpSpreadsheet\Reader\IReadFilter;
 use PhpOffice\PhpSpreadsheet\Spreadsheet;
 use PhpOffice\PhpSpreadsheet\Style\Protection;
+use PhpOffice\PhpSpreadsheet\Worksheet\Worksheet;
 use PhpOffice\PhpSpreadsheet\Writer\Xlsx;
 
 final class InspectionWorkbookTemplate
@@ -23,48 +24,42 @@ final class InspectionWorkbookTemplate
     public function write(Organization $organization, string $destination, int $year, int $week, array $sampleCodes = []): void
     {
         $farms = $organization->operationalSites()->whereRelation('type', 'name', 'Farm')
-            ->whereHas('grower')->with('grower:id,name')->orderByRaw('COALESCE(box_farm_code, code)')
-            ->get(['grower_id', 'code', 'box_farm_code']);
-        $growers = [];
+            ->orderByRaw('COALESCE(box_farm_code, code)')
+            ->get(['name', 'code', 'box_farm_code']);
+        $farmNames = [];
         foreach ($farms as $farm) {
             $code = $farm->box_farm_code ?? $farm->code;
             if (! preg_match('/^[0-9]{3}$/D', $code)) {
                 continue;
             }
-            $growers[$code] = $farm->grower->name;
+            $farmNames[$code] = $farm->name;
         }
         $options = InspectionCatalog::options($organization);
-        $book = $this->build($growers, (new ReportingCalendar($year))->week($week)->start, $organization->isPublicDemo(), $options);
+        $compact = $organization->isPublicDemo() || $sampleCodes !== [];
+        $book = $this->build($farmNames, (new ReportingCalendar($year))->week($week)->start, $compact, $options);
         try {
-            if ($organization->isPublicDemo()) {
+            if ($compact) {
                 InspectionDemoWorkbook::prepare($book);
-                foreach ($sampleCodes as $index => $code) {
-                    $row = 5 + $index;
-                    $sheet = $book->getSheet(0);
-                    $sheet->setCellValueExplicit("A{$row}", array_rand($options), DataType::TYPE_STRING);
-                    $sheet->setCellValueExplicit("C{$row}", $code, DataType::TYPE_STRING);
-                    $sheet->setCellValue("L{$row}", random_int(175, 190) / 10);
-                    $sheet->setCellValue("Q{$row}", random_int(11, 16) / 10);
-                    $sheet->setCellValue("T{$row}", random_int(12, 20));
-                    if ($index > 0) {
-                        $sheet->setCellValue("V{$row}", $index === 1 ? 'NB' : 'NS');
-                        $sheet->setCellValue("W{$row}", random_int(1, 3));
-                    }
+                if ($sampleCodes !== []) {
+                    $handCounts = InspectionDemoWorkbook::handCounts($options);
+                    abort_if($handCounts === [], 422, 'An enabled Class A hand-pack product within the template’s 12-hand limit is required.');
+                    InspectionDemoWorkbook::fillSamples($book->getSheet(0), $sampleCodes, $handCounts);
                 }
             }
+            $book->getSheet(0)->freezePane('C5')->setSelectedCells('A1');
             (new Xlsx($book))->setPreCalculateFormulas(false)->save($destination);
         } finally {
             $book->disconnectWorksheets();
         }
     }
 
-    /** @param array<int|string,string> $growers
-     * @param  array<string,array{id:int,hand_code:string,brand:string,consignee:string,market:string}>  $options
+    /** @param array<int|string,string> $farmNames
+     * @param  array<string,array{id:int,customer_id:int,hand_code:string,brand:string,consignee:string,market:string}>  $options
      */
-    private function build(array $growers, DateTimeImmutable $monday, bool $demo, array $options): Spreadsheet
+    private function build(array $farmNames, DateTimeImmutable $monday, bool $compact, array $options): Spreadsheet
     {
         $reader = IOFactory::createReader('Xlsx');
-        if ($demo) {
+        if ($compact) {
             $reader->setReadFilter(new class implements IReadFilter
             {
                 public function readCell(string $columnAddress, int $row, string $worksheetName = ''): bool
@@ -80,13 +75,13 @@ final class InspectionWorkbookTemplate
         $inspection->setCellValue('C1', $monday->format('o-\WW'));
         $inspection->getStyle('C1')->getNumberFormat()->setFormatCode('0');
         $inspection->getStyle('B1:C1')->getProtection()->setLocked(Protection::PROTECTION_PROTECTED);
-        $lookup = $book->createSheet()->setTitle(self::LOOKUP_SHEET);
-        $lookup->fromArray([['Box farm code', 'Grower name']]);
+        $lookup = $book->createSheet()->setTitle(self::LOOKUP_SHEET)->setSheetState(Worksheet::SHEETSTATE_HIDDEN);
+        $lookup->fromArray([['Box farm code', 'Farm name']]);
         $last = 1;
-        foreach ($growers as $code => $grower) {
+        foreach ($farmNames as $code => $farmName) {
             $last++;
             $lookup->setCellValueExplicit("A{$last}", (string) $code, DataType::TYPE_STRING);
-            $lookup->setCellValueExplicit("B{$last}", $grower, DataType::TYPE_STRING);
+            $lookup->setCellValueExplicit("B{$last}", $farmName, DataType::TYPE_STRING);
         }
         $lookup->getStyle('A1:B1')->getFont()->setBold(true);
         $lookup->getColumnDimension('A')->setWidth(18);
@@ -94,7 +89,7 @@ final class InspectionWorkbookTemplate
         $lookup->freezePane('A2');
         $lookup->getProtection()->setSheet(true);
         $limit = max(2, $last);
-        $end = $demo ? InspectionDemoWorkbook::LAST_ROW : $inspection->getHighestRow();
+        $end = $compact ? InspectionDemoWorkbook::LAST_ROW : $inspection->getHighestRow();
         $lookup->fromArray([['Product selection', 'Hand code', 'Brand', 'Consignee', 'Market']], null, 'D1');
         $lookupRow = 1;
         foreach ($options as $label => $option) {
@@ -106,6 +101,7 @@ final class InspectionWorkbookTemplate
         $lookupEnd = max(2, $lookupRow);
         $book->addNamedRange(new NamedRange('InspectionProducts', $lookup, '$D$2:$D$'.$lookupEnd));
         $inspection->setCellValue('A2', 'Product selection');
+        $inspection->setCellValue('E2', 'Farm Name');
         $inspection->getColumnDimension('A')->setWidth(64);
         $validation = (new DataValidation)->setType(DataValidation::TYPE_LIST)->setShowDropDown(true)->setShowErrorMessage(true)->setErrorStyle(DataValidation::STYLE_STOP)->setError('Choose a product from the list.')->setFormula1('InspectionProducts');
         $inspection->setDataValidation("A5:A{$end}", $validation);
@@ -115,13 +111,21 @@ final class InspectionWorkbookTemplate
             foreach (['M' => 2, 'N' => 3, 'O' => 4, 'P' => 5] as $letter => $index) {
                 $inspection->setCellValue($letter.$row, sprintf('=IF(A%1$d="","",IFERROR(VLOOKUP(A%1$d,Growers!$D$2:$H$%2$d,%3$d,FALSE),"Check selection"))', $row, $lookupEnd, $index));
             }
-            $date = sprintf('DATE(%s,%s,%s)+VALUE(MID(C%d,10,1))-1', $monday->format('Y'), $monday->format('n'), $monday->format('j'), $row);
-            $inspection->setCellValue("B{$row}", sprintf('=IF(C%1$d="","",IFERROR(IF(AND(VALUE(MID(C%1$d,10,1))>=1,VALUE(MID(C%1$d,10,1))<=7,TEXT(%2$s,"mmdd")=MID(C%1$d,6,4)),%2$s,"Check boxcode"),"Check boxcode"))', $row, $date));
+            $date = sprintf('DATE(%s,%s,%s)+VALUE(MID(B%d,10,1))-1', $monday->format('Y'), $monday->format('n'), $monday->format('j'), $row);
+            $inspection->setCellValue("C{$row}", sprintf('=IF(B%1$d="","",IFERROR(IF(AND(VALUE(MID(B%1$d,10,1))>=1,VALUE(MID(B%1$d,10,1))<=7,TEXT(%2$s,"mmdd")=MID(B%1$d,6,4)),%2$s,"Check boxcode"),"Check boxcode"))', $row, $date));
+            $box = "TRIM(B{$row})";
+            $farm = "MID({$box},3,3)";
+            $time = "LEFT({$box},2)";
+            $day = "MID({$box},10,1)";
+            $inspection->setCellValue("D{$row}", "=IF({$box}=\"\",\"\",IFERROR(IF(AND(LEN({$box})>=10,{$farm}=TEXT(--{$farm},\"000\")),{$farm},\"Check boxcode\"),\"Check boxcode\"))");
+            $inspection->setCellValue("G{$row}", "=IF({$box}=\"\",\"\",IFERROR(IF(AND(LEN({$box})>=10,{$time}=TEXT(--{$time},\"00\"),--{$time}>=4,--{$time}<=11),{$time},\"Check boxcode\"),\"Check boxcode\"))");
+            $inspection->setCellValue("H{$row}", "=IF({$box}=\"\",\"\",IFERROR(IF(AND(LEN({$box})>=10,{$day}=TEXT(--{$day},\"0\"),--{$day}>=1,--{$day}<=7),--{$day},\"Check boxcode\"),\"Check boxcode\"))");
             $inspection->setCellValue("E{$row}", sprintf('=IF(D%1$d="","",IFERROR(VLOOKUP(D%1$d,Growers!$A$2:$B$%2$d,2,FALSE),"Unknown farm code"))', $row, $limit));
         }
-        $inspection->getStyle("B5:B{$end}")->getNumberFormat()->setFormatCode('yyyy-mm-dd');
-        $inspection->getStyle("B5:B{$end}")->getProtection()->setLocked(Protection::PROTECTION_PROTECTED);
-        $inspection->getStyle("E5:E{$end}")->getProtection()->setLocked(Protection::PROTECTION_PROTECTED);
+        $inspection->getStyle("B5:B{$end}")->getNumberFormat()->setFormatCode('@');
+        $inspection->getStyle("C5:C{$end}")->getNumberFormat()->setFormatCode('yyyy-mm-dd');
+        $inspection->getStyle("C5:C{$end}")->getProtection()->setLocked(Protection::PROTECTION_PROTECTED);
+        $inspection->getStyle("E5:F{$end}")->getProtection()->setLocked(Protection::PROTECTION_PROTECTED);
         $book->setActiveSheetIndex(0);
 
         return $book;

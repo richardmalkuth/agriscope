@@ -38,6 +38,7 @@ class InspectionPreviewController
         return Inertia::render('inspection-upload', [
             'organization' => $org->only('id', 'name'),
             'demo' => $org->isPublicDemo(),
+            'canDownloadSample' => $org->isPublicDemo() || $request->user()->hasSystemAccess(),
             'weeks' => InspectionUploadWindow::weeks($request->user()),
         ]);
     }
@@ -56,14 +57,15 @@ class InspectionPreviewController
 
     private function workbookFilename(string $prefix): string
     {
-        $timestamp = now('UTC')->format('Y-m-d_H-i-s\Z');
+        $timestamp = now('UTC')->format('Y-m-d_H-i-s');
 
-        return sprintf('%s_%s_%s.xlsx', $prefix, $timestamp, bin2hex(random_bytes(8)));
+        return sprintf('%s_%s.xlsx', $prefix, $timestamp);
     }
 
     public function template(Request $request, InspectionWorkbookTemplate $template): StreamedResponse
     {
         $organization = $this->organization($request);
+        abort_if($organization->isPublicDemo(), 404);
 
         [$year, $week] = $this->selection($request);
 
@@ -76,9 +78,9 @@ class InspectionPreviewController
     public function sample(Request $request, InspectionWorkbookTemplate $template): StreamedResponse
     {
         $org = $this->organization($request);
-        abort_unless($org->isPublicDemo(), 404);
+        abort_unless($org->isPublicDemo() || $request->user()->hasSystemAccess(), 404);
         [$year, $week] = $this->selection($request);
-        abort_if(InspectionCatalog::options($org) === [], 422, 'Load an enabled Class A product assignment before downloading samples.');
+        abort_if(InspectionDemoWorkbook::handCounts(InspectionCatalog::options($org)) === [], 422, 'An enabled Class A hand-pack product within the template’s 12-hand limit is required.');
         $codes = InspectionDemoWorkbook::sampleCodes($org, $year, $week);
 
         return response()->streamDownload(fn () => $template->write($org, 'php://output', $year, $week, $codes), $this->workbookFilename('sample-inspection'), ['Cache-Control' => 'private, no-store']);

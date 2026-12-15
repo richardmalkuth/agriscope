@@ -41,11 +41,17 @@ type Selection = {
 };
 type Props = {
     demo: boolean;
+    canDownloadSample: boolean;
     organization: { id: number; name: string };
     weeks: string[];
 };
 
-export default function InspectionUpload({ organization, demo, weeks }: Props) {
+export default function InspectionUpload({
+    organization,
+    demo,
+    canDownloadSample,
+    weeks,
+}: Props) {
     const [currentYear, currentWeek] = weeks[0].split('-W');
     const form = useHttp<Selection, Result>({
         year: String(currentYear),
@@ -71,8 +77,8 @@ export default function InspectionUpload({ organization, demo, weeks }: Props) {
             <p className="text-sm text-muted-foreground">
                 One workbook can cover multiple farms. Choose the product,
                 consignee, and market together in column A for each sampled box.
-                Keep the leading zero in column C. The inspection date and
-                grower fill in from the box code. Correct any unknown farm codes
+                Keep the leading zero in column B. The inspection date and farm
+                name fill in from the box code. Correct any unknown farm codes
                 before previewing.
             </p>
             <div className="grid w-fit gap-1">
@@ -107,20 +113,26 @@ export default function InspectionUpload({ organization, demo, weeks }: Props) {
                     </Select>
                 )}
             </div>
-            <Button asChild variant="outline">
-                <a
-                    href={template.url(organization.id, {
-                        query: { year: form.data.year, week: form.data.week },
-                    })}
-                >
-                    Download blank template
-                </a>
-            </Button>
-            {demo && (
+            {!demo && (
+                <Button asChild variant="outline">
+                    <a
+                        href={template.url(organization.id, {
+                            query: {
+                                year: form.data.year,
+                                week: form.data.week,
+                            },
+                        })}
+                    >
+                        Download blank template
+                    </a>
+                </Button>
+            )}
+            {canDownloadSample && (
                 <>
                     <p>
-                        Use rows 5–14 for sample boxes. The sample includes
-                        three fictional boxes for the selected week.
+                        {demo && 'Use rows 5–14 for sample boxes. '}
+                        The sample includes ten fictional boxes for the selected
+                        week ({selectedWeek}).
                     </p>
                     <Button asChild variant="outline">
                         <a

@@ -77,6 +77,7 @@ class HandleInertiaRequests extends Middleware
                     'production' => $available && Gate::allows('viewProductionHistory', $organization),
                     'productionEntry' => $available && Gate::allows('enterWeeklyProduction', $organization),
                     'inspection' => $available && Gate::allows('viewOperationalIssues', $organization),
+                    'inspectionPublication' => $available && Gate::allows('publishWeeklyInspections', $organization),
                     'inspectionUpload' => $available && Gate::allows('previewInspectionUpload', $organization),
                     'feedback' => $available && Gate::allows('viewFeedbackInbox', $organization),
                 ];

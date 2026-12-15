@@ -32,6 +32,12 @@ class OrganizationPolicy
             && ($user->hasSystemAccess() || $user->organizations()->whereKey($organization->id)->wherePivot('portal_only', false)->exists());
     }
 
+    public function publishWeeklyInspections(User $user, Organization $organization): bool
+    {
+        return $this->viewOperationalIssues($user, $organization)
+            && ($user->hasSystemAccess() || $user->can('inspection.manage-tasks'));
+    }
+
     public function previewInspectionUpload(User $user, Organization $organization): bool
     {
         return $this->viewOperationalIssues($user, $organization)

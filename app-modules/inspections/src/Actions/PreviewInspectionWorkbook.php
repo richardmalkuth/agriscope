@@ -10,7 +10,7 @@ use Illuminate\Validation\ValidationException;
 
 final class PreviewInspectionWorkbook
 {
-    private const HEADERS = ['Date', 'Boxcode', 'Phcode', 'Grower Name', 'Packer Code', 'Time Code', 'Day Code', 'Total no. of Fingers', 'No. of Fingers with Defects', 'Score', 'Box Weight', 'Hand Code', 'Brand', 'Consignee', 'Market'];
+    private const HEADERS = ['Date', 'Boxcode', 'Phcode', 'Farm Name', 'Packer Code', 'Time Code', 'Day Code', 'Total no. of Fingers', 'No. of Fingers with Defects', 'Score', 'Box Weight', 'Hand Code', 'Brand', 'Consignee', 'Market'];
 
     public function __construct(private InspectionWorkbookReader $reader, private InspectionSampleValidator $validator) {}
 
@@ -66,6 +66,7 @@ final class PreviewInspectionWorkbook
         $lastDay = $range->lastDay();
         $legacyPackingYear = null;
         $seenSamples = [];
+        $defectRules = InspectionDefects::activeCountingRules();
         $boxes = [];
         foreach ($this->reader->rows($path) as $number => $cells) {
             if ($number === 1 && in_array($cells[1] ?? null, ['Week', 'ISO week'], true) && ($cells[2] ?? '') !== $range->start->format('o-\WW')) {
@@ -77,6 +78,9 @@ final class PreviewInspectionWorkbook
             if ($number === 2) {
                 if (($cells[3] ?? null) === 'PH Code') {
                     $cells[3] = 'Phcode';
+                }
+                if (($cells[4] ?? null) === 'Grower Name') {
+                    $cells[4] = 'Farm Name';
                 }
                 if (($cells[11] ?? null) === 'Box Wgt. (kg.)') {
                     $cells[11] = 'Box Weight';
@@ -94,6 +98,10 @@ final class PreviewInspectionWorkbook
 
                 continue;
             }
+            $computedPacker = ($cells[5] ?? null) === '[formula]';
+            if ($computedPacker) {
+                $cells[5] = null;
+            }
             foreach ($cells as $index => $value) {
                 if (($index === 1 && $value === '[formula]') || in_array($index, [3, 4, 6, 7, 8, 9, 10, 12, 13, 14, 15], true) || ($index >= 20 && $index < 196 && ($index - 20) % InspectionSampleValidator::HAND_WIDTH === 0)) {
                     $cells[$index] = null;
@@ -107,6 +115,12 @@ final class PreviewInspectionWorkbook
                 $errors[] = ['row' => $number, 'field' => 'Layout', 'reason' => 'Sample data extends beyond the template columns.'];
             }
             $code = strtoupper(trim((string) ($cells[2] ?? '')));
+            $packer = $code[10] ?? '';
+            if (preg_match('/^[1-9]$/D', $packer) === 1) {
+                $cells[5] = $packer;
+            } elseif ($computedPacker && $code !== '') {
+                $errors[] = ['row' => $number, 'field' => 'Packer Code', 'reason' => 'Digit 11 of the box code must be a packer code from 1 to 9.'];
+            }
             if ($code !== '') {
                 $seenSamples[$code][] = $number;
             }
@@ -119,7 +133,7 @@ final class PreviewInspectionWorkbook
             if ($legacyPackingYear !== null && $legacyPackingYear !== $packingYear) {
                 throw ValidationException::withMessages(['workbook' => 'Download the template for the selected inspection week.']);
             }
-            $row = $this->validator->validate($cells, $number, $year, $week, $packingYear, $catalog);
+            $row = $this->validator->validate($cells, $number, $year, $week, $packingYear, $catalog, $defectRules);
             if (! $row['errors']) {
                 $boxes[] = $this->sample($cells, $number, $code, $packingYear);
             }
@@ -161,8 +175,7 @@ final class PreviewInspectionWorkbook
                 if (empty($cells[$index])) {
                     continue;
                 }
-                $raw = strtoupper($cells[$index]);
-                $defect = ['MUF' => 'MF', 'BNZ' => 'BZ'][$raw] ?? $raw;
+                $defect = strtoupper($cells[$index]);
                 $quantity = (int) $cells[$index + 1];
                 $entries[] = ['code' => $defect, 'count' => $quantity];
                 $defects[$defect] = ($defects[$defect] ?? 0) + $quantity;

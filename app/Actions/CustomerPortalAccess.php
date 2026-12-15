@@ -46,11 +46,17 @@ final readonly class CustomerPortalAccess
     {
         $sites = $this->customer->eligibleSites()->whereIn('id', DB::table('customer_site_publications')->select('operational_site_id')
             ->where('customer_id', $this->customer->id)->where('organization_id', $this->customer->organization_id)->whereColumn('customer_site_publications.grower_id', 'operational_sites.grower_id'));
-        if (! in_array($this->role, [Customer::ROLE, Customer::ADMINISTRATOR], true)) {
-            $sites->whereKey($this->siteIds);
+        if (($siteIds = $this->restrictedSiteIds()) !== null) {
+            $sites->whereKey($siteIds);
         }
 
         return $sites;
+    }
+
+    /** @return list<int>|null */
+    public function restrictedSiteIds(): ?array
+    {
+        return in_array($this->role, [Customer::ROLE, Customer::ADMINISTRATOR], true) ? null : $this->siteIds;
     }
 
     public function canSubmitFeedback(): bool

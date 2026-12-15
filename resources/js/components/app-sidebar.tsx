@@ -50,6 +50,7 @@ import { history as productionHistory } from '@/routes/production';
 import { create as productionEntry } from '@/routes/production/entry';
 import { show as productionReport } from '@/routes/production/report';
 import { index as feedback } from '@/routes/staff-feedback';
+import { index as inspectionPublications } from '@/routes/inspection-publications';
 import type { NavItem } from '@/types';
 
 const footerNavItems: NavItem[] = [
@@ -108,6 +109,12 @@ export function AppSidebar() {
                 items.unshift({
                     title: 'Pre-departure Inspection Upload',
                     href: inspectionUpload(activeId),
+                });
+            }
+            if (workflowNavigation.inspectionPublication) {
+                items.push({
+                    title: 'Weekly Farm Publication',
+                    href: inspectionPublications(activeId),
                 });
             }
             mainNavItems.push({

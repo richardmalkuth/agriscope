@@ -27,6 +27,7 @@ declare module '@inertiajs/core' {
                 production: boolean;
                 productionEntry: boolean;
                 inspection: boolean;
+                inspectionPublication: boolean;
                 inspectionUpload: boolean;
                 feedback: boolean;
             };

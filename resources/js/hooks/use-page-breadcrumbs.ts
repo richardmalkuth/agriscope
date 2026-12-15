@@ -144,6 +144,14 @@ export function usePageBreadcrumbs(): BreadcrumbItem[] {
             },
             'Saved inspection',
         ],
+        'weekly-inspection-publication': [
+            'Inspection',
+            'Weekly Farm Publication',
+        ],
+        'customer-inspection-summaries': [
+            parents.portal,
+            'Inspection summaries',
+        ],
         'inspection-report': ['Inspection', 'Farm Inspection Report'],
         'issues-index': ['Inspection', parents.issues],
         'issues-create': ['Inspection', parents.issues, 'Record issue'],
