@@ -33,10 +33,9 @@ type Result = {
         submissionId?: number;
     }[];
     canManageCatalog: boolean;
+    reportingWeek: string;
 };
-type Selection = {
-    year: string;
-    week: string;
+type WorkbookUpload = {
     workbook: File | null;
 };
 type Props = {
@@ -52,23 +51,11 @@ export default function InspectionUpload({
     canDownloadSample,
     weeks,
 }: Props) {
-    const [currentYear, currentWeek] = weeks[0].split('-W');
-    const form = useHttp<Selection, Result>({
-        year: String(currentYear),
-        week: String(currentWeek),
-        workbook: null,
-    });
+    const form = useHttp<WorkbookUpload, Result>({ workbook: null });
+    const [selectedWeek, setSelectedWeek] = useState(weeks[0]);
+    const [year, week] = selectedWeek.split('-W');
     const [result, setResult] = useState<Result | null>(null);
     const [failure, setFailure] = useState('');
-    const selectedWeek = form.data.year + '-W' + form.data.week;
-
-    function changeWeek(selected: string) {
-        setResult(null);
-        setFailure('');
-        form.clearErrors();
-        const [year, week] = selected.split('-W');
-        form.setData({ ...form.data, year, week });
-    }
 
     return (
         <main className="max-w-4xl space-y-5 p-6">
@@ -79,16 +66,19 @@ export default function InspectionUpload({
                 consignee, and market together in column A for each sampled box.
                 Keep the leading zero in column B. The inspection date and farm
                 name fill in from the box code. Correct any unknown farm codes
-                before previewing.
+                before previewing. The preview uses the inspection dates in the
+                workbook to determine its reporting week.
             </p>
             <div className="grid w-fit gap-1">
-                <label htmlFor="inspection-week">Week (Asia/Manila)</label>
+                <label htmlFor="inspection-week">
+                    Download week (Asia/Manila)
+                </label>
                 {weeks.length > 12 ? (
                     <SearchableSelect
                         id="inspection-week"
                         value={selectedWeek}
                         disabled={form.processing}
-                        onValueChange={changeWeek}
+                        onValueChange={setSelectedWeek}
                         options={weeks.map((week) => ({
                             value: week,
                             label: week,
@@ -97,7 +87,7 @@ export default function InspectionUpload({
                 ) : (
                     <Select
                         value={selectedWeek}
-                        onValueChange={changeWeek}
+                        onValueChange={setSelectedWeek}
                         disabled={weeks.length === 1 || form.processing}
                     >
                         <SelectTrigger id="inspection-week">
@@ -117,10 +107,7 @@ export default function InspectionUpload({
                 <Button asChild variant="outline">
                     <a
                         href={template.url(organization.id, {
-                            query: {
-                                year: form.data.year,
-                                week: form.data.week,
-                            },
+                            query: { year, week },
                         })}
                     >
                         Download blank template
@@ -137,10 +124,7 @@ export default function InspectionUpload({
                     <Button asChild variant="outline">
                         <a
                             href={sample.url(organization.id, {
-                                query: {
-                                    year: form.data.year,
-                                    week: form.data.week,
-                                },
+                                query: { year, week },
                             })}
                         >
                             Download sample workbook
@@ -162,10 +146,12 @@ export default function InspectionUpload({
                     setResult(null);
                     setFailure('');
                     try {
-                        setResult(await form.submit(preview(organization.id)));
+                        await form.post(preview.url(organization.id), {
+                            onSuccess: (data) => setResult(data),
+                        });
                     } catch {
                         setFailure(
-                            'The workbook could not be previewed. Check the selection and file, then try again.',
+                            'The workbook could not be previewed. Check the file and try again.',
                         );
                     }
                 }}
@@ -185,16 +171,19 @@ export default function InspectionUpload({
                             }
                         />
                     </label>
-                    <Button disabled={form.processing}>
+                    <Button type="submit" disabled={form.processing}>
                         {form.processing
                             ? 'Checking workbook…'
                             : 'Preview workbook'}
                     </Button>
                 </fieldset>
             </form>
-            {failure && (
-                <div role="alert">
-                    {failure}
+            {(failure || Object.keys(form.errors).length > 0) && (
+                <div
+                    role="alert"
+                    className="space-y-1 text-sm text-destructive"
+                >
+                    {failure && <p>{failure}</p>}
                     {Object.entries(form.errors).map(([key, error]) => (
                         <p key={key}>{error}</p>
                     ))}
@@ -208,8 +197,8 @@ export default function InspectionUpload({
                             : 'Whole workbook rejected'}
                     </h2>
                     <p>
-                        {result.samples} sampled boxes reviewed. Preview only.
-                        Zero samples saved.
+                        {result.reportingWeek} · {result.samples} sampled boxes
+                        reviewed. Preview only. Zero samples saved.
                     </p>
                     <Link
                         className="underline"

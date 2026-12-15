@@ -106,14 +106,12 @@ test('a clean inspection workbook previews and a single unknown code rejects all
         ->assertJsonPath('canManageCatalog', true);
 });
 
-test('inspection preview reports field errors and rejects extra worksheets and invalid ISO weeks', function () {
+test('inspection preview reports field errors and rejects extra worksheets', function () {
     $row = array_replace($this->sample, ['B' => '2027-01-04', 'L' => '', 'V' => 'UNKNOWN', 'W' => '0']);
     $this->postJson($this->url, $this->selection + ['workbook' => inspectionWorkbook([7 => $row])])
         ->assertOk()->assertJsonPath('ready', false)->assertJsonCount(4, 'errors');
     $this->postJson($this->url, $this->selection + ['workbook' => inspectionWorkbook([], true)])
         ->assertUnprocessable()->assertJsonValidationErrors('workbook');
-    $this->postJson($this->url, array_replace($this->selection, ['year' => 2025, 'workbook' => inspectionWorkbook([])]))
-        ->assertUnprocessable()->assertJsonValidationErrors('week');
 });
 
 test('inspection preview enforces tenant farm workflow and dedicated internal permission', function () {
@@ -177,14 +175,14 @@ test('invalid time block packing date and weekday each identify the bad box row'
         ->assertJsonPath('errors.1.field', 'Boxcode')->assertJsonPath('errors.2.field', 'Daycode');
 });
 
-test('current-week packing dates follow the selected ISO week across New Year and leap day', function (string $uploadedAt, int $year, int $week, string $code, string $date) {
+test('current-week packing dates determine the reporting week across New Year and leap day', function (string $uploadedAt, string $week, string $code, string $date) {
     $this->travelTo(new DateTimeImmutable($uploadedAt));
     $sample = array_replace($this->sample, ['B' => $date, 'C' => $code]);
-    $this->postJson($this->url, compact('year', 'week') + ['workbook' => inspectionWorkbook([5 => $sample])])
-        ->assertOk()->assertJsonPath('ready', true);
+    $this->postJson($this->url, ['workbook' => inspectionWorkbook([5 => $sample])])
+        ->assertOk()->assertJsonPath('ready', true)->assertJsonPath('reportingWeek', $week);
 })->with([
-    ['2026-01-01 12:00 UTC', 2026, 1, '0400712291', '2025-12-29'],
-    ['2028-02-28 12:00 UTC', 2028, 9, '0400702292', '2028-02-29'],
+    ['2026-01-01 12:00 UTC', '2026-W01', '0400712291', '2025-12-29'],
+    ['2028-02-28 12:00 UTC', '2028-W09', '0400702292', '2028-02-29'],
 ]);
 
 test('the twelfth hand accepts a weight and fifth defect pair and reports its own invalid fields', function () {
@@ -446,16 +444,23 @@ test('a pending multi-box preview closes at Manila midnight on Monday and a save
 
 test('only system administrators may backfill past ISO weeks of 2026 and future weeks remain closed', function () {
     $this->travelTo(new DateTimeImmutable('2026-12-14 12:00 Asia/Manila'));
-    $upload = fn (int $year, int $week) => $this->postJson($this->url, compact('year', 'week') + [
-        'workbook' => inspectionWorkbook([5 => array_replace($this->sample, ['C' => '0400712291', 'B' => '2025-12-29'])]),
+    $upload = fn (string $date, string $code) => $this->postJson($this->url, [
+        'workbook' => inspectionWorkbook([5 => array_replace($this->sample, ['C' => $code, 'B' => $date])]),
     ]);
-    $upload(2026, 1)->assertUnprocessable()->assertJsonValidationErrors('week');
+    $upload('2025-12-29', '0400712291')->assertUnprocessable()
+        ->assertJsonPath('errors.week.0', 'Week 2026-W01 is not open for inspection uploads (Asia/Manila).');
     $staff = User::factory()->withTwoFactor()->create();
     DB::table('system_administrators')->insert(['user_id' => $staff->id]);
     $this->actingAs($staff)->put(route('organizations.activate', $this->org))->assertRedirect();
-    $upload(2025, 1)->assertUnprocessable()->assertJsonValidationErrors('week');
-    $upload(2026, 53)->assertUnprocessable()->assertJsonValidationErrors('week');
-    $preview = $upload(2026, 1)->assertOk()->assertJsonPath('ready', true)->json('previewId');
+    $upload('2025-12-22', '0400712221')->assertUnprocessable()->assertJsonValidationErrors('week');
+    $upload('2026-12-28', '0400712281')->assertUnprocessable()->assertJsonValidationErrors('week');
+    $this->postJson($this->url, ['workbook' => inspectionWorkbook([
+        5 => array_replace($this->sample, ['C' => '0400712291', 'B' => '2025-12-29']),
+        6 => array_replace($this->sample, ['C' => '0400701051', 'B' => '2026-01-05']),
+    ])])->assertOk()->assertJsonPath('ready', false)->assertJsonPath('errors.0.row', 6)
+        ->assertJsonPath('errors.0.reason', 'The box packing date must fall within week 1 of 2026.');
+    $preview = $upload('2025-12-29', '0400712291')->assertOk()->assertJsonPath('ready', true)
+        ->assertJsonPath('reportingWeek', '2026-W01')->json('previewId');
     $staff->organizations()->attach($this->org);
     setPermissionsTeamId($this->org->id);
     $staff->assignRole('Encoder');
@@ -487,6 +492,38 @@ test('the system administrator can generate and upload samples for a selected hi
     $this->assertDatabaseHas('inspection_submissions', ['reporting_week' => '2026-W01']);
 });
 
+test('sample downloads favor farms with fewer saved boxes in the organization and download week', function () {
+    $this->org->forceFill(['demo_key' => Organization::PUBLIC_DEMO])->save();
+    $otherFarm = inspectionFarm($this->org, '008');
+    $foreignFarm = inspectionFarm(Organization::factory()->create(), '008');
+    foreach ([[$this->farm, '2026-W53', '01037'], [$otherFarm, '2026-W52', '12277'], [$foreignFarm, '2026-W53', '01037']] as [$farm, $week, $date]) {
+        $submissionId = DB::table('inspection_submissions')->insertGetId([
+            'organization_id' => $farm->organization_id, 'user_id' => $this->admin->id,
+            'filename' => 'saved-sample.xlsx', 'reporting_week' => $week, 'created_at' => now(),
+        ]);
+        DB::table('inspection_boxes')->insert(array_map(fn (int $index): array => [
+            'organization_id' => $farm->organization_id, 'submission_id' => $submissionId,
+            'farm_id' => $farm->id, 'farm_code' => $farm->code,
+            'box_code' => sprintf('%02d%s%s1', $index, $farm->code, $date),
+            'occurrences' => 0, 'score' => 100, 'sample' => '[]',
+        ], range(4, 11)));
+    }
+
+    $download = $this->get(route('inspection-upload.sample', $this->org).'?year=2026&week=53')->assertDownload();
+    $file = UploadedFile::fake()->create('sample.xlsx');
+    file_put_contents($file->getPathname(), $download->streamedContent());
+    $book = IOFactory::load($file->getPathname());
+    try {
+        $sheet = $book->getSheet(0);
+        $codes = array_map(fn (int $row): string => $sheet->getCell("B{$row}")->getValue(), range(5, 14));
+        $counts = array_count_values(array_map(fn (string $code): string => substr($code, 2, 3), $codes));
+        expect($codes)->toHaveCount(10)->and(array_unique($codes))->toHaveCount(10)
+            ->and($counts['008'])->toBeGreaterThanOrEqual(8);
+    } finally {
+        $book->disconnectWorksheets();
+    }
+});
+
 test('the database defect catalog controls counting and report names and keeps retired results readable', function () {
     DB::table('inspection_defects')->insert(['code' => 'TEST', 'name' => 'Test whole-hand defect', 'counts_all_fingers' => true]);
     $upload = fn (array $row) => $this->postJson($this->url, $this->selection + ['workbook' => inspectionWorkbook([5 => $row])]);
@@ -516,3 +553,32 @@ test('the seeded whole-hand defects require the full finger count', function (st
     $this->postJson($this->url, $this->selection + ['workbook' => inspectionWorkbook([5 => $row])])
         ->assertOk()->assertJsonPath('ready', true);
 })->with(['SGRT', 'UC', 'OC']);
+
+test('multipart upload errors stay in JSON and identify duplicate box rows on the preview page', function () {
+    $row = $this->sample;
+    $file = inspectionWorkbook([5 => $row]);
+    $payload = ['workbook' => $file];
+    $headers = ['Accept' => 'text/html', 'Referer' => $this->url];
+
+    $id = $this->post($this->url, $payload, $headers)
+        ->assertOk()->assertJsonPath('ready', true)->json('previewId');
+    $this->post(route('inspection-upload.confirm', [$this->org, $id]))->assertSessionHasNoErrors();
+    $submissionId = DB::table('inspection_submissions')->soleValue('id');
+
+    $this->post($this->url, $payload, $headers)
+        ->assertOk()->assertJsonPath('ready', false)->assertJsonPath('errors.0.row', 5)
+        ->assertJsonPath('errors.0.reason', "Box {$row['C']} was already inspected in this organization.")
+        ->assertJsonPath('errors.0.submissionId', $submissionId);
+    $this->post($this->url, $this->selection + ['workbook' => inspectionWorkbook([5 => $row, 6 => $row])], $headers)
+        ->assertOk()->assertJsonPath('ready', false)->assertJsonPath('errors.0.row', 5)
+        ->assertJsonPath('errors.1.row', 6)->assertJsonPath('errors.0.reason', "Box {$row['C']} appears in rows 5, 6.");
+    $this->post($this->url, array_replace($payload, ['year' => 2025]), $headers)
+        ->assertOk()->assertJsonPath('errors.0.submissionId', $submissionId);
+    $this->post($this->url, ['year' => 2026, 'week' => 51, 'workbook' => inspectionWorkbook([
+        1 => ['B' => 'Week', 'C' => '2026-W52'],
+        5 => array_replace($row, ['B' => '=DATE(2027,1,3)']),
+    ])], $headers)->assertOk()->assertJsonPath('reportingWeek', '2026-W53')
+        ->assertJsonPath('errors.0.submissionId', $submissionId);
+    $this->post($this->url, [], $headers)->assertUnprocessable()->assertJsonValidationErrors('workbook');
+    $this->assertDatabaseCount('inspection_boxes', 1);
+});

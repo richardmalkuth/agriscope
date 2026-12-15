@@ -5,6 +5,7 @@ namespace Modules\Inspections\Actions;
 use App\Actions\InspectionCatalog;
 use App\Actions\ReportingCalendar;
 use App\Models\Organization;
+use DateTimeImmutable;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\ValidationException;
 
@@ -13,6 +14,76 @@ final class PreviewInspectionWorkbook
     private const HEADERS = ['Date', 'Boxcode', 'Phcode', 'Farm Name', 'Packer Code', 'Time Code', 'Day Code', 'Total no. of Fingers', 'No. of Fingers with Defects', 'Score', 'Box Weight', 'Hand Code', 'Brand', 'Consignee', 'Market'];
 
     public function __construct(private InspectionWorkbookReader $reader, private InspectionSampleValidator $validator) {}
+
+    /** @param non-empty-list<string> $openWeeks */
+    public function inferWeek(string $path, array $openWeeks): string
+    {
+        $reference = new DateTimeImmutable;
+        $current = $reference->setISODate((int) substr($openWeeks[0], 0, 4), (int) substr($openWeeks[0], 6));
+        $packingYears = [(int) $current->format('Y'), (int) $current->modify('+6 days')->format('Y')];
+        foreach ($openWeeks as $week) {
+            $packingYears[] = (int) substr($week, 0, 4);
+        }
+        $packingYears = array_unique($packingYears);
+        $templateWeek = null;
+        $legacyPackingYear = null;
+        foreach ($this->reader->rows($path) as $number => $cells) {
+            if ($number === 1) {
+                $label = $cells[1] ?? '';
+                $value = $cells[2] ?? '';
+                if (in_array($label, ['Week', 'ISO week'], true) && preg_match('/^([0-9]{4})-W(0[1-9]|[1-4][0-9]|5[0-3])$/D', $value, $match) && (int) $match[1] > 0) {
+                    $templateWeek = $reference->setISODate((int) $match[1], (int) $match[2]);
+                } elseif ($label === 'Packing year' && preg_match('/^[1-9][0-9]{3}$/D', $value)) {
+                    $legacyPackingYear = (int) $value;
+                }
+            }
+            $code = $cells[2] ?? '';
+            if ($number < 5 || ! preg_match('/^[0-9]{9}[1-7][0-9]?$/D', $code)) {
+                continue;
+            }
+
+            $encodedDate = substr($code, 5, 5);
+            $month = (int) substr($encodedDate, 0, 2);
+            $day = (int) substr($encodedDate, 2, 2);
+            $enteredDate = $cells[1] ?? '';
+            if (preg_match('/^[0-9]{4}-[0-9]{2}-[0-9]{2}$/D', $enteredDate)) {
+                $date = $reference->setDate((int) substr($enteredDate, 0, 4), $month, $day);
+                if ($date->format('Y-m-d') === $enteredDate && $date->format('mdN') === $encodedDate) {
+                    return $date->format('o-\WW');
+                }
+            }
+
+            $years = $packingYears;
+            if ($templateWeek !== null) {
+                $years = [(int) $templateWeek->format('Y')];
+                // A box can fall on the other side of New Year from the template's Monday.
+                $templateMonth = (int) $templateWeek->format('m');
+                if ($templateMonth === 12 && $month === 1) {
+                    $years[] = $years[0] + 1;
+                } elseif ($templateMonth === 1 && $month === 12) {
+                    $years[] = $years[0] - 1;
+                }
+            } elseif ($legacyPackingYear !== null) {
+                $years = [$legacyPackingYear];
+            }
+            $matches = [];
+            foreach ($years as $year) {
+                $date = $reference->setDate($year, $month, $day);
+                if ($date->format('mdN') === $encodedDate) {
+                    $matches[] = $date->format('o-\WW');
+                }
+            }
+            if (count($matches) === 1) {
+                return $matches[0];
+            }
+            if (count($matches) > 1) {
+                throw ValidationException::withMessages(['workbook' => "The packing year for box {$code} is ambiguous. Use a dated workbook template."]);
+            }
+        }
+
+        // Let row validation explain missing or invalid dates and box codes.
+        return $openWeeks[0];
+    }
 
     /** @return array{ready:bool,samples:int,errors:list<array{row:int,field:string,reason:string,submissionId?:int}>,unknownCode:bool,boxes:list<array<string,mixed>>} */
     public function handle(string $path, Organization $organization, int $year, int $week): array
@@ -64,17 +135,10 @@ final class PreviewInspectionWorkbook
         $headers = $this->templateHeaders();
         $range = (new ReportingCalendar($year))->week($week);
         $lastDay = $range->lastDay();
-        $legacyPackingYear = null;
         $seenSamples = [];
         $defectRules = InspectionDefects::activeCountingRules();
         $boxes = [];
         foreach ($this->reader->rows($path) as $number => $cells) {
-            if ($number === 1 && in_array($cells[1] ?? null, ['Week', 'ISO week'], true) && ($cells[2] ?? '') !== $range->start->format('o-\WW')) {
-                throw ValidationException::withMessages(['workbook' => 'Download the template for the selected inspection week.']);
-            }
-            if ($number === 1 && ($cells[1] ?? null) === 'Packing year') {
-                $legacyPackingYear = (int) ($cells[2] ?? 0);
-            }
             if ($number === 2) {
                 if (($cells[3] ?? null) === 'PH Code') {
                     $cells[3] = 'Phcode';
@@ -130,9 +194,6 @@ final class PreviewInspectionWorkbook
                 }
             }
             $packingYear = (int) (substr($code, 5, 2) === $range->start->format('m') ? $range->start : $lastDay)->format('Y');
-            if ($legacyPackingYear !== null && $legacyPackingYear !== $packingYear) {
-                throw ValidationException::withMessages(['workbook' => 'Download the template for the selected inspection week.']);
-            }
             $row = $this->validator->validate($cells, $number, $year, $week, $packingYear, $catalog, $defectRules);
             if (! $row['errors']) {
                 $boxes[] = $this->sample($cells, $number, $code, $packingYear);

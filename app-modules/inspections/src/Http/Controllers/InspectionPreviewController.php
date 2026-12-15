@@ -144,19 +144,24 @@ class InspectionPreviewController
     {
         $org = $this->organization($request);
         $request->validate([
-            'year' => ['required', 'integer', 'between:1,9999'],
-            'week' => ['required', 'integer', 'between:1,53'], 'workbook' => ['required', 'file', 'extensions:xlsx', 'max:5120'],
+            'workbook' => ['required', 'file', 'extensions:xlsx', 'max:5120'],
         ]);
-        [$year, $week] = $this->selection($request);
+        $user = $request->user();
+        $openWeeks = InspectionUploadWindow::weeks($user);
+        $reportingWeek = $openWeeks[0];
+        [$year, $week] = array_map('intval', explode('-W', $reportingWeek));
         $file = $request->file('workbook');
         $fileError = null;
         try {
+            $reportingWeek = $preview->inferWeek($file->getPathname(), $openWeeks);
+            [$year, $week] = array_map('intval', explode('-W', $reportingWeek));
+            InspectionUploadWindow::ensureOpen($user, $year, $week);
             $result = $preview->handle($file->getPathname(), $org, $year, $week);
         } catch (ValidationException $exception) {
             $fileError = $exception;
             $result = ['ready' => false, 'boxes' => [], 'samples' => 0, 'unknownCode' => false, 'errors' => array_map(
                 fn (string $reason): array => ['row' => 0, 'field' => 'Workbook', 'reason' => $reason],
-                $exception->errors()['workbook']
+                array_merge(...array_values($exception->errors()))
             )];
         }
         $id = DB::table('inspection_previews')->insertGetId([
@@ -171,7 +176,7 @@ class InspectionPreviewController
 
         unset($result['boxes']);
 
-        return response()->json($result + ['previewId' => $id, 'canManageCatalog' => $result['unknownCode'] && Gate::allows('manageOperationalSites', $org)])
+        return response()->json($result + ['previewId' => $id, 'reportingWeek' => $reportingWeek, 'canManageCatalog' => $result['unknownCode'] && Gate::allows('manageOperationalSites', $org)])
             ->header('Cache-Control', 'private, no-store');
     }
 }
