@@ -426,20 +426,101 @@ test('only current Class A assignments in the active organization can be confirm
     $this->assertDatabaseCount('inspection_boxes', 0);
 });
 
-test('a pending multi-box preview closes at Manila midnight on Monday and a saved confirmation stays idempotent', function () {
+test('staff can confirm a preview during the next Manila week and older previews expire at the following Monday', function () {
     $this->travelTo(new DateTimeImmutable('2027-01-03 15:59:59 UTC'));
     $upload = fn (array $rows) => $this->postJson($this->url, $this->selection + ['workbook' => inspectionWorkbook($rows)])
         ->assertOk()->assertJsonPath('ready', true)->json('previewId');
     $saved = $upload([5 => $this->sample]);
     $this->post(route('inspection-upload.confirm', [$this->org, $saved]))->assertSessionHasNoErrors();
     $pending = $upload([5 => array_replace($this->sample, ['C' => '0500701037']), 6 => array_replace($this->sample, ['C' => '0600701037'])]);
+    $older = $upload([5 => array_replace($this->sample, ['C' => '0700701037'])]);
     $this->travelTo(new DateTimeImmutable('2027-01-03 16:00:00 UTC'));
     $this->post(route('inspection-upload.confirm', [$this->org, $pending]))
+        ->assertSessionHasNoErrors();
+    $upload([5 => array_replace($this->sample, ['C' => '0800701037'])]);
+    $this->get(route('inspection-upload.show', $this->org))->assertInertia(fn (AssertableInertia $p) => $p->where('weeks', ['2027-W01', '2026-W53']));
+    $this->travelTo(new DateTimeImmutable('2027-01-10 16:00:00 UTC'));
+    $this->post(route('inspection-upload.confirm', [$this->org, $older]))
         ->assertSessionHasErrors(['confirmation' => 'Week 2026-W53 is not open for inspection uploads (Asia/Manila).']);
-    $this->post(route('inspection-upload.confirm', [$this->org, $saved]))->assertRedirect(route('inspection-upload.submission', [$this->org, DB::table('inspection_submissions')->soleValue('id')]));
-    $this->assertDatabaseCount('inspection_submissions', 1);
-    $this->assertDatabaseCount('inspection_boxes', 1);
-    $this->get(route('inspection-upload.show', $this->org))->assertInertia(fn (AssertableInertia $p) => $p->where('weeks', ['2027-W01']));
+    $this->postJson($this->url, ['workbook' => inspectionWorkbook([5 => $this->sample])])
+        ->assertUnprocessable()->assertJsonValidationErrors('week');
+    $submission = DB::table('inspection_submissions')->where('preview_id', $saved)->soleValue('id');
+    $this->post(route('inspection-upload.confirm', [$this->org, $saved]))->assertRedirect(route('inspection-upload.submission', [$this->org, $submission]));
+    $this->assertDatabaseCount('inspection_submissions', 2);
+    $this->assertDatabaseCount('inspection_boxes', 3);
+});
+
+test('managers can raise multiple internal issues from a closed farm inspection report', function () {
+    $moreDefects = array_replace($this->sample, [
+        'C' => '0500701037', 'V' => 'NS', 'W' => '2', 'X' => 'KC', 'Y' => '5', 'AI' => '15', 'AK' => 'NS', 'AL' => '1',
+    ]);
+    $preview = $this->postJson($this->url, ['workbook' => inspectionWorkbook([5 => $this->sample, 6 => $moreDefects])])
+        ->assertOk()->assertJsonPath('ready', true)->json('previewId');
+    $this->post(route('inspection-upload.confirm', [$this->org, $preview]))->assertSessionHasNoErrors();
+    $parameters = [$this->org, '2026-W53', $this->farm];
+    $create = route('issues.inspection.create', $parameters);
+    $store = route('issues.inspection.store', $parameters);
+    $report = route('inspection-upload.report', [$this->org, 'week' => '2026-W53']);
+    $issue = ['operational_site_id' => $this->farm->id, 'category' => 'Other', 'severity' => 'Major',
+        'description' => 'Several sampled boxes had underweight hands.'];
+
+    $this->travelTo(new DateTimeImmutable('2027-01-03 15:59:59 UTC'));
+    $this->get($report)->assertInertia(fn (AssertableInertia $page) => $page->where('canRaiseIssue', false));
+    $this->get($create)->assertNotFound();
+    $this->post($store, $issue)->assertNotFound();
+
+    $this->travelTo(new DateTimeImmutable('2027-01-03 16:00:00 UTC'));
+    $this->get($report)->assertInertia(fn (AssertableInertia $page) => $page->where('canRaiseIssue', true)->where('report.rows.0.farm_id', $this->farm->id));
+    $this->get($create)->assertInertia(fn (AssertableInertia $page) => $page
+        ->where('farmWeek.week', '2026-W53')->where('sites.0.id', $this->farm->id)
+        ->has('farmWeek.defects', 3)
+        ->where('farmWeek.defects.0.code', 'NS')->where('farmWeek.defects.0.handOccurrences', 2)->where('farmWeek.defects.0.fingerCount', 3)
+        ->where('farmWeek.defects.1.code', 'UW')->where('farmWeek.defects.1.handOccurrences', 1)->where('farmWeek.defects.1.fingerCount', 15)
+        ->where('farmWeek.defects.2.code', 'KC')->where('farmWeek.defects.2.handOccurrences', 1)->where('farmWeek.defects.2.fingerCount', 5));
+    $this->post($store, $issue + ['source_defect_codes' => ['INVALID']])->assertSessionHasErrors(['custom_category', 'source_defect_codes.0']);
+    $this->post($store, $issue + ['custom_category' => 'Weight checks', 'source_defect_codes' => ['NS', 'NS']])
+        ->assertSessionHasErrors('source_defect_codes.1');
+    $emptyFarm = inspectionFarm($this->org, '008');
+    $this->get(route('issues.inspection.create', [$this->org, '2026-W53', $emptyFarm]))->assertNotFound();
+    $this->post($store, array_replace($issue, ['operational_site_id' => $emptyFarm->id]))->assertSessionHasErrors('operational_site_id');
+    $foreignFarm = inspectionFarm(Organization::factory()->create(), '007');
+    $this->post(route('issues.inspection.store', [$this->org, '2026-W53', $foreignFarm]), $issue)->assertNotFound();
+
+    $this->post($store, $issue + ['custom_category' => 'Weight checks', 'source_defect_codes' => ['NS', 'UW']])->assertSessionHasNoErrors();
+    $saved = DB::table('operational_issues')->sole();
+    $this->get(route('issues.show', [$this->org, $saved->id]))->assertInertia(fn (AssertableInertia $page) => $page
+        ->where('issue.source_reporting_week', '2026-W53')->where('sourceDefectCodes', ['NS', 'UW'])
+        ->where('issue.custom_category', 'Weight checks')->where('reportFarmCode', '007')
+        ->where('history.0.details.reporting_week', '2026-W53')->where('history.0.details.defect_codes', ['NS', 'UW']));
+    DB::table('operational_issues')->where('id', $saved->id)->update(['source_defect_codes' => null, 'source_defect_code' => 'UW']);
+    $this->get(route('issues.show', [$this->org, $saved->id]))
+        ->assertInertia(fn (AssertableInertia $page) => $page->where('sourceDefectCodes', ['UW']));
+    $this->post($store, array_replace($issue, [
+        'category' => 'Process Compliance', 'severity' => 'Minor', 'description' => 'The packing checklist was incomplete.',
+    ]))->assertSessionHasNoErrors();
+    $this->assertDatabaseHas('operational_issues', ['category' => 'Process Compliance', 'custom_category' => null]);
+    $this->assertDatabaseCount('operational_issues', 2);
+    $this->assertDatabaseCount('inspection_weekly_publications', 0);
+
+    $encoder = User::factory()->create();
+    $encoder->organizations()->attach($this->org);
+    setPermissionsTeamId($this->org->id);
+    $encoder->assignRole('Encoder');
+    $this->actingAs($encoder)->put(route('organizations.activate', $this->org));
+    $this->get($report)->assertInertia(fn (AssertableInertia $page) => $page->where('canRaiseIssue', false));
+    $this->get($create)->assertForbidden();
+    $this->post($store, $issue)->assertForbidden();
+
+    $systemAdministrator = User::factory()->withTwoFactor()->create();
+    DB::table('system_administrators')->insert(['user_id' => $systemAdministrator->id]);
+    $this->actingAs($systemAdministrator)->put(route('organizations.activate', $this->org))->assertRedirect();
+    $this->get($report)->assertInertia(fn (AssertableInertia $page) => $page->where('canRaiseIssue', true));
+    $this->get($create)->assertInertia(fn (AssertableInertia $page) => $page->where('farmWeek.farmId', $this->farm->id));
+    $this->post($store, array_replace($issue, ['category' => 'Equipment Issues']))->assertSessionHasNoErrors();
+    $this->assertDatabaseHas('operational_issues', [
+        'organization_id' => $this->org->id, 'operational_site_id' => $this->farm->id,
+        'source_reporting_week' => '2026-W53', 'reported_by' => $systemAdministrator->id,
+    ]);
 });
 
 test('only system administrators may backfill past ISO weeks of 2026 and future weeks remain closed', function () {

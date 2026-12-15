@@ -82,11 +82,11 @@ Public registrants choose Encoder, Manager, or Customer in AgriScope Demo. Verif
 
 ### Weekly inspection publication
 
-- All three organizations use Asia/Manila. Ordinary uploads must be confirmed during the current ISO week, through Sunday. System Administrators may also upload historical 2026 weeks. The box code and selected week determine the packing date. Any invalid row or repeated box code blocks the workbook.
+- All three organizations use Asia/Manila. Staff can confirm uploads for the current week or the immediately previous week. System Administrators may also upload older 2026 weeks. The inspection dates and box codes determine the reporting week. Any invalid row or repeated box code blocks the workbook.
 - Packing is open within each organization. Reserve the customer–grower assignment table for a future restricted mode. Customer-facing inspection results are scoped by actual consignee on confirmed boxes.
 - On one page, Managers, Organization Administrators, and System Administrators can select one or more closed farm-weeks with confirmed data and publish them. The page lists one farm per row for the chosen week and supports selecting all unpublished farms with data.
 - Publication is one-time and requires no review gate. Customer summaries update when historical boxes are added. Show farm, three-digit code, ISO week and dates, sample count, mean box score, and top five defects. Scope every aggregate to the signed-in customer. Box detail and withdrawal are outside the MVP.
-- Staff with Manager permissions can raise multiple internal issues for a closed farm-week. Prefill the farm and week, allow an optional defect, and keep issue creation independent of publication.
+- Staff with Manager permissions can raise multiple internal issues for a closed farm-week starting the following Monday. Prefill the farm and week, allow optional selection of recorded defects, and keep issue creation independent of publication. Issue categories are Product Quality, Personnel Handling, Equipment Issues, Process Compliance, and Other with a custom title. Severity is Minor, Major, or Critical.
 
 ## 5. Functional Requirements
 

@@ -20,6 +20,10 @@ Route::middleware(['web', 'auth', 'verified', RequireInspectionAccess::class])
         Route::post('/', [OperationalIssueController::class, 'store'])->name('store');
         Route::get('from-feedback/{feedbackId}', [OperationalIssueController::class, 'create'])->whereNumber('feedbackId')->name('feedback.create');
         Route::post('from-feedback/{feedbackId}', [OperationalIssueController::class, 'store'])->whereNumber('feedbackId')->name('feedback.store');
+        Route::get('from-inspection/{week}/{farmId}', [OperationalIssueController::class, 'createFromInspection'])
+            ->where('week', '[0-9]{4}-W[0-9]{2}')->whereNumber('farmId')->name('inspection.create');
+        Route::post('from-inspection/{week}/{farmId}', [OperationalIssueController::class, 'storeFromInspection'])
+            ->where('week', '[0-9]{4}-W[0-9]{2}')->whereNumber('farmId')->name('inspection.store');
         Route::get('{issueId}', [OperationalIssueController::class, 'show'])->name('show');
         Route::post('{issueId}/history/{eventId}/completion-photo', [CompletionPhotoController::class, 'show'])
             ->whereNumber('eventId')->middleware('throttle:6,1')->name('completion-photo');

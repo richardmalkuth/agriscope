@@ -97,7 +97,11 @@ class InspectionPreviewController
     {
         $org = $request->attributes->get('activeOrganization');
 
-        return Inertia::render('inspection-report', ['organizationId' => $organizationId, 'report' => $report->data($org, $request, true)]);
+        $data = $report->data($org, $request, true);
+        $actor = $request->user();
+
+        return Inertia::render('inspection-report', ['organizationId' => $organizationId, 'report' => $data,
+            'canRaiseIssue' => InspectionUploadWindow::isClosed($data['week']) && ($actor->hasSystemAccess() || $actor->can('inspection.manage-tasks'))]);
     }
 
     public function submission(Request $request, int $organizationId, int $submissionId): Response

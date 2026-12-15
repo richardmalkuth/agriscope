@@ -106,7 +106,7 @@ test('staff review feedback and two staff submissions resolve to one audited iss
     $colleague->assignRole('Manager');
     $review = route('issues.feedback.create', $params);
     $submit = route('issues.feedback.store', $params);
-    $data = array_replace($this->payload, ['description' => 'Four bruised cartons on arrival.', 'severity' => 'High', 'category' => 'Handling']);
+    $data = array_replace($this->payload, ['description' => 'Four bruised cartons on arrival.', 'severity' => 'Major', 'category' => 'Personnel Handling']);
     foreach ([$this->staff, $colleague] as $user) {
         $this->actingAs($user)->get($review)->assertInertia(fn (AssertableInertia $p) => $p->where('source.description', $this->payload['description'])->has('sites', 1)->where('sites.0.id', $this->site->id));
     }
@@ -115,9 +115,9 @@ test('staff review feedback and two staff submissions resolve to one audited iss
     $issue = DB::table('operational_issues')->sole();
     expect($issue->source_feedback_id)->toBe($id)->and($issue->reported_by)->toBe($colleague->id)->and($issue->description)->toBe($data['description']);
     $target = route('issues.show', [$this->org, $issue->id]);
-    $this->actingAs($this->staff)->post($submit, array_replace($data, ['severity' => 'Low']))->assertRedirect($target);
+    $this->actingAs($this->staff)->post($submit, array_replace($data, ['severity' => 'Minor']))->assertRedirect($target);
     $this->get($review)->assertRedirect($target);
-    $this->get($target)->assertInertia(fn (AssertableInertia $p) => $p->where('sourceFeedbackId', $id)->where('issue.severity', 'High'));
+    $this->get($target)->assertInertia(fn (AssertableInertia $p) => $p->where('sourceFeedbackId', $id)->where('issue.severity', 'Major'));
     $this->get(route('staff-feedback.show', $params))->assertInertia(fn (AssertableInertia $p) => $p->where('linkedIssueId', $issue->id));
     expect(DB::table('operational_issues')->count())->toBe(1)->and(DB::table('audit_events')->where('action', 'operational_issue.recorded')->count())->toBe(1);
     $this->actingAs($this->member)->get(route('portal-feedback.show', [...$this->portal, $id]))->assertInertia(fn (AssertableInertia $p) => $p->where('record.description', $this->payload['description'])->missing('linkedIssueId')->missing('sourceFeedbackId'));
@@ -159,7 +159,7 @@ test('staff feedback help follows publication, report state and workflow permiss
     $this->actingAs($this->staff);
     $this->post(route('staff-feedback.respond', $params), ['response' => 'We are checking the delivery.'])->assertSessionHasNoErrors();
     $this->get($page)->assertInertia(fn (AssertableInertia $p) => $p->has('helpSections', 1)->where('helpSections.0.anchor', 'section-3'));
-    $this->post(route('issues.feedback.store', $params), $this->payload + ['severity' => 'High', 'category' => 'Handling'])->assertSessionHasNoErrors();
+    $this->post(route('issues.feedback.store', $params), $this->payload + ['severity' => 'Major', 'category' => 'Personnel Handling'])->assertSessionHasNoErrors();
     $this->get($page)->assertInertia(fn (AssertableInertia $p) => $p->has('helpSections', 1)->where('helpSections.0.heading', 'Find the operational issue')->where('helpSections.0.anchor', 'section-4'));
     $saved = route('help.staff', [$this->org, 'section' => 'section-4']);
     $this->actingAs($responder)->get($page)->assertInertia(fn (AssertableInertia $p) => $p->has('helpSections', 1)->where('helpSections.0.anchor', 'section-4'));

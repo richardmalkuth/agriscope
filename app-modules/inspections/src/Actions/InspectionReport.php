@@ -33,8 +33,8 @@ class InspectionReport
         $result = ['week' => $week, 'farm' => $farm, 'weeks' => $submissions->distinct()->pluck('reporting_week')->push($current)->unique()->sortDesc()->values(),
             'farms' => $farms, 'score' => $score === null ? null : round((float) $score, 2), 'defects' => $top];
         if ($details) {
-            $result['rows'] = (clone $base)->join('operational_sites as f', 'f.id', '=', 'b.farm_id')->groupBy('f.name', 'b.farm_code', 'b.farm_id')
-                ->select('f.name', 'b.farm_code')->selectRaw('count(*) as boxes, sum(case when b.occurrences > 0 then 1 else 0 end) as affected, sum(b.occurrences) as occurrences')
+            $result['rows'] = (clone $base)->join('operational_sites as f', 'f.id', '=', 'b.farm_id')->groupBy('f.name', 'b.farm_code', 'b.farm_id', 'f.archived_at')
+                ->select('f.name', 'b.farm_code', 'b.farm_id', 'f.archived_at')->selectRaw('count(*) as boxes, sum(case when b.occurrences > 0 then 1 else 0 end) as affected, sum(b.occurrences) as occurrences')
                 ->orderBy('b.farm_code')->get();
             $result['boxes'] = $farm === 'all' ? null : $base->orderBy('b.box_code')->simplePaginate(50, ['b.box_code', 'b.submission_id', 'b.occurrences'])->withQueryString();
         }

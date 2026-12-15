@@ -26,7 +26,7 @@ beforeEach(function () {
     }
     $grower = Grower::factory()->for($this->org)->create();
     $site = OperationalSite::factory()->for($this->org)->for($grower)->create();
-    $this->issueData = ['operational_site_id' => $site->id, 'category' => 'Handling', 'severity' => 'Medium', 'description' => 'Cartons damaged before loading.'];
+    $this->issueData = ['operational_site_id' => $site->id, 'category' => 'Personnel Handling', 'severity' => 'Major', 'description' => 'Cartons damaged before loading.'];
     $this->taskData = ['required_action' => 'Replace damaged cartons', 'due_date' => '2027-02-10', 'assignee_id' => $this->worker->id];
     $this->actingAs($this->worker)->put(route('organizations.activate', $this->org));
     $this->post(route('issues.store', $this->org), $this->issueData)->assertSessionHasNoErrors();

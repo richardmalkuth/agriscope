@@ -69,6 +69,10 @@ export default function InspectionUpload({
                 before previewing. The preview uses the inspection dates in the
                 workbook to determine its reporting week.
             </p>
+            <p className="text-sm text-muted-foreground">
+                Staff can submit inspections for this week or the previous week
+                (Asia/Manila).
+            </p>
             <div className="grid w-fit gap-1">
                 <label htmlFor="inspection-week">
                     Download week (Asia/Manila)

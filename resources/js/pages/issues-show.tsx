@@ -1,4 +1,5 @@
 import { Form, Head, Link } from '@inertiajs/react';
+import { ArrowLeft, FileText } from 'lucide-react';
 import { useState } from 'react';
 import CompletionPhotoForm from '@/components/completion-photo-form';
 import { index as photoPublications } from '@/routes/issues/photos';
@@ -6,9 +7,12 @@ import PageHelp, { type HelpLink } from '@/components/page-help';
 import Heading from '@/components/heading';
 import InputError from '@/components/input-error';
 import { Button } from '@/components/ui/button';
+import { Badge } from '@/components/ui/badge';
+import { Card, CardContent } from '@/components/ui/card';
 import { Label } from '@/components/ui/label';
 import { show as feedback } from '@/routes/staff-feedback';
 import { completionPhoto, index } from '@/routes/issues';
+import { report } from '@/routes/inspection-upload';
 import { index as publications } from '@/routes/issues/tasks/publications';
 import { create, transition } from '@/routes/issues/tasks';
 import type { CodedRecord } from '@/types';
@@ -27,6 +31,8 @@ type Issue = {
     site: CodedRecord;
     severity: string;
     category: string;
+    custom_category: string | null;
+    source_reporting_week: string | null;
     description: string;
     reporter: { name: string };
     tasks: Task[];
@@ -176,6 +182,8 @@ export default function IssuesShow({
     canAssign,
     helpSections,
     sourceFeedbackId,
+    reportFarmCode,
+    sourceDefectCodes,
     csrfToken,
     requiresPhotoCode,
     history,
@@ -185,33 +193,110 @@ export default function IssuesShow({
     canAssign: boolean;
     helpSections: HelpLink[];
     sourceFeedbackId: number | null;
+    reportFarmCode: string | null;
+    sourceDefectCodes: string[];
     csrfToken: string;
     requiresPhotoCode: boolean;
     history: Event[];
 }) {
     return (
-        <main className="max-w-3xl space-y-6 p-6">
+        <main className="max-w-3xl space-y-5 p-4 sm:p-6">
             <Head title={`Operational issue #${issue.id}`} />
-            <Link className="underline" href={index(organizationId)}>
-                Operational issues
-            </Link>
+            <Button asChild variant="ghost" size="sm" className="-ml-2">
+                <Link href={index(organizationId)}>
+                    <ArrowLeft />
+                    Operational issues
+                </Link>
+            </Button>
             <Heading
                 title={`Issue #${issue.id}`}
                 description={`${issue.site.code} · ${issue.site.name}`}
             />
-            <p>
-                {issue.category} · {issue.severity} severity · Reported by{' '}
-                {issue.reporter.name}
-            </p>
-            {sourceFeedbackId && (
-                <Link
-                    className="underline"
-                    href={feedback([organizationId, sourceFeedbackId])}
-                >
-                    View source feedback #{sourceFeedbackId}
-                </Link>
-            )}
-            <p className="whitespace-pre-wrap">{issue.description}</p>
+            <Card className="gap-4 py-4">
+                <CardContent className="grid gap-4 px-4 sm:px-6">
+                    <div className="flex flex-wrap items-center gap-2">
+                        <Badge
+                            variant="secondary"
+                            className="whitespace-normal"
+                        >
+                            {issue.custom_category ?? issue.category}
+                        </Badge>
+                        <Badge
+                            variant={
+                                issue.severity === 'Critical'
+                                    ? 'destructive'
+                                    : 'outline'
+                            }
+                        >
+                            {issue.severity} severity
+                        </Badge>
+                        <span className="text-sm text-muted-foreground">
+                            Reported by {issue.reporter.name}
+                        </span>
+                    </div>
+                    <p className="text-sm leading-relaxed whitespace-pre-wrap">
+                        {issue.description}
+                    </p>
+                    {sourceFeedbackId && (
+                        <Link
+                            className="underline"
+                            href={feedback([organizationId, sourceFeedbackId])}
+                        >
+                            View source feedback #{sourceFeedbackId}
+                        </Link>
+                    )}
+                    {issue.source_reporting_week && (
+                        <div className="grid gap-3 rounded-lg border bg-muted/40 p-3">
+                            <div className="flex flex-wrap items-center gap-2">
+                                <FileText
+                                    className="size-4 text-muted-foreground"
+                                    aria-hidden="true"
+                                />
+                                <span className="text-sm font-medium">
+                                    Farm inspection report
+                                </span>
+                                <Badge
+                                    variant="outline"
+                                    className="tabular-nums"
+                                >
+                                    {issue.source_reporting_week}
+                                </Badge>
+                                {reportFarmCode ? (
+                                    <Button
+                                        asChild
+                                        size="sm"
+                                        variant="ghost"
+                                        className="sm:ml-auto"
+                                    >
+                                        <Link
+                                            href={report(organizationId, {
+                                                query: {
+                                                    week: issue.source_reporting_week,
+                                                    farm: reportFarmCode,
+                                                },
+                                            })}
+                                        >
+                                            View report
+                                        </Link>
+                                    </Button>
+                                ) : null}
+                            </div>
+                            {sourceDefectCodes.length > 0 && (
+                                <div className="flex flex-wrap items-center gap-1.5">
+                                    <span className="mr-1 text-xs text-muted-foreground">
+                                        Defects
+                                    </span>
+                                    {sourceDefectCodes.map((code) => (
+                                        <Badge key={code} variant="secondary">
+                                            {code}
+                                        </Badge>
+                                    ))}
+                                </div>
+                            )}
+                        </div>
+                    )}
+                </CardContent>
+            </Card>
             <section className="space-y-4">
                 <Heading variant="small" title="Corrective tasks" />
                 {canAssign && (

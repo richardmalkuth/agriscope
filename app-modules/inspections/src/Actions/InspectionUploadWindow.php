@@ -15,18 +15,24 @@ final class InspectionUploadWindow
     /** @return non-empty-list<string> Current week first, then eligible historical weeks. */
     public static function weeks(User $user): array
     {
-        $current = now(self::TIMEZONE)->format('o-\WW');
-        $weeks = [$current];
+        $today = now(self::TIMEZONE);
+        $current = $today->format('o-\WW');
+        $weeks = [$current, $today->copy()->subWeek()->format('o-\WW')];
         if ($user->hasSystemAccess()) {
             for ($week = (new ReportingCalendar(self::HISTORICAL_YEAR))->weekCount; $week >= 1; $week--) {
                 $key = sprintf('%04d-W%02d', self::HISTORICAL_YEAR, $week);
-                if ($key < $current) {
+                if ($key < $weeks[1]) {
                     $weeks[] = $key;
                 }
             }
         }
 
         return $weeks;
+    }
+
+    public static function isClosed(string $week): bool
+    {
+        return $week !== 'all' && $week < now(self::TIMEZONE)->format('o-\WW');
     }
 
     public static function ensureOpen(User $user, int $year, int $week, string $field = 'week'): void

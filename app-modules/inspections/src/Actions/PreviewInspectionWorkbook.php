@@ -19,10 +19,11 @@ final class PreviewInspectionWorkbook
     public function inferWeek(string $path, array $openWeeks): string
     {
         $reference = new DateTimeImmutable;
-        $current = $reference->setISODate((int) substr($openWeeks[0], 0, 4), (int) substr($openWeeks[0], 6));
-        $packingYears = [(int) $current->format('Y'), (int) $current->modify('+6 days')->format('Y')];
+        $packingYears = [];
         foreach ($openWeeks as $week) {
-            $packingYears[] = (int) substr($week, 0, 4);
+            $monday = $reference->setISODate((int) substr($week, 0, 4), (int) substr($week, 6));
+            $packingYears[] = (int) $monday->format('Y');
+            $packingYears[] = (int) $monday->modify('+6 days')->format('Y');
         }
         $packingYears = array_unique($packingYears);
         $templateWeek = null;

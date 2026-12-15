@@ -35,7 +35,7 @@ beforeEach(function () {
         DB::table('customer_users')->insert(['organization_id' => $this->org->id, 'customer_id' => $customer->id, 'user_id' => $this->viewer->id, 'role' => 'Customer Viewer', 'site_ids' => json_encode([$this->site->id])]);
     }
     $this->actingAs($this->manager)->put(route('organizations.activate', $this->org));
-    $this->post(route('issues.store', $this->org), ['operational_site_id' => $this->site->id, 'category' => 'Handling', 'severity' => 'Medium', 'description' => 'Internal observations'])->assertSessionHasNoErrors();
+    $this->post(route('issues.store', $this->org), ['operational_site_id' => $this->site->id, 'category' => 'Personnel Handling', 'severity' => 'Major', 'description' => 'Internal observations'])->assertSessionHasNoErrors();
     $this->issue = OperationalIssue::sole();
     $this->post(route('issues.tasks.store', [$this->org, $this->issue]), ['required_action' => 'Replace damaged cartons', 'assignee_id' => $this->manager->id, 'due_date' => '2027-01-05'])->assertSessionHasNoErrors();
     $this->task = $this->issue->tasks()->sole();

@@ -104,7 +104,7 @@ Objective: demonstrate field-quality workflow from template to verified correcti
 
 Planned work:
 
-- Enforce the Asia/Manila confirmation window and the System Administrator exception for historical 2026 weeks. Resolve box dates against the selected ISO week and test the Sunday cutoff and year boundaries.
+- Allow uploads and confirmations for the current or previous week in Asia/Manila, with System Administrator access to older 2026 weeks. Derive the reporting week from the workbook dates and box codes. Test the Monday rollover and year boundaries.
 - Deliver single and bulk farm-week publication on one weekly list. Show customer-only live summaries by recorded consignee. Keep packing open within the organization and defer restricted customer–grower rules.
 - Link internal issues to a closed farm-week with an optional defect and allow publication independently of issue creation.
 - Upload an inspection workbook with samples from multiple farms and one unknown farm code. Verify zero samples are saved, the preview identifies the code and affected rows, and catalog creation links follow the uploader’s permissions. A code found only in another organization produces the same unknown-code error.

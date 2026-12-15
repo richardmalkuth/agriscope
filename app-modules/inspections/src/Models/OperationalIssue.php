@@ -13,9 +13,14 @@ use Illuminate\Support\Facades\DB;
 #[Hidden(['source_feedback_id'])]
 class OperationalIssue extends Model
 {
-    public const CATEGORIES = ['Product quality', 'Handling', 'Equipment', 'Other'];
+    public const CATEGORIES = ['Product Quality', 'Personnel Handling', 'Equipment Issues', 'Process Compliance', 'Other'];
 
-    public const SEVERITIES = ['Low', 'Medium', 'High', 'Critical'];
+    public const SEVERITIES = ['Minor', 'Major', 'Critical'];
+
+    protected function casts(): array
+    {
+        return ['source_defect_codes' => 'array'];
+    }
 
     /** @return BelongsTo<OperationalSite,$this> */
     public function site(): BelongsTo
@@ -35,7 +40,7 @@ class OperationalIssue extends Model
         return $this->hasMany(CorrectiveTask::class);
     }
 
-    /** @param array<string,int|string|null> $details */
+    /** @param array<string,int|string|list<string>|null> $details */
     public function audit(User $actor, string $action, array $details = []): int
     {
         return DB::table('audit_events')->insertGetId(['organization_id' => $this->organization_id, 'operational_issue_id' => $this->id,
