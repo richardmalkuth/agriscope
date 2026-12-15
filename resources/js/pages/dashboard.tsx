@@ -1,6 +1,9 @@
 import { Head, Link, usePage } from '@inertiajs/react';
 import { ArrowRight } from 'lucide-react';
 import Heading from '@/components/heading';
+import InspectionFollowUp, {
+    type FollowUp,
+} from '@/components/inspection-follow-up';
 import InspectionMetrics, {
     type Metrics,
 } from '@/components/inspection-metrics';
@@ -12,11 +15,13 @@ import { edit as security } from '@/routes/security';
 
 type Props = {
     inspectionMetrics: Metrics | null;
+    inspectionFollowUp: FollowUp | null;
     portalCustomers: { id: number; name: string }[];
 };
 
 export default function Dashboard({
     inspectionMetrics,
+    inspectionFollowUp,
     portalCustomers,
 }: Props) {
     const { administration, organizationSwitcher } = usePage().props;
@@ -60,6 +65,12 @@ export default function Dashboard({
                     organizationId={organization.id}
                     data={inspectionMetrics}
                     onDashboard
+                />
+            )}
+            {organization && inspectionFollowUp && (
+                <InspectionFollowUp
+                    organizationId={organization.id}
+                    data={inspectionFollowUp}
                 />
             )}
             {organization && portalCustomers.length > 0 && (

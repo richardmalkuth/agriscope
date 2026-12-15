@@ -8,52 +8,42 @@ use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Gate;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Validation\Rule;
 use Illuminate\Validation\ValidationException;
 use Inertia\Inertia;
 use Inertia\Response;
+use Modules\Inspections\Actions\CorrectiveTaskQuery;
 use Modules\Inspections\Models\CorrectiveTask;
 use Modules\Inspections\Models\OperationalIssue;
 
 class CorrectiveTaskController
 {
-    public function index(Request $request, int $organizationId): Response
+    public function index(Request $request, CorrectiveTaskQuery $tasks, int $organizationId): Response
     {
         $filters = $request->validate([
-            'scope' => ['sometimes', Rule::in(['all', 'mine', 'review'])],
+            'scope' => ['sometimes', Rule::in(CorrectiveTaskQuery::SCOPES)],
             'overdue' => ['sometimes', 'boolean'],
         ]);
         $scope = $filters['scope'] ?? 'all';
         $overdue = $scope !== 'review' && $request->boolean('overdue');
         $actor = $request->user();
-        $canReview = $actor->hasSystemAccess() || $actor->can('inspection.manage-tasks');
+        $canReview = Gate::allows('reviewCorrectiveTasks', $request->attributes->get('activeOrganization'));
         abort_if($scope === 'review' && ! $canReview, 403);
 
-        $tasks = DB::table('corrective_tasks as tasks')
-            ->join('operational_issues as issues', 'issues.id', '=', 'tasks.operational_issue_id')
+        $records = $tasks->forRegister($organizationId, $actor, $scope, $overdue)
             ->join('operational_sites as sites', 'sites.id', '=', 'issues.operational_site_id')
             ->join('users as assignees', 'assignees.id', '=', 'tasks.assignee_id')
-            ->where('issues.organization_id', $organizationId)
             ->select(['tasks.id', 'tasks.operational_issue_id', 'tasks.required_action', 'tasks.status', 'tasks.due_date',
                 'sites.code as site_code', 'sites.name as site_name', 'assignees.name as assignee_name']);
-
-        if ($scope === 'mine') {
-            $tasks->where('tasks.assignee_id', $actor->id);
-        }
-        if ($scope === 'review') {
-            $tasks->where('tasks.status', 'Pending Verification')->where('tasks.assignee_id', '!=', $actor->id);
-        }
-        if ($overdue) {
-            $tasks->where('tasks.due_date', '<', today()->toDateString())->whereIn('tasks.status', CorrectiveTask::WORK_STATUSES);
-        }
 
         return Inertia::render('corrective-task-register', [
             'organizationId' => $organizationId,
             'scope' => $scope,
             'overdue' => $overdue,
             'canReview' => $canReview,
-            'records' => $tasks->orderBy('tasks.due_date')->orderBy('tasks.id')->simplePaginate(25)->appends($filters),
+            'records' => $records->orderBy('tasks.due_date')->orderBy('tasks.id')->simplePaginate(25)->appends($filters),
         ]);
     }
 

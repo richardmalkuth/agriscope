@@ -111,7 +111,12 @@ test('the corrective task register scopes personal work, independent reviews and
     $this->get($url.'?scope=review')->assertForbidden();
     $this->get($url.'?scope=mine&overdue=1')->assertInertia(fn (AssertableInertia $p) => $p->has('records.data', 1)->where('records.data.0.required_action', 'Overdue repair'));
     $this->actingAs($this->manager)->get($url)->assertInertia(fn (AssertableInertia $p) => $p->has('records.data', 6)->where('records.data.0.operational_issue_id', $this->issue->id)->where('records.data.0.assignee_name', $this->worker->name)->where('records.data.0.site_name', $this->issue->site->name));
+    $this->get($url.'?scope=open')->assertInertia(fn (AssertableInertia $p) => $p->has('records.data', 3)->where('scope', 'open'));
+    $this->get($url.'?scope=open&overdue=1')->assertInertia(fn (AssertableInertia $p) => $p->has('records.data', 1)->where('overdue', true));
     $this->get($url.'?scope=review')->assertInertia(fn (AssertableInertia $p) => $p->has('records.data', 1)->where('records.data.0.required_action', 'Awaiting review'));
+    $this->get(route('dashboard'))->assertInertia(fn (AssertableInertia $p) => $p
+        ->where('inspectionFollowUp.open', 3)->where('inspectionFollowUp.overdue', 1)
+        ->where('inspectionFollowUp.pendingVerification', 1)->where('inspectionFollowUp.recentIssues', []));
     $this->actingAs($this->portal)->get($url)->assertForbidden();
     $this->actingAs($this->outsider)->put(route('organizations.activate', $this->other));
     $this->get($url)->assertNotFound();
@@ -119,6 +124,52 @@ test('the corrective task register scopes personal work, independent reviews and
     $this->actingAs($this->manager)->put(route('organizations.activate', $this->org));
     $this->org->forceFill(['enabled_workflows' => []])->save();
     $this->get($url)->assertForbidden();
+});
+
+test('dashboard follow-up shows only recent farm report issues and tasks in the active organization to reviewers', function () {
+    $this->travelTo(now()->setDate(2027, 2, 10)->startOfDay());
+    $farm = $this->issue->site;
+    $farmIssues = [];
+    for ($number = 1; $number <= 6; $number++) {
+        $farmIssues[] = DB::table('operational_issues')->insertGetId([
+            'organization_id' => $this->org->id, 'operational_site_id' => $farm->id,
+            'reported_by' => $this->manager->id, 'source_reporting_week' => '2027-W05',
+            'category' => 'Other', 'custom_category' => 'Packing checks',
+            'severity' => 'Major', 'description' => "Missed packing check {$number}.",
+        ]);
+    }
+    $foreignFarm = OperationalSite::factory()->for($this->other)->create();
+    $foreignIssue = DB::table('operational_issues')->insertGetId([
+        'organization_id' => $this->other->id, 'operational_site_id' => $foreignFarm->id,
+        'reported_by' => $this->outsider->id, 'source_reporting_week' => '2027-W05',
+        'category' => 'Product Quality', 'severity' => 'Critical', 'description' => 'Separate organization issue.',
+    ]);
+    DB::table('corrective_tasks')->insert([
+        'operational_issue_id' => $foreignIssue, 'assignee_id' => $this->outsider->id,
+        'required_action' => 'Review the packing checks', 'status' => 'Open', 'due_date' => '2027-02-09',
+    ]);
+    $dashboard = route('dashboard');
+    $this->actingAs($this->manager)->get($dashboard)->assertInertia(fn (AssertableInertia $p) => $p
+        ->where('inspectionFollowUp.open', 0)->where('inspectionFollowUp.overdue', 0)
+        ->has('inspectionFollowUp.recentIssues', 5)
+        ->where('inspectionFollowUp.recentIssues.0.id', $farmIssues[5])
+        ->where('inspectionFollowUp.recentIssues.0.farm', $farm->name)
+        ->where('inspectionFollowUp.recentIssues.0.reportingWeek', '2027-W05')
+        ->where('inspectionFollowUp.recentIssues.0.category', 'Packing checks')
+        ->where('inspectionFollowUp.recentIssues.0.severity', 'Major')
+        ->where('inspectionFollowUp.recentIssues.4.id', $farmIssues[1]));
+    $this->actingAs($this->worker)->get($dashboard)
+        ->assertInertia(fn (AssertableInertia $p) => $p->where('inspectionFollowUp', null));
+    $this->actingAs($this->portal)->get($dashboard)
+        ->assertInertia(fn (AssertableInertia $p) => $p->where('inspectionFollowUp', null));
+    $systemAdministrator = User::factory()->withTwoFactor()->create();
+    DB::table('system_administrators')->insert(['user_id' => $systemAdministrator->id]);
+    $this->actingAs($systemAdministrator)->put(route('organizations.activate', $this->other))->assertRedirect();
+    $this->get($dashboard)->assertInertia(fn (AssertableInertia $p) => $p
+        ->where('inspectionFollowUp.open', 1)->where('inspectionFollowUp.overdue', 1)
+        ->has('inspectionFollowUp.recentIssues', 1)->where('inspectionFollowUp.recentIssues.0.id', $foreignIssue));
+    $this->other->forceFill(['enabled_workflows' => []])->save();
+    $this->get($dashboard)->assertInertia(fn (AssertableInertia $p) => $p->where('inspectionFollowUp', null));
 });
 
 test('issue help follows the current staff member through assignment, submission and independent verification', function () {

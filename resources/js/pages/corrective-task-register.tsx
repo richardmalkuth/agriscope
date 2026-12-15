@@ -8,7 +8,7 @@ import { Button } from '@/components/ui/button';
 import { index as issues, show } from '@/routes/issues';
 import { index } from '@/routes/issues/tasks';
 
-type Scope = 'all' | 'mine' | 'review';
+type Scope = 'all' | 'open' | 'mine' | 'review';
 type Task = {
     id: number;
     operational_issue_id: number;
@@ -21,6 +21,7 @@ type Task = {
 };
 const scopes: Record<Scope, string> = {
     all: 'All tasks',
+    open: 'Open tasks',
     mine: 'My tasks',
     review: 'Pending verification',
 };

@@ -38,6 +38,12 @@ class OrganizationPolicy
             && ($user->hasSystemAccess() || $user->can('inspection.manage-tasks'));
     }
 
+    public function reviewCorrectiveTasks(User $user, Organization $organization): bool
+    {
+        return $this->viewOperationalIssues($user, $organization)
+            && ($user->hasSystemAccess() || $user->can('inspection.manage-tasks'));
+    }
+
     public function previewInspectionUpload(User $user, Organization $organization): bool
     {
         return $this->viewOperationalIssues($user, $organization)

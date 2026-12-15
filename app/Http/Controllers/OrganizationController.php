@@ -8,11 +8,12 @@ use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Gate;
 use Inertia\Inertia;
 use Inertia\Response;
+use Modules\Inspections\Actions\InspectionFollowUp;
 use Modules\Inspections\Actions\InspectionReport;
 
 class OrganizationController extends Controller
 {
-    public function index(Request $request): Response
+    public function index(Request $request, InspectionFollowUp $inspectionFollowUp): Response
     {
         $active = $request->attributes->get('activeOrganization');
 
@@ -20,7 +21,8 @@ class OrganizationController extends Controller
             'portalCustomers' => $active ? $active->customers()->whereIn('id', DB::table('customer_users')->select('customer_id')
                 ->where('organization_id', $active->id)->where('user_id', $request->user()->id))->orderBy('name')->get(['id', 'name']) : [],
             'inspectionMetrics' => $active && Gate::allows('viewOperationalIssues', $active) ? app(InspectionReport::class)->data($active, $request) : null,
-
+            'inspectionFollowUp' => $active && Gate::allows('reviewCorrectiveTasks', $active)
+                ? $inspectionFollowUp->data($active, $request->user()) : null,
         ]);
     }
 
