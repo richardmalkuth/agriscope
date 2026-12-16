@@ -64,7 +64,7 @@ final class InspectionDemoWorkbook
         }
 
         $samples = [];
-        while ($pools !== [] && count($samples) < self::SAMPLE_COUNT) {
+        while ($counts !== [] && count($samples) < self::SAMPLE_COUNT) {
             $farm = array_search(min($counts), $counts, true);
             $samples[] = array_pop($pools[$farm]);
             $counts[$farm]++;

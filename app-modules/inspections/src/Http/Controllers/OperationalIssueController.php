@@ -56,11 +56,11 @@ class OperationalIssueController
             }
         }
         $options = $defects->map(fn (object $defect): array => [
-            'code' => $defect->code, 'name' => $defect->name,
+            'code' => (string) $defect->code, 'name' => (string) $defect->name,
             'handOccurrences' => $handsByCode[$defect->code] ?? 0, 'fingerCount' => (int) $defect->finger_count,
-        ])->sortBy([['handOccurrences', 'desc'], ['fingerCount', 'desc'], ['code', 'asc']])->values()->all();
+        ])->sortBy([['handOccurrences', 'desc'], ['fingerCount', 'desc'], ['code', 'asc']])->all();
 
-        return ['farmId' => $farm->id, 'farmCode' => $farmCode, 'week' => $week, 'defects' => $options];
+        return ['farmId' => $farm->id, 'farmCode' => (string) $farmCode, 'week' => $week, 'defects' => array_values($options)];
     }
 
     public function index(Request $request, int $organizationId): Response
@@ -151,7 +151,7 @@ class OperationalIssueController
     {
         $issue = OperationalIssue::where('organization_id', $organizationId)->with(['site:id,code,name', 'reporter:id,name', 'tasks' => fn ($tasks) => $tasks->with('assignee:id,name')->orderBy('id')])->findOrFail($issueId);
         $sourceFeedbackId = Gate::allows('viewFeedbackInbox', $request->attributes->get('activeOrganization')) ? $issue->source_feedback_id : null;
-        $sourceDefectCodes = $issue->source_defect_codes ?? array_values(array_filter([$issue->source_defect_code], 'is_string'));
+        $sourceDefectCodes = $issue->source_defect_codes ?? ($issue->source_defect_code === null ? [] : [$issue->source_defect_code]);
         $reportFarmCode = $issue->source_reporting_week === null ? null : (new WeeklyInspectionPublication)->boxes($organizationId)
             ->where('s.reporting_week', $issue->source_reporting_week)->where('b.farm_id', $issue->operational_site_id)->min('b.farm_code');
         $actor = $request->user();
