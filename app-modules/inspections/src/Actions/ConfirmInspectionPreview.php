@@ -3,6 +3,7 @@
 namespace Modules\Inspections\Actions;
 
 use App\Actions\InspectionCatalog;
+use App\Actions\WorkbookImportHistory;
 use App\Models\Organization;
 use App\Models\User;
 use Illuminate\Support\Facades\DB;
@@ -63,6 +64,8 @@ class ConfirmInspectionPreview
                     DB::table('inspection_box_defects')->insert(['box_id' => $boxId, 'code' => $code, 'occurrences' => $count]);
                 }
             }
+
+            WorkbookImportHistory::confirmed($organization, $user, 'inspection', $previewId);
 
             return $id;
         }, 3);

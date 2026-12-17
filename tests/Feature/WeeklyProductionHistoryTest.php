@@ -20,7 +20,7 @@ beforeEach(function () {
         'organization_id' => $this->org->id, 'farm_id' => $this->farm->id, 'commodity_id' => DB::table('commodities')->where('code', 'banana')->value('id'),
         'product_specification_id' => $this->item->id, 'grade' => 'A', 'iso_year' => 2026, 'iso_week' => 53, 'produced_boxes' => 100,
     ];
-    $this->url = route('production.history', $this->org);
+    $this->url = route('production.report.show', $this->org);
     $this->actingAs($this->member)->put(route('organizations.activate', $this->org))->assertRedirect();
 });
 
@@ -34,16 +34,26 @@ test('history filters ISO weeks within the selected farm and sums each recorded 
         $total = $case['total'];
         unset($case['total']);
         $this->get($this->url.'?'.http_build_query(['year' => 2026, 'farm_id' => $this->farm->id] + $case))
-            ->assertInertia(fn (AssertableInertia $page) => $page->component('weekly-production-history')
-                ->where('totalBoxes', fn ($value) => (int) $value === $total)->where('rows.data.0.farm_week_boxes', fn ($value) => (int) $value === 120)
-                ->where('rows.data.0.brand', $this->item->brand)->has('farms', 2));
+            ->assertInertia(function (AssertableInertia $page) use ($case, $total): void {
+                $page->component('weekly-farm-report')->where('totalBoxes', (string) $total)->has('farms', 2);
+                if (isset($case['week'])) {
+                    $page->where('report.total', '120')->where('report.rows.0.brand', $this->item->brand)->where('summary', null);
+                } else {
+                    $page->where('report', null)->where('summary.data.0.iso_week', 53)->where('summary.data.0.boxes', '120');
+                }
+            });
     }
+    $this->get($this->url.'?year=2026&quarter=4')->assertInertia(fn (AssertableInertia $page) => $page
+        ->has('summary.data', 2)->where('totalBoxes', '320')->where('report', null));
+    $this->get($this->url.'?year=2026&period=12&week=53&farm_id='.$this->farm->id)
+        ->assertInertia(fn (AssertableInertia $page) => $page->where('report', null)->has('summary.data', 0));
     $this->get($this->url.'?year=2025&week=53')->assertSessionHasErrors('week');
 });
 
 test('production history denies inactive tenants, foreign farm filters, disabled workflows and portal roles', function () {
     $this->get(route('production.history', $this->foreign))->assertNotFound();
-    $this->get($this->url.'?farm_id='.$this->foreignFarm->id)->assertSessionHasErrors('farm_id');
+    $this->get($this->url.'?farm_id='.$this->foreignFarm->id)->assertNotFound();
+    $this->get(route('production.history', [$this->org, 'farm_id' => $this->foreignFarm->id]))->assertSessionHasErrors('farm_id');
     $viewer = User::factory()->create();
     $viewer->organizations()->attach($this->org, ['portal_only' => true]);
     setPermissionsTeamId($this->org->id);
@@ -57,7 +67,7 @@ test('production history denies inactive tenants, foreign farm filters, disabled
 
 test('production history distinguishes unset quantities from explicitly recorded zero boxes', function () {
     DB::table('weekly_production_records')->insert(array_replace($this->record, ['produced_boxes' => null]));
-    $this->get($this->url.'?year=2026')->assertInertia(fn (AssertableInertia $page) => $page->where('totalBoxes', null)->where('rows.data.0.produced_boxes', null));
+    $this->get($this->url.'?year=2026')->assertInertia(fn (AssertableInertia $page) => $page->where('totalBoxes', null)->where('summary.data.0.boxes', null));
     DB::table('weekly_production_records')->update(['produced_boxes' => 0]);
-    $this->get($this->url.'?year=2026')->assertInertia(fn (AssertableInertia $page) => $page->where('rows.data.0.produced_boxes', '0')->where('totalBoxes', fn ($value) => $value !== null && (int) $value === 0));
+    $this->get($this->url.'?year=2026')->assertInertia(fn (AssertableInertia $page) => $page->where('summary.data.0.boxes', '0')->where('totalBoxes', '0'));
 });

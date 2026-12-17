@@ -8,6 +8,7 @@ import {
     FolderGit2,
     History,
     LayoutGrid,
+    ListChecks,
     MapPin,
     MessageSquare,
     Sprout,
@@ -36,6 +37,7 @@ import { index as sites } from '@/routes/operational-sites';
 import { index as productCatalog } from '@/routes/product-catalog';
 import { audit } from '@/routes/organizations';
 import { index as helpCenter } from '@/routes/help';
+import { index as integrationMonitor } from '@/routes/integration-monitor';
 import { index as helpRevisions } from '@/routes/help/revisions';
 import { index as helpPublications } from '@/routes/platform/help';
 import { index as organizations } from '@/routes/platform/organizations';
@@ -46,8 +48,7 @@ import {
 } from '@/routes/inspection-upload';
 import { index as issues } from '@/routes/issues';
 import { index as tasks } from '@/routes/issues/tasks';
-import { history as productionHistory } from '@/routes/production';
-import { create as productionEntry } from '@/routes/production/entry';
+import { show as productionWorkbook } from '@/routes/production/workbook';
 import { show as productionReport } from '@/routes/production/report';
 import { index as feedback } from '@/routes/staff-feedback';
 import { index as inspectionPublications } from '@/routes/inspection-publications';
@@ -77,22 +78,37 @@ export function AppSidebar() {
         { title: 'Dashboard', href: dashboard(), icon: LayoutGrid },
     ];
     if (activeId !== null) {
+        if (
+            workflowNavigation.productionEntry ||
+            workflowNavigation.inspectionUpload ||
+            administration.systemAccess === 'ready'
+        ) {
+            mainNavItems.push({
+                title: 'Integration Monitor',
+                href: integrationMonitor(activeId),
+                icon: ListChecks,
+            });
+        }
         if (workflowNavigation.production) {
             const items: NavItem[] = [
                 {
-                    title: 'Production History',
-                    href: productionHistory(activeId),
-                },
-                {
-                    title: 'Weekly Farm Production Report',
+                    title: 'Farm Production Report',
                     href: productionReport(activeId),
                 },
             ];
             if (workflowNavigation.productionEntry) {
-                items.unshift({
-                    title: 'Weekly Production Entry',
-                    href: productionEntry(activeId),
-                });
+                items.unshift(
+                    {
+                        title: 'Weekly Actual Production Import',
+                        href: productionWorkbook(activeId),
+                    },
+                    {
+                        title: 'Weekly Estimate Production Import',
+                        href: productionWorkbook(activeId, {
+                            query: { kind: 'estimate' },
+                        }),
+                    },
+                );
             }
             mainNavItems.push({ title: 'Production', icon: Sprout, items });
         }

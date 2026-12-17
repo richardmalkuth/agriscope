@@ -64,7 +64,6 @@ Exit criteria:
 
 - An organization administrator can manage the hierarchy.
 - Customer administrators and operational-site users see only their approved scope.
-- Customer box-code lookup returns only published farm details for an assigned grower and authorized site. Cover shared growers, repeated codes across growers, leading zeros, unpublished details, and cross-organization lookups.
 
 ## Phase 3 — Weekly Production and Governed Excel Imports
 
@@ -74,9 +73,12 @@ Planned work:
 
 - Support week, period, and quarter filters within an ISO week-year. Aggregate weeks 1–52 into 13 consecutive four-week periods. Test the week 4/5 period boundary, the W12/13, W24/25, and W36/37 quarter boundaries, and ISO weeks that cross calendar years. Verify that a valid week 53 contributes once to Period 13 and Q4 of its ISO week-year and that the following week starts Period 1 and Q1 of the next ISO week-year.
 - Production metric definitions, production records, values, units, and stable natural keys.
-- Support manual entry and Excel import for produced boxes per Farm, Commodity, ISO week-year and week number, specification, and grade.
+- Support Excel import for produced boxes per Farm, Commodity, ISO week-year and week number, specification, and grade. Keep manual weekly production entry out of MVP navigation.
 - Use the same production entry workflow to record one weekly cacao harvest in kilograms.
-- Provide a dedicated Weekly Production upload page with its own permission and Download empty template action for the selected farm and ISO week. Accept exactly one worksheet per upload. Finalize the single-sheet template with the owner before implementing the production importer. Map Quantity (column I) to Produced Boxes. Estimated Boxes and Ordered Boxes are deferred.
+- Provide a dedicated Weekly Production upload page with its own permission. The single-sheet workbook covers the selected ISO week in the active organization. List eligible farms in column A starting at row 2. List enabled banana product specifications, including grade, across row 1 starting at column B. Each intersecting cell contains the weekly Produced Boxes total for that farm and product. Ordered Boxes are deferred.
+- Add a separate Estimated Boxes workbook with the same farm and product layout. Staff can import targets for the current or any future ISO week in Asia/Manila. System Administrators can use any valid week. A target locks once its matching actual is confirmed. A reupload replaces the supplied quantities. Blank cells preserve saved quantities.
+- Offer only a fully protected sample workbook with random fictional quantities in AgriScope Demo. Other organizations can download a blank workbook with editable quantity cells. Bind each workbook to its organization, reporting week, and catalog identifiers. Apply the same validation and confirmation rules to sample and blank workbooks.
+- Apply the inspection upload window in Asia/Manila at preview and confirmation. Authorized users can submit for the current or immediately previous week. System Administrators can also backfill older 2026 reporting weeks. Reject future reporting weeks.
 - Private upload, schema validation, protected context, row normalization, preview, confirmation, queued validation in chunks, and a single transaction for the confirmed workbook.
 - `import_runs`, attempts, row results, checkpoints, checksums, idempotency keys, and source linkage.
 - Give authorized organization users an Integration Monitor scoped to their permitted imports, with queued/processing/completed/rejected/failed states, progress, reasons, duration, and retry history. Retain processing history, including row counts, for 90 days.
@@ -89,13 +91,12 @@ Exit criteria:
 - Verify the same authorized records contribute to a weekly data list, dashboard, report, and export for the same filter as each workflow is introduced. For 2026 Q4, include W37–W53. Narrow to Period 13 and include W49–W53. Narrow to W53 and include December 28 through January 3. Exclude January 4 from all three selections.
 - Given a weekly farm record with 400 boxes, a workbook proposing 440 shows both values and any rejected rows with their reasons. Uploading, previewing, or cancelling leaves the record at 400. Confirming the valid change lets the worker update it to 440.
 - Invalid identifiers, changed protected context, cross-tenant references, malformed values, and duplicate business keys are rejected safely.
-- Start with 420 produced boxes recorded. Upload rows 8 and 23 for that same weekly record with 400 and 440 produced boxes. Verify the preview flags both rows and identifies the conflicting values. Verify the server rejects confirmation, the disputed record stays at 420, and no other row is applied.
-- Upload identical rows 8 and 23 for one weekly record. Verify the preview warns and lists both row numbers, and blocks confirmation until the duplicate is resolved. No duplicate quantity is written.
+- Start with 420 produced boxes recorded. In a workbook with a repeated farm row or product column, verify the preview flags both cells for the same farm and product whether the quantities match or conflict. Verify the server rejects confirmation, the existing record stays at 420, and no other cell is applied.
 - Preview 100 new weekly rows with two unknown grades. Verify the monitor reports both errors and zero applied rows. Correct the grades and submit the full workbook again. Confirm the clean preview and verify exactly 100 records, including after a worker retry.
 - For one Farm, Banana commodity, and ISO reporting week, import three rows: specification X/grade A, X/B, and Y/A. Verify all three contribute once to the weekly total in boxes. A repeated X/A row in the workbook is flagged as a duplicate. A later confirmed correction to X/A updates only that row.
 - Check blank and zero handling for Produced Boxes. A blank on first import stays unset. After recording 40 boxes, a blank on re-upload preserves 40. Entering `0` previews a change from 40 to 0 and records zero only after confirmation.
 - Simulate a failure during the final write. Verify that all changes roll back and a retry applies the workbook exactly once.
-- Exercise preview, confirmation, queued processing with a fictional weekly workbook containing 5,000 data rows. Record workbook size, peak worker memory, and elapsed time to inform upload limits.
+- Exercise preview, confirmation, and queued processing with fictional weekly workbooks at a realistic farm and product count. Record the number of farm rows, product columns, populated quantity cells, workbook size, peak worker memory, and elapsed time to inform upload limits.
 - Import monitor and artifacts cannot be accessed across organization/customer/operational-site boundaries.
 
 ## Phase 4 — Configurable Inspections, Findings, and Tasks
@@ -157,7 +158,9 @@ Exit criteria:
 - Cross-tenant and cross-customer data does not affect counts, charts, caches, or exported files.
 - Representative PostgreSQL query plans are reviewed for key dashboard/report queries.
 
-## Phase 6 — Context-aware Help Assistant
+## Phase 6 — Context-aware Help Assistant (post-MVP)
+
+The MVP uses the published help library. Assistant responses and explanations of inspection workbook rejections are scheduled after the MVP release.
 
 Objective: answer how-to questions safely from approved evidence.
 
@@ -202,6 +205,10 @@ Exit criteria:
 
 Only reconsider after the MVP is complete:
 
+- Customer portal Box Code Lookup for published source-farm details. Cover assigned growers, authorized sites, shared growers, repeated codes, leading zeros, unpublished details, and cross-organization lookups.
+- Context-aware Help Assistant, including explanations of inspection workbook rejections. See Phase 6.
+- Production Cycles, Production Units (Farm Blocks), and block-level entry, imports, and reports.
+- Polish and reintroduce manual Weekly Production Entry.
 - Additional commodity/industry configuration packs
 - Offline/mobile field capture
 - GIS, IoT, weather, or sensor integrations

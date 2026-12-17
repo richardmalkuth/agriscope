@@ -306,6 +306,7 @@ test('confirmation is private until saved, final, tenant scoped and atomic acros
     $confirm = route('inspection-upload.confirm', [$this->org, $first]);
     $this->post($confirm)->assertRedirect();
     $saved = DB::table('inspection_submissions')->sole()->id;
+    $this->assertDatabaseHas('workbook_import_runs', ['workflow' => 'inspection', 'status' => 'confirmed']);
     $this->post($confirm)->assertRedirect(route('inspection-upload.submission', [$this->org, $saved]));
     $this->actingAs($other);
     $this->post(route('inspection-upload.confirm', [$this->org, $late]))->assertSessionHasErrors('confirmation');

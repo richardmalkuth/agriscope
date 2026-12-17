@@ -3,6 +3,7 @@
 namespace Modules\Inspections\Http\Controllers;
 
 use App\Actions\InspectionCatalog;
+use App\Actions\WorkbookImportHistory;
 use App\Models\Organization;
 use Illuminate\Database\Query\Builder;
 use Illuminate\Http\JsonResponse;
@@ -88,7 +89,13 @@ class InspectionPreviewController
 
     public function confirm(Request $request, int $organizationId, int $previewId, ConfirmInspectionPreview $confirm): RedirectResponse
     {
-        $id = $confirm->handle($this->organization($request), $request->user(), $previewId);
+        $organization = $this->organization($request);
+        try {
+            $id = $confirm->handle($organization, $request->user(), $previewId);
+        } catch (ValidationException $exception) {
+            WorkbookImportHistory::confirmationRejected($organization, $request->user(), 'inspection', $previewId, $exception);
+            throw $exception;
+        }
 
         return to_route('inspection-upload.submission', [$organizationId, $id]);
     }
@@ -147,40 +154,46 @@ class InspectionPreviewController
     public function preview(Request $request, PreviewInspectionWorkbook $preview): JsonResponse
     {
         $org = $this->organization($request);
-        $request->validate([
-            'workbook' => ['required', 'file', 'extensions:xlsx', 'max:5120'],
-        ]);
-        $user = $request->user();
-        $openWeeks = InspectionUploadWindow::weeks($user);
-        $reportingWeek = $openWeeks[0];
-        [$year, $week] = array_map('intval', explode('-W', $reportingWeek));
-        $file = $request->file('workbook');
-        $fileError = null;
-        try {
-            $reportingWeek = $preview->inferWeek($file->getPathname(), $openWeeks);
-            [$year, $week] = array_map('intval', explode('-W', $reportingWeek));
-            InspectionUploadWindow::ensureOpen($user, $year, $week);
-            $result = $preview->handle($file->getPathname(), $org, $year, $week);
-        } catch (ValidationException $exception) {
-            $fileError = $exception;
-            $result = ['ready' => false, 'boxes' => [], 'samples' => 0, 'unknownCode' => false, 'errors' => array_map(
-                fn (string $reason): array => ['row' => 0, 'field' => 'Workbook', 'reason' => $reason],
-                array_merge(...array_values($exception->errors()))
-            )];
-        }
-        $id = DB::table('inspection_previews')->insertGetId([
-            'organization_id' => $org->id, 'user_id' => $request->user()->id, 'created_at' => now(),
-            'iso_year' => $year, 'iso_week' => $week, 'filename' => mb_substr($file->getClientOriginalName(), 0, 255),
-            'validated_boxes' => $result['ready'] ? json_encode($result['boxes'], JSON_THROW_ON_ERROR) : null,
-            'ready' => $result['ready'], 'samples' => $result['samples'], 'errors' => json_encode($result['errors'], JSON_THROW_ON_ERROR),
-        ]);
-        if ($fileError !== null) {
-            throw $fileError;
-        }
 
-        unset($result['boxes']);
+        return WorkbookImportHistory::track($org, $request->user(), 'inspection', $request->file('workbook'),
+            function (?int $runId, float $started) use ($request, $preview, $org): JsonResponse {
+                $request->validate([
+                    'workbook' => ['required', 'file', 'extensions:xlsx', 'max:5120'],
+                ]);
+                $user = $request->user();
+                $openWeeks = InspectionUploadWindow::weeks($user);
+                $reportingWeek = $openWeeks[0];
+                [$year, $week] = array_map('intval', explode('-W', $reportingWeek));
+                $file = $request->file('workbook');
+                $fileError = null;
+                $detectedWeek = null;
+                try {
+                    $reportingWeek = $detectedWeek = $preview->inferWeek($file->getPathname(), $openWeeks);
+                    [$year, $week] = array_map('intval', explode('-W', $reportingWeek));
+                    InspectionUploadWindow::ensureOpen($user, $year, $week);
+                    $result = $preview->handle($file->getPathname(), $org, $year, $week);
+                } catch (ValidationException $exception) {
+                    $fileError = $exception;
+                    $result = ['ready' => false, 'boxes' => [], 'samples' => 0, 'unknownCode' => false, 'errors' => array_map(
+                        fn (string $reason): array => ['row' => 0, 'field' => 'Workbook', 'reason' => $reason],
+                        array_merge(...array_values($exception->errors()))
+                    )];
+                }
+                $id = DB::table('inspection_previews')->insertGetId([
+                    'organization_id' => $org->id, 'user_id' => $request->user()->id, 'created_at' => now(),
+                    'iso_year' => $year, 'iso_week' => $week, 'filename' => mb_substr($file->getClientOriginalName(), 0, 255),
+                    'validated_boxes' => $result['ready'] ? json_encode($result['boxes'], JSON_THROW_ON_ERROR) : null,
+                    'ready' => $result['ready'], 'samples' => $result['samples'], 'errors' => json_encode($result['errors'], JSON_THROW_ON_ERROR),
+                ]);
+                WorkbookImportHistory::finishPreview($runId, $started, $detectedWeek, $result['samples'], array_column($result['errors'], 'reason'), $id);
+                if ($fileError !== null) {
+                    throw $fileError;
+                }
 
-        return response()->json($result + ['previewId' => $id, 'reportingWeek' => $reportingWeek, 'canManageCatalog' => $result['unknownCode'] && Gate::allows('manageOperationalSites', $org)])
-            ->header('Cache-Control', 'private, no-store');
+                unset($result['boxes']);
+
+                return response()->json($result + ['previewId' => $id, 'reportingWeek' => $reportingWeek, 'canManageCatalog' => $result['unknownCode'] && Gate::allows('manageOperationalSites', $org)])
+                    ->header('Cache-Control', 'private, no-store');
+            });
     }
 }

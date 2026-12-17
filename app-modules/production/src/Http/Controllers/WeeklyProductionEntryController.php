@@ -116,6 +116,6 @@ class WeeklyProductionEntryController
         }
         $request->session()->forget($key);
 
-        return to_route('production.history', ['organizationId' => $organizationId, 'year' => $draft['year'], 'week' => $draft['week'], 'farm_id' => $draft['farm_id']]);
+        return to_route('production.report.show', ['organizationId' => $organizationId, 'year' => $draft['year'], 'week' => $draft['week'], 'farm_id' => $draft['farm_id']]);
     }
 }

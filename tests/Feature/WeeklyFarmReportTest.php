@@ -24,7 +24,10 @@ beforeEach(function () {
 test('weekly farm report screen and immediate CSV match history after a confirmed correction', function () {
     $record = ['organization_id' => $this->org->id, 'farm_id' => $this->farm->id, 'iso_year' => 2026, 'iso_week' => 53, 'commodity_id' => DB::table('commodities')->where('code', 'banana')->soleValue('id')];
     foreach ($this->items as $i => $item) {
-        DB::table('weekly_production_records')->insert($record + ['product_specification_id' => $item->id, 'grade' => $item->grade, 'produced_boxes' => $i === 0 ? 100 : 40]);
+        DB::table('weekly_production_records')->insert($record + [
+            'product_specification_id' => $item->id, 'grade' => $item->grade,
+            'produced_boxes' => $i === 0 ? 100 : 40, 'estimated_boxes' => $i === 0 ? 100 : 80,
+        ]);
     }
     $unrelated = ['product_specification_id' => $this->items[0]->id, 'grade' => 'A', 'produced_boxes' => 900];
     DB::table('weekly_production_records')->insert(array_replace($record, ['iso_week' => 52]) + $unrelated);
@@ -40,7 +43,26 @@ test('weekly farm report screen and immediate CSV match history after a confirme
     $this->get(route('production.history', ['organizationId' => $this->org->id] + $this->selection))->assertInertia(fn (AssertableInertia $p) => $p->where('totalBoxes', '160'));
     $csv = $this->post($this->download, $this->selection)->streamedContent();
     $lines = array_map(fn ($line) => str_getcsv($line, escape: ''), explode("\r\n", trim($csv)));
-    expect($lines)->toHaveCount(4)->and(array_slice($lines[1], 8))->toBe(["'=demo", 'HP 6 / 13 kg', 'A', '120'])->and($lines[3][11])->toBe('160');
+    expect($lines)->toHaveCount(4)
+        ->and(array_slice($lines[0], 11))->toBe(['Produced boxes', 'Estimated boxes', 'Variance', 'Target attainment'])
+        ->and(array_slice($lines[1], 8))->toBe(["'=demo", 'HP 6 / 13 kg', 'A', '120', '100', '20', '120%'])
+        ->and(array_slice($lines[3], 11))->toBe(['160', '180', '-20', '88.9%']);
+});
+
+test('farm csv distinguishes a zero target from missing production quantities', function () {
+    $record = [
+        'organization_id' => $this->org->id, 'farm_id' => $this->farm->id,
+        'iso_year' => 2026, 'iso_week' => 53, 'commodity_id' => DB::table('commodities')->where('code', 'banana')->soleValue('id'),
+    ];
+    DB::table('weekly_production_records')->insert([
+        $record + ['product_specification_id' => $this->items[0]->id, 'grade' => 'A', 'estimated_boxes' => 0, 'produced_boxes' => 5],
+        $record + ['product_specification_id' => $this->items[1]->id, 'grade' => 'B', 'estimated_boxes' => 10, 'produced_boxes' => null],
+    ]);
+    $csv = $this->post($this->download, $this->selection)->assertDownload()->streamedContent();
+    $lines = array_map(fn ($line) => str_getcsv($line, escape: ''), explode("\r\n", trim($csv)));
+    expect(array_slice($lines[1], 11))->toBe(['5', '0', '5', 'No positive target'])
+        ->and(array_slice($lines[2], 11))->toBe(['', '10', '', 'Incomplete'])
+        ->and(array_slice($lines[3], 11))->toBe(['5', '10', '', 'Incomplete']);
 });
 
 test('downloads challenge enrolled users on each request and never record a failed challenge as an export', function () {

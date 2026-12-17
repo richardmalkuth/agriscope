@@ -45,7 +45,7 @@ class HelpGuideController
         $org = $this->organization($request, $organizationId);
         Gate::authorize('viewProductionHistory', $org);
 
-        return $this->guide($request, HelpArticleVersion::PRODUCTION_REPORT_GUIDE, 'staff', ['report' => true], route('production.report.show', $org), 'Weekly farm production report');
+        return $this->guide($request, HelpArticleVersion::PRODUCTION_REPORT_GUIDE, 'staff', ['report' => true], route('production.report.show', $org), 'Farm Production Report');
     }
 
     public function customer(Request $request, int $organizationId, int $customerId): Response

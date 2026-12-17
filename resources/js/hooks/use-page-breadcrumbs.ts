@@ -112,8 +112,7 @@ export function usePageBreadcrumbs(): BreadcrumbItem[] {
     const trails: Record<string, (BreadcrumbItem | string)[]> = {
         dashboard: [],
         'weekly-production-entry': ['Production', 'Weekly Production Entry'],
-        'weekly-production-history': ['Production', 'Production History'],
-        'weekly-farm-report': ['Production', 'Weekly Farm Production Report'],
+        'weekly-farm-report': ['Production', 'Farm Production Report'],
         'weekly-production-review': [
             'Production',
             {

@@ -212,7 +212,8 @@ test('the help center searches current publications and rechecks access after sw
     $draft->version = 2;
     $draft->title = 'Unreleased handbook';
     $draft->save();
-    $this->get($page)->assertInertia(fn (AssertableInertia $p) => $p->has('guides', 3));
+    $this->get($page)->assertInertia(fn (AssertableInertia $p) => $p->has('guides', 2)
+        ->where('guides.1.url', route('help.production-report', $this->org)));
     $this->get($page.'?q=unreleased')->assertInertia(fn (AssertableInertia $p) => $p->has('guides', 0));
     $this->get($page.'?q=Where+does+week+53+belong%3F')->assertInertia(fn (AssertableInertia $p) => $p->has('guides', 1)->where('guides.0.url', route('help.production-report', $this->org))->where('guides.0.results.0.anchor', 'section-3')->where('guides.0.results.0.excerpt', fn ($text) => str_contains($text, 'week 53')));
     $other = Organization::factory()->create(['enabled_workflows' => ['inspection']]);

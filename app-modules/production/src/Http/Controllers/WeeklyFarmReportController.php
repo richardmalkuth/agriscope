@@ -20,6 +20,8 @@ use Symfony\Component\HttpFoundation\StreamedResponse;
 
 class WeeklyFarmReportController
 {
+    private const INCOMPLETE = 'case when (r.produced_boxes is null) <> (r.estimated_boxes is null) then 1 else 0 end';
+
     private function organization(Request $request, int $organizationId): Organization
     {
         $org = $request->attributes->get('activeOrganization');
@@ -51,25 +53,85 @@ class WeeklyFarmReportController
         return WeeklyProductionQuery::forYear($org, $year)->where('r.iso_week', $week)->where('r.farm_id', $farmId)
             ->orderBy('s.brand')->orderBy('r.grade')
             ->select('s.brand', 's.id', 'r.grade')->selectRaw("s.pack_type || ' ' || s.packs_per_box || ' / ' || cast(s.nominal_box_weight_kg as text) || ' kg' as pack")->selectRaw('cast(r.produced_boxes as text) as boxes, cast(sum(r.produced_boxes) over () as text) as total')
-            ->get();
+            ->selectRaw('cast(r.estimated_boxes as text) as estimate, cast(sum(r.estimated_boxes) over () as text) as estimated_total')
+            ->selectRaw('cast(r.produced_boxes - r.estimated_boxes as text) as variance, cast(sum(r.produced_boxes) over () - sum(r.estimated_boxes) over () as text) as total_variance')
+            ->selectRaw('sum('.self::INCOMPLETE.') over () as incomplete')->get();
     }
 
     public function show(Request $request, int $organizationId): Response
     {
         $org = $this->organization($request, $organizationId);
+        $request->validate([
+            'year' => ['nullable', 'integer', 'between:1,9999'],
+            'week' => ['nullable', 'integer', 'between:1,53'],
+            'period' => ['nullable', 'integer', 'between:1,13'],
+            'quarter' => ['nullable', 'integer', 'between:1,4'],
+            'farm_id' => ['nullable', 'integer', 'min:1'],
+        ]);
+        $year = $request->integer('year') ?: (int) now()->format('o');
+        $week = $request->integer('week') ?: null;
+        $period = $request->integer('period') ?: null;
+        $quarter = $request->integer('quarter') ?: null;
+        $farmId = $request->integer('farm_id') ?: null;
+        $calendar = new ReportingCalendar($year);
+        if ($week !== null && $week > $calendar->weekCount) {
+            throw ValidationException::withMessages(['week' => "Year {$year} has {$calendar->weekCount} weeks."]);
+        }
+
+        $farms = $org->operationalSites()->withTrashed()->whereRelation('type', 'name', 'Farm')
+            ->orderBy('name')->orderBy('id')->get(['id', 'name', 'code']);
+        $farm = $farmId === null ? null : $farms->find($farmId);
+        if ($farmId !== null && $farm === null) {
+            abort_unless($request->routeIs('production.history'), 404);
+            throw ValidationException::withMessages(['farm_id' => 'Select a farm in the active organization.']);
+        }
+
+        $query = WeeklyProductionQuery::forYear($org, $year);
+        $query->when($farmId !== null, fn ($query) => $query->where('r.farm_id', $farmId));
+        $query->when($week !== null, fn ($query) => $query->where('r.iso_week', $week));
+        if ($period !== null) {
+            $query->whereIn('r.iso_week', $calendar->weeksInPeriod($period));
+        }
+        if ($quarter !== null) {
+            $query->whereIn('r.iso_week', array_merge(...array_map($calendar->weeksInPeriod(...), $calendar->periodsInQuarter($quarter))));
+        }
+
         $report = null;
-        if ($request->hasAny(['farm_id', 'year', 'week'])) {
-            $selection = $this->selection($request, $org);
-            $rows = $this->rows($org, $selection['year'], $selection['week'], $selection['farm']->id);
-            $report = [...$selection, 'rows' => $rows, 'total' => $rows->first()->total ?? null];
+        $summary = null;
+        $weekMatchesFilters = $week !== null
+            && ($period === null || $calendar->periodForWeek($week) === $period)
+            && ($quarter === null || $calendar->quarterForPeriod($calendar->periodForWeek($week)) === $quarter);
+        if ($farm !== null && $week !== null && $weekMatchesFilters) {
+            $range = $calendar->week($week);
+            $rows = $this->rows($org, $year, $week, $farm->id);
+            $total = $rows->first()->total ?? null;
+            $estimatedTotal = $rows->first()->estimated_total ?? null;
+            $incomplete = $rows->first()->incomplete ?? 0;
+            $report = [
+                'farm' => $farm, 'year' => $year, 'week' => $week, 'rows' => $rows, 'total' => $total,
+                'start' => $range->start->format('Y-m-d'), 'end' => $range->lastDay()->format('Y-m-d'),
+            ];
+        } else {
+            $total = (clone $query)->selectRaw('cast(sum(r.produced_boxes) as text) as boxes')->value('boxes');
+            $estimatedTotal = (clone $query)->selectRaw('cast(sum(r.estimated_boxes) as text) as boxes')->value('boxes');
+            $incomplete = (clone $query)->selectRaw('sum('.self::INCOMPLETE.') as incomplete')->value('incomplete') ?? 0;
+            $query->select('r.farm_id', 'f.name as farm', 'f.code as farm_code')
+                ->selectRaw('cast(sum(r.produced_boxes) as text) as boxes')
+                ->selectRaw('cast(sum(r.estimated_boxes) as text) as estimate, sum('.self::INCOMPLETE.') as incomplete')
+                ->groupBy('r.farm_id', 'f.name', 'f.code')->orderBy('f.name')->orderBy('r.farm_id');
+            if ($farm !== null) {
+                $query->addSelect('r.iso_week')->groupBy('r.iso_week')->orderByDesc('r.iso_week');
+            }
+            $summary = $query->simplePaginate(25)->withQueryString();
         }
 
         return Inertia::render('weekly-farm-report', [
-            'organization' => $org->only('id', 'name'), 'farms' => $org->operationalSites()->withTrashed()->whereRelation('type', 'name', 'Farm')->orderBy('name')->orderBy('id')->get(['id', 'name', 'code']),
+            'organization' => $org->only('id', 'name'), 'farms' => $farms, 'report' => $report, 'summary' => $summary,
+            'totalBoxes' => $total, 'estimatedTotal' => $estimatedTotal, 'incomplete' => (int) $incomplete,
+            'filters' => ['year' => $year, 'week' => $week, 'period' => $period, 'quarter' => $quarter, 'farm_id' => $farmId],
             'hasReportGuide' => HelpArticleVersion::published(HelpArticleVersion::PRODUCTION_REPORT_GUIDE, 'staff')->exists(),
-            'report' => $report, 'currentYear' => (int) now()->format('o'), 'currentWeek' => (int) now()->format('W'),
-            'canExport' => Gate::allows('exportWeeklyProduction', $org), 'requiresCode' => $request->user()->hasEnabledTwoFactorAuthentication(),
-            'csrfToken' => $request->session()->token(),
+            'canExport' => Gate::allows('exportWeeklyProduction', $org),
+            'requiresCode' => $request->user()->hasEnabledTwoFactorAuthentication(), 'csrfToken' => $request->session()->token(),
         ]);
     }
 
@@ -94,14 +156,37 @@ class WeeklyFarmReportController
             if ($out === false) {
                 throw new \RuntimeException('Could not open report output.');
             }
-            fputcsv($out, ['Organization', 'Farm code', 'Farm name', 'Year', 'Week', 'Week start', 'Week end', 'Row type', 'Brand', 'Pack', 'Grade', 'Produced boxes'], escape: '', eol: "\r\n");
+            fputcsv($out, ['Organization', 'Farm code', 'Farm name', 'Year', 'Week', 'Week start', 'Week end', 'Row type', 'Brand', 'Pack', 'Grade', 'Produced boxes', 'Estimated boxes', 'Variance', 'Target attainment'], escape: '', eol: "\r\n");
             $context = [$this->csvText($org->name), $this->csvText($farm->code), $this->csvText($farm->name), $year, $week, $selection['start'], $selection['end']];
             foreach ($rows as $row) {
-                fputcsv($out, [...$context, 'Item', $this->csvText($row->brand), $this->csvText($row->pack), $this->csvText($row->grade), $row->boxes], escape: '', eol: "\r\n");
+                fputcsv($out, [
+                    ...$context, 'Item', $this->csvText($row->brand), $this->csvText($row->pack), $this->csvText($row->grade),
+                    $row->boxes, $row->estimate, $row->variance, $this->csvAttainment($row->boxes, $row->estimate),
+                ], escape: '', eol: "\r\n");
             }
-            fputcsv($out, [...$context, 'Farm total', '', '', '', $rows->first()->total ?? null], escape: '', eol: "\r\n");
+            $first = $rows->first();
+            $actual = $first->total ?? null;
+            $estimate = $first->estimated_total ?? null;
+            $incomplete = (int) ($first->incomplete ?? 0) > 0;
+            fputcsv($out, [
+                ...$context, 'Farm total', '', '', '', $actual, $estimate,
+                $incomplete ? null : ($first->total_variance ?? null),
+                $incomplete ? 'Incomplete' : $this->csvAttainment($actual, $estimate),
+            ], escape: '', eol: "\r\n");
             fclose($out);
         }, $filename, ['Content-Type' => 'text/csv; charset=UTF-8', 'Cache-Control' => 'private, no-store']);
+    }
+
+    private function csvAttainment(?string $actual, ?string $estimate): string
+    {
+        if ($actual === null || $estimate === null) {
+            return 'Incomplete';
+        }
+        if ($estimate === '0') {
+            return 'No positive target';
+        }
+
+        return rtrim(rtrim(number_format((float) $actual / (float) $estimate * 100, 1, '.', ''), '0'), '.').'%';
     }
 
     private function csvText(string $value): string

@@ -6,6 +6,7 @@ use App\Http\Controllers\DirectoryArchiveController;
 use App\Http\Controllers\HelpCenterController;
 use App\Http\Controllers\HelpGuideController;
 use App\Http\Controllers\HelpRevisionController;
+use App\Http\Controllers\IntegrationMonitorController;
 use App\Http\Controllers\OperationalSiteController;
 use App\Http\Controllers\OrganizationAccessRequestController;
 use App\Http\Controllers\OrganizationAccessReviewController;
@@ -21,6 +22,8 @@ use Illuminate\Support\Facades\Route;
 Route::inertia('/', 'welcome')->name('home');
 
 Route::middleware(['auth', 'verified'])->group(function () {
+    Route::get('organizations/{organizationId}/integration-monitor', IntegrationMonitorController::class)
+        ->whereNumber('organizationId')->name('integration-monitor.index');
     Route::put('organizations/{organizationId}/{directory}/{recordId}/archive', DirectoryArchiveController::class)
         ->whereNumber(['organizationId', 'recordId'])->whereIn('directory', ['customers', 'growers', 'operational-sites'])->name('directory.archive');
     Route::get('organizations/{organizationId}/help', HelpCenterController::class)->whereNumber('organizationId')->name('help.index');

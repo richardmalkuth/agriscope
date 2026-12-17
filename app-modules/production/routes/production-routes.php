@@ -3,9 +3,9 @@
 use Illuminate\Support\Facades\Route;
 use Modules\Production\Http\Controllers\WeeklyFarmReportController;
 use Modules\Production\Http\Controllers\WeeklyProductionEntryController;
-use Modules\Production\Http\Controllers\WeeklyProductionHistoryController;
+use Modules\Production\Http\Controllers\WeeklyProductionImportController;
 
-Route::middleware(['web', 'auth', 'verified'])->get('organizations/{organizationId}/production/history', WeeklyProductionHistoryController::class)
+Route::middleware(['web', 'auth', 'verified'])->get('organizations/{organizationId}/production/history', [WeeklyFarmReportController::class, 'show'])
     ->whereNumber('organizationId')->name('production.history');
 
 Route::middleware(['web', 'auth', 'verified'])->prefix('organizations/{organizationId}/production/entry')
@@ -20,4 +20,12 @@ Route::middleware(['web', 'auth', 'verified'])->prefix('organizations/{organizat
     ->where(['organizationId' => '[0-9]+'])->controller(WeeklyFarmReportController::class)->name('production.report.')->group(function () {
         Route::get('/', 'show')->name('show');
         Route::post('download', 'download')->middleware('throttle:6,1')->name('download');
+    });
+
+Route::middleware(['web', 'auth', 'verified'])->prefix('organizations/{organizationId}/production/workbook')
+    ->whereNumber('organizationId')->name('production.workbook.')->controller(WeeklyProductionImportController::class)->group(function () {
+        Route::get('/', 'show')->name('show');
+        Route::get('/download', 'download')->middleware('throttle:12,1')->name('download');
+        Route::post('/preview', 'preview')->middleware('throttle:12,1')->name('preview');
+        Route::post('/{token}/confirm', 'confirm')->whereUuid('token')->block()->middleware('throttle:12,1')->name('confirm');
     });

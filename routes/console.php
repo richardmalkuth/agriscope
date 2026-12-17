@@ -17,3 +17,7 @@ Artisan::command('audit:prune', function (): void {
 Artisan::command('inspection-previews:prune', function (): void {
     DB::table('inspection_previews')->where('created_at', '<=', now()->subDays(90))->delete();
 })->purpose('Remove inspection preview history after 90 days')->daily();
+
+Artisan::command('workbook-import-runs:prune', function (): void {
+    DB::table('workbook_import_runs')->where('created_at', '<=', now()->subDays(90))->delete();
+})->purpose('Remove workbook import history after 90 days')->daily();

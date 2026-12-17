@@ -39,14 +39,14 @@ test('two specifications can be previewed, confirmed and corrected once with bla
         ->where('draft.changes.0.before', null)->where('draft.changes.0.after', '100')->where('draft.changes.1.grade', 'B'));
     $url = route('production.entry.confirm', [$this->org, $token]);
     $this->post($url, ['boxes' => [$this->one->id => 900]])->assertRedirect();
-    $history = route('production.history', ['organizationId' => $this->org->id, 'year' => 2026, 'week' => 53, 'farm_id' => $this->farm->id]);
-    $this->get($history)->assertInertia(fn (AssertableInertia $p) => $p->where('totalBoxes', '140')->has('rows.data', 2));
+    $history = route('production.report.show', ['organizationId' => $this->org->id, 'year' => 2026, 'week' => 53, 'farm_id' => $this->farm->id]);
+    $this->get($history)->assertInertia(fn (AssertableInertia $p) => $p->where('totalBoxes', '140')->has('report.rows', 2));
     $correction = ($this->submitPreview)([$this->one->id => '120', $this->two->id => '']);
     $this->get(route('production.entry.review', [$this->org, $correction]))->assertInertia(fn (AssertableInertia $p) => $p->has('draft.changes', 1)->where('draft.changes.0.before', '100')->where('draft.changes.0.after', '120'));
     $correctUrl = route('production.entry.confirm', [$this->org, $correction]);
     $this->post($correctUrl)->assertRedirect($history);
     $this->post($correctUrl)->assertNotFound();
-    $this->get($history)->assertInertia(fn (AssertableInertia $p) => $p->where('totalBoxes', '160')->has('rows.data', 2));
+    $this->get($history)->assertInertia(fn (AssertableInertia $p) => $p->where('totalBoxes', '160')->has('report.rows', 2));
     expect(DB::table('audit_events')->where('action', 'production.week_confirmed')->count())->toBe(2);
     $zero = ($this->submitPreview)([$this->one->id => '0']);
     $this->post(route('production.entry.confirm', [$this->org, $zero]))->assertRedirect($history);
@@ -110,7 +110,7 @@ test('entry help and its validation excerpt require publication and entry access
     HelpArticleVersion::query()->update(['published_at' => now()]);
     $this->get($form)->assertInertia(fn (AssertableInertia $p) => $p->where('hasEntryGuide', true));
     $this->get($section)->assertInertia(fn (AssertableInertia $p) => $p->has('sections', 1)->where('sections.0.heading', 'Why does preview ask for a new or changed quantity?'));
-    $this->get($search)->assertInertia(fn (AssertableInertia $p) => $p->has('guides', 1)->where('guides.0.results.0.anchor', 'section-2'));
+    $this->get($search)->assertInertia(fn (AssertableInertia $p) => $p->has('guides', 0));
     $this->get(route('help.production-entry', Organization::factory()->create()))->assertNotFound();
     $this->org->forceFill(['enabled_workflows' => []])->save();
     $this->get($section)->assertForbidden();

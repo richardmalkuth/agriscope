@@ -7,7 +7,7 @@ import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { productionEntry } from '@/routes/help';
-import { history } from '@/routes/production';
+import { show as productionReport } from '@/routes/production/report';
 import { preview } from '@/routes/production/entry';
 import type { CodedRecord } from '@/types';
 
@@ -174,8 +174,11 @@ export default function WeeklyProductionEntry({
                     </>
                 )}
             </Form>
-            <Link href={history(organization.id)} className="underline">
-                Back to production history
+            <Link
+                href={productionReport(organization.id)}
+                className="underline"
+            >
+                Farm Production Report
             </Link>
         </main>
     );
