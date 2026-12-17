@@ -81,7 +81,7 @@ class InspectionPreviewController
         $org = $this->organization($request);
         abort_unless($org->isPublicDemo() || $request->user()->hasSystemAccess(), 404);
         [$year, $week] = $this->selection($request);
-        abort_if(InspectionDemoWorkbook::handCounts(InspectionCatalog::options($org)) === [], 422, 'An enabled Class A hand-pack product within the template’s 12-hand limit is required.');
+        abort_if(InspectionDemoWorkbook::handCounts(InspectionCatalog::options($org)) === [], 422, 'An enabled Class A product is required for the sample workbook.');
         $codes = InspectionDemoWorkbook::sampleCodes($org, $year, $week);
 
         return response()->streamDownload(fn () => $template->write($org, 'php://output', $year, $week, $codes), $this->workbookFilename('sample-inspection'), ['Cache-Control' => 'private, no-store']);

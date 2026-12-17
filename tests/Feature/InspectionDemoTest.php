@@ -90,6 +90,74 @@ test('the blank demo protects formulas and rejects even a single input beyond it
     }
 });
 
+test('sample workbooks prioritize customers with the fewest confirmed boxes', function () {
+    $this->seed(PublicDemoOrganizationSeeder::class);
+    $demo = Organization::where('demo_key', Organization::PUBLIC_DEMO)->sole();
+    $options = InspectionCatalog::options($demo);
+    $handCounts = Demo::handCounts($options);
+    $customerIds = array_values(array_unique(array_map(fn (string $label): int => $options[$label]['customer_id'], array_keys($handCounts))));
+    expect($customerIds)->toHaveCount(15);
+    $clusterLabels = array_keys(array_filter($options, fn (array $option): bool => str_starts_with($option['hand_code'], 'CL')));
+    expect($clusterLabels)->not->toBeEmpty()
+        ->and($handCounts[$clusterLabels[0]])->toBe(12);
+
+    $chosen = Demo::sampleProducts($demo, $options, $handCounts, 10);
+    expect(array_unique(array_map(fn (string $label): int => $options[$label]['customer_id'], $chosen)))->toHaveCount(10);
+
+    $customerWithHistory = $customerIds[0];
+    $farm = $demo->operationalSites()->sole();
+    $submission = DB::table('inspection_submissions')->insertGetId([
+        'organization_id' => $demo->id, 'user_id' => User::factory()->create()->id,
+        'filename' => 'prior-week-sample.xlsx', 'reporting_week' => '2026-W01', 'created_at' => now(),
+    ]);
+    DB::table('inspection_boxes')->insert([
+        'organization_id' => $demo->id, 'submission_id' => $submission, 'farm_id' => $farm->id,
+        'customer_id' => $customerWithHistory, 'farm_code' => '047', 'box_code' => '0404701014',
+        'occurrences' => 0, 'score' => 100, 'sample' => '[]',
+    ]);
+
+    $file = tempnam(sys_get_temp_dir(), 'inspection-demo');
+    $today = now('Asia/Manila');
+    try {
+        app(InspectionWorkbookTemplate::class)->write($demo, $file, (int) $today->format('o'), (int) $today->format('W'), Demo::sampleCodes($demo, (int) $today->format('o'), (int) $today->format('W')));
+        $workbook = IOFactory::load($file);
+        $labels = array_map(fn (int $row): string => $workbook->getSheet(0)->getCell("A{$row}")->getValue(), range(5, 14));
+        $workbook->disconnectWorksheets();
+        $sampledCustomers = array_map(fn (string $label): int => $options[$label]['customer_id'], $labels);
+        expect(array_unique($sampledCustomers))->toHaveCount(10)
+            ->and($sampledCustomers)->not->toContain($customerWithHistory);
+    } finally {
+        unlink($file);
+    }
+});
+
+test('a Class A Cluster Pack product can generate a valid twelve-cluster inspection sample', function () {
+    $this->seed(PublicDemoOrganizationSeeder::class);
+    $demo = Organization::where('demo_key', Organization::PUBLIC_DEMO)->sole();
+    $demo->productSpecifications()->where('pack_type', 'HP')->update(['enabled' => false]);
+    $today = now('Asia/Manila');
+    $year = (int) $today->format('o');
+    $week = (int) $today->format('W');
+    $file = tempnam(sys_get_temp_dir(), 'inspection-cluster-demo');
+
+    try {
+        app(InspectionWorkbookTemplate::class)->write($demo, $file, $year, $week, Demo::sampleCodes($demo, $year, $week));
+        $book = IOFactory::load($file);
+        $sheet = $book->getSheet(0);
+        expect((string) $sheet->getCell('M5')->getCalculatedValue())->toStartWith('CL')
+            ->and($sheet->getCell([17 + 11 * 15, 5])->getValue())->not->toBeNull();
+        $book->disconnectWorksheets();
+
+        $result = app(PreviewInspectionWorkbook::class)->handle($file, $demo, $year, $week);
+        expect($result['ready'])->toBeTrue()
+            ->and($result['samples'])->toBe(10)
+            ->and($result['boxes'][0]['hand_code'])->toStartWith('CL')
+            ->and($result['boxes'][0]['hands'])->toHaveCount(12);
+    } finally {
+        unlink($file);
+    }
+});
+
 test('public enrollment rejects privileged roles and gives customers one stable demo account after verification', function () {
     $this->seed(PublicDemoOrganizationSeeder::class);
     $demo = Organization::where('demo_key', Organization::PUBLIC_DEMO)->sole();

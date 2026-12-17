@@ -89,32 +89,71 @@ final class InspectionDemoWorkbook
             $code = $option['hand_code'];
             if (ctype_digit($code) && (int) $code >= 1 && (int) $code <= InspectionSampleValidator::HAND_COUNT) {
                 $counts[$label] = (int) $code;
+            } elseif (preg_match('/^CL[1-9][0-9]*$/D', $code) === 1) {
+                $counts[$label] = InspectionSampleValidator::HAND_COUNT;
             }
         }
 
         return $counts;
     }
 
+    /**
+     * @param  array<string,array{id:int,customer_id:int,hand_code:string,brand:string,consignee:string,market:string}>  $options
+     * @param  non-empty-array<string,int>  $handCounts
+     * @return list<string>
+     */
+    public static function sampleProducts(Organization $organization, array $options, array $handCounts, int $sampleCount): array
+    {
+        $productsByCustomer = [];
+        foreach (array_keys($handCounts) as $label) {
+            $productsByCustomer[$options[$label]['customer_id']][] = $label;
+        }
+
+        $customerIds = array_keys($productsByCustomer);
+        $confirmedCounts = DB::table('inspection_boxes')->where('organization_id', $organization->id)
+            ->whereIn('customer_id', $customerIds)->groupBy('customer_id')
+            ->select('customer_id')->selectRaw('count(*) as boxes')->pluck('boxes', 'customer_id');
+        $counts = [];
+        foreach ($customerIds as $customerId) {
+            $counts[$customerId] = (int) $confirmedCounts->get($customerId, 0);
+        }
+
+        $products = [];
+        for ($index = 0; $index < $sampleCount; $index++) {
+            $fewest = min($counts);
+            $candidates = array_keys(array_filter($counts, fn (int $count): bool => $count === $fewest));
+            $customerId = $candidates[array_rand($candidates)];
+            $selections = $productsByCustomer[$customerId];
+            $products[] = $selections[array_rand($selections)];
+            $counts[$customerId]++;
+        }
+
+        return $products;
+    }
+
     /** @param list<string> $codes
      * @param  non-empty-array<string,int>  $handCounts
+     * @param  list<string>  $products
+     * @param  array<string,array{id:int,customer_id:int,hand_code:string,brand:string,consignee:string,market:string}>  $options
      */
-    public static function fillSamples(Worksheet $sheet, array $codes, array $handCounts): void
+    public static function fillSamples(Worksheet $sheet, array $codes, array $handCounts, array $products, array $options): void
     {
         $defectRules = InspectionDefects::activeCountingRules();
         $defects = array_keys($defectRules);
         $ordinaryDefects = array_keys(array_filter($defectRules, fn (bool $wholeHand) => ! $wholeHand));
         foreach ($codes as $index => $code) {
             $row = 5 + $index;
-            $product = array_rand($handCounts);
+            $product = $products[$index];
             $sheet->setCellValueExplicit("A{$row}", $product, DataType::TYPE_STRING);
             $sheet->setCellValueExplicit("B{$row}", $code, DataType::TYPE_STRING);
             $handCount = $handCounts[$product];
+            $isClusterPack = str_starts_with($options[$product]['hand_code'], 'CL');
             $boxWeight = 0;
             for ($hand = 0; $hand < $handCount; $hand++) {
                 $column = 17 + $hand * InspectionSampleValidator::HAND_WIDTH;
-                $weight = round(random_int(1200, 1400) / (100 * $handCount), 2);
+                $weight = $isClusterPack ? random_int(45, 70) / 100 : round(random_int(1200, 1400) / (100 * $handCount), 2);
                 $boxWeight += $weight;
-                $fingers = random_int(12, 20);
+                $fingers = $isClusterPack ? random_int(4, 8) : random_int(12, 20);
                 $roll = random_int(1, 100);
                 $defectKinds = match (true) {
                     $roll <= 15 => 0,
@@ -140,7 +179,7 @@ final class InspectionDemoWorkbook
                     $sheet->fromArray([$entries], null, Coordinate::stringFromColumnIndex($column + 5).$row);
                 }
             }
-            $sheet->setCellValue("L{$row}", round($boxWeight, 2));
+            $sheet->setCellValue("L{$row}", $isClusterPack ? random_int(1200, 1400) / 100 : round($boxWeight, 2));
         }
         $sheet->getStyle('A1:GO'.self::LAST_ROW)->getProtection()->setLocked(Protection::PROTECTION_PROTECTED);
         $sheet->setCellValue('D1', 'This sample workbook is ready to upload. It contains fictional inspection data.');

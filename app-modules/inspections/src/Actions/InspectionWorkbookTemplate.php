@@ -42,8 +42,9 @@ final class InspectionWorkbookTemplate
                 InspectionDemoWorkbook::prepare($book);
                 if ($sampleCodes !== []) {
                     $handCounts = InspectionDemoWorkbook::handCounts($options);
-                    abort_if($handCounts === [], 422, 'An enabled Class A hand-pack product within the template’s 12-hand limit is required.');
-                    InspectionDemoWorkbook::fillSamples($book->getSheet(0), $sampleCodes, $handCounts);
+                    abort_if($handCounts === [], 422, 'An enabled Class A product is required for the sample workbook.');
+                    $products = InspectionDemoWorkbook::sampleProducts($organization, $options, $handCounts, count($sampleCodes));
+                    InspectionDemoWorkbook::fillSamples($book->getSheet(0), $sampleCodes, $handCounts, $products, $options);
                 }
             }
             $book->getSheet(0)->freezePane('C5')->setSelectedCells('A1');
