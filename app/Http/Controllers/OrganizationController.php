@@ -2,25 +2,42 @@
 
 namespace App\Http\Controllers;
 
+use App\Models\Organization;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Gate;
 use Inertia\Inertia;
 use Inertia\Response;
+use Modules\Inspections\Actions\InspectionDashboardSummary;
 use Modules\Inspections\Actions\InspectionFollowUp;
 use Modules\Inspections\Actions\InspectionReport;
+use Modules\Production\Actions\ProductionDashboardSummary;
 
 class OrganizationController extends Controller
 {
-    public function index(Request $request, InspectionFollowUp $inspectionFollowUp): Response
-    {
+    public function index(
+        Request $request,
+        InspectionFollowUp $inspectionFollowUp,
+        InspectionDashboardSummary $inspectionDashboardSummary,
+        ProductionDashboardSummary $productionDashboardSummary,
+        InspectionReport $inspectionReport,
+    ): Response {
         $active = $request->attributes->get('activeOrganization');
+        $active = $active instanceof Organization ? $active : null;
+        $canViewProduction = $active !== null && Gate::allows('viewProductionHistory', $active);
+        $canViewInspection = $active !== null && Gate::allows('viewOperationalIssues', $active);
+        $filters = $request->validate([
+            'week' => ['sometimes', 'string', 'regex:/^(all|[0-9]{4}-W(?:0[1-9]|[1-4][0-9]|5[0-3]))$/D'],
+            'production_week' => ['sometimes', 'string', 'regex:/^[0-9]{4}-W(?:0[1-9]|[1-4][0-9]|5[0-3])$/D'],
+        ]);
 
         return Inertia::render('dashboard', [
             'portalCustomers' => $active ? $active->customers()->whereIn('id', DB::table('customer_users')->select('customer_id')
                 ->where('organization_id', $active->id)->where('user_id', $request->user()->id))->orderBy('name')->get(['id', 'name']) : [],
-            'inspectionMetrics' => $active && Gate::allows('viewOperationalIssues', $active) ? app(InspectionReport::class)->data($active, $request) : null,
+            'inspectionMetrics' => $canViewInspection ? $inspectionReport->data($active, $request) : null,
+            'productionSummary' => $canViewProduction ? $productionDashboardSummary->data($active, $filters['production_week'] ?? null) : null,
+            'inspectionSummary' => $canViewInspection ? $inspectionDashboardSummary->data($active) : null,
             'inspectionFollowUp' => $active && Gate::allows('reviewCorrectiveTasks', $active)
                 ? $inspectionFollowUp->data($active, $request->user()) : null,
         ]);

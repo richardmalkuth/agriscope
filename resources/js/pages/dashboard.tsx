@@ -7,6 +7,10 @@ import InspectionFollowUp, {
 import InspectionMetrics, {
     type Metrics,
 } from '@/components/inspection-metrics';
+import ProductionDashboardSummary, {
+    type InspectionSummary,
+    type ProductionSummary,
+} from '@/components/production-dashboard-summary';
 import { Button } from '@/components/ui/button';
 import WeeklyInspectionTrend, {
     type TrendWeek,
@@ -19,12 +23,16 @@ import { edit as security } from '@/routes/security';
 type Props = {
     inspectionMetrics: (Metrics & { weeklyTrend: TrendWeek[] }) | null;
     inspectionFollowUp: FollowUp | null;
+    productionSummary: ProductionSummary | null;
+    inspectionSummary: InspectionSummary | null;
     portalCustomers: { id: number; name: string }[];
 };
 
 export default function Dashboard({
     inspectionMetrics,
     inspectionFollowUp,
+    productionSummary,
+    inspectionSummary,
     portalCustomers,
 }: Props) {
     const { administration, organizationSwitcher } = usePage().props;
@@ -84,6 +92,13 @@ export default function Dashboard({
                         weeks={inspectionMetrics.weeklyTrend}
                     />
                 </>
+            )}
+            {organization && (productionSummary || inspectionSummary) && (
+                <ProductionDashboardSummary
+                    organizationId={organization.id}
+                    production={productionSummary}
+                    inspection={inspectionSummary}
+                />
             )}
             {organization && inspectionFollowUp && (
                 <InspectionFollowUp
