@@ -10,6 +10,11 @@ final class WeeklyWorkbookWindow
 
     private const HISTORICAL_YEAR = 2026;
 
+    public static function isCurrentWeek(int $year, int $week): bool
+    {
+        return sprintf('%04d-W%02d', $year, $week) === now(self::TIMEZONE)->format('o-\WW');
+    }
+
     /** @return non-empty-list<string> Current week first, then eligible historical weeks. */
     public static function weeks(User $user): array
     {

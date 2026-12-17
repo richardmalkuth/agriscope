@@ -2,6 +2,7 @@
 
 namespace Modules\Production\Actions;
 
+use App\Actions\WeeklyWorkbookWindow;
 use App\Actions\WorkbookArchive;
 use App\Models\OperationalSite;
 use App\Models\Organization;
@@ -30,14 +31,14 @@ final class WeeklyProductionWorkbook
     public function write(Organization $organization, string $week, bool $sample, string $destination, ProductionQuantity $kind = ProductionQuantity::Actual): void
     {
         $catalog = $this->catalog($organization);
-        $lockedEstimates = [];
-        if ($sample && $kind === ProductionQuantity::Estimate) {
-            [$year, $weekNumber] = array_map('intval', explode('-W', $week));
+        $confirmedActuals = [];
+        [$year, $weekNumber] = array_map('intval', explode('-W', $week));
+        if ($sample && ($kind === ProductionQuantity::Actual || ! WeeklyWorkbookWindow::isCurrentWeek($year, $weekNumber))) {
             $records = WeeklyProductionQuery::forYear($organization, $year)
                 ->where('r.iso_week', $weekNumber)->whereNotNull('r.produced_boxes')->whereColumn('r.grade', 's.grade')
                 ->get(['r.farm_id', 'r.product_specification_id']);
             foreach ($records as $record) {
-                $lockedEstimates[$record->farm_id][$record->product_specification_id] = true;
+                $confirmedActuals[$record->farm_id][$record->product_specification_id] = true;
             }
         }
         $book = new Spreadsheet;
@@ -48,16 +49,21 @@ final class WeeklyProductionWorkbook
             foreach ($catalog['products'] as $index => $product) {
                 $sheet->setCellValueExplicit([$index + 2, 1], $product['label'], DataType::TYPE_STRING);
             }
+            $availableCells = 0;
             foreach ($catalog['farms'] as $index => $farm) {
                 $sheet->setCellValueExplicit([1, $index + 2], $farm['label'], DataType::TYPE_STRING);
                 if ($sample) {
                     foreach ($catalog['products'] as $column => $product) {
-                        if (isset($lockedEstimates[$farm['id']][$product['id']])) {
+                        if (isset($confirmedActuals[$farm['id']][$product['id']])) {
                             continue;
                         }
+                        $availableCells++;
                         $sheet->setCellValue([$column + 2, $index + 2], random_int(0, 500));
                     }
                 }
+            }
+            if ($sample && $availableCells === 0) {
+                throw ValidationException::withMessages(['sample' => "Every farm and product already has confirmed actual production for {$week}. Choose another week to download a sample workbook."]);
             }
             $lastColumn = Coordinate::stringFromColumnIndex(count($catalog['products']) + 1);
             $lastRow = count($catalog['farms']) + 1;

@@ -6,7 +6,7 @@ import InputError from '@/components/input-error';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
-import { confirm, download, preview, show } from '@/routes/production/workbook';
+import { confirm, download, preview, show } from '@/routes/production/upload';
 
 type Change = {
     id: number;
@@ -26,21 +26,25 @@ export default function WeeklyProductionImport({
     organizationId,
     kind,
     weeks,
+    selectedWeek,
     canDownloadSample,
+    downloadError,
     draft,
 }: {
     organizationId: number;
     kind: 'actual' | 'estimate';
     weeks: string[];
+    selectedWeek: string | null;
     canDownloadSample: boolean;
+    downloadError: string | null;
     draft: Draft | null;
 }) {
     const estimate = kind === 'estimate';
     const title = estimate
         ? 'Weekly Estimate Production Import'
         : 'Weekly Actual Production Import';
-    const options = { query: { kind } };
-    const [week, setWeek] = useState(draft?.week ?? weeks[0]);
+    const routeParameters = { organizationId, kind };
+    const [week, setWeek] = useState(draft?.week ?? selectedWeek ?? weeks[0]);
 
     return (
         <main className="max-w-5xl space-y-6 p-4 sm:p-6">
@@ -76,10 +80,10 @@ export default function WeeklyProductionImport({
                         )}
                     </DirectoryTable>
                     <Form
-                        {...confirm.form(
-                            [organizationId, draft.token],
-                            options,
-                        )}
+                        {...confirm.form({
+                            ...routeParameters,
+                            token: draft.token,
+                        })}
                     >
                         {({ errors, processing }) => (
                             <div className="grid gap-3">
@@ -98,9 +102,7 @@ export default function WeeklyProductionImport({
                                             : 'Confirm quantities'}
                                     </Button>
                                     <Button asChild variant="outline">
-                                        <Link
-                                            href={show(organizationId, options)}
-                                        >
+                                        <Link href={show(routeParameters)}>
                                             Upload another workbook
                                         </Link>
                                     </Button>
@@ -111,7 +113,7 @@ export default function WeeklyProductionImport({
                 </section>
             ) : (
                 <Form
-                    {...preview.form(organizationId, options)}
+                    {...preview.form(routeParameters)}
                     className="grid max-w-2xl gap-5 rounded-xl border bg-card p-4 sm:p-6"
                 >
                     {({ errors, processing }) => (
@@ -155,10 +157,10 @@ export default function WeeklyProductionImport({
                             <div className="flex flex-wrap gap-2">
                                 <Button asChild variant="outline">
                                     <a
-                                        href={download.url(organizationId, {
+                                        href={download.url(routeParameters, {
                                             query: canDownloadSample
-                                                ? { week, kind, sample: 1 }
-                                                : { week, kind },
+                                                ? { week, sample: 1 }
+                                                : { week },
                                         })}
                                     >
                                         {canDownloadSample
@@ -167,6 +169,14 @@ export default function WeeklyProductionImport({
                                     </a>
                                 </Button>
                             </div>
+                            {downloadError && (
+                                <p
+                                    role="alert"
+                                    className="text-sm text-destructive"
+                                >
+                                    {downloadError}
+                                </p>
+                            )}
                             <p className="text-sm text-muted-foreground">
                                 {canDownloadSample
                                     ? 'The locked sample workbook is filled with fictional quantities and ready to upload.'
@@ -174,8 +184,9 @@ export default function WeeklyProductionImport({
                             </p>
                             {estimate && (
                                 <p className="text-sm text-muted-foreground">
-                                    An estimate is locked once its matching
-                                    actual is confirmed.
+                                    You can revise this week’s estimates after
+                                    actuals are confirmed. Once the week ends,
+                                    estimates with confirmed actuals are locked.
                                 </p>
                             )}
                             <div className="grid gap-2 border-t pt-4">

@@ -2,6 +2,7 @@
 
 namespace Modules\Production\Actions;
 
+use App\Actions\WeeklyWorkbookWindow;
 use App\Models\Organization;
 use Illuminate\Database\Query\Builder;
 use Illuminate\Support\Facades\DB;
@@ -30,14 +31,15 @@ final class SaveWeeklyProduction
             $current[$record->product_specification_id][$record->grade] = $record;
         }
         $changes = [];
+        $protectConfirmedEstimates = $kind === ProductionQuantity::Estimate && ! WeeklyWorkbookWindow::isCurrentWeek($year, $week);
         foreach ($items as $item) {
             $record = $current[$item->id][$item->grade] ?? null;
             $value = $record->{$kind->column()} ?? null;
             $before = $value === null ? null : (string) $value;
             $after = $quantities[$item->id];
             if ($before !== $after) {
-                if ($kind === ProductionQuantity::Estimate && ($record->produced_boxes ?? null) !== null) {
-                    throw ValidationException::withMessages(['entries' => "The estimate for {$farm->name}, {$item->brand} (grade {$item->grade}) is locked because actual production has been confirmed."]);
+                if ($protectConfirmedEstimates && ($record->produced_boxes ?? null) !== null) {
+                    throw ValidationException::withMessages(['entries' => "The estimate for {$farm->name}, {$item->brand} (grade {$item->grade}) can only be changed during its reporting week once actual production has been confirmed."]);
                 }
                 $changes[] = ['id' => $item->id, 'specification' => sprintf('%s · %s %d · %s kg', $item->brand, $item->pack_type, $item->packs_per_box, (float) $item->nominal_box_weight_kg), 'grade' => $item->grade, 'before' => $before, 'after' => $after];
             }

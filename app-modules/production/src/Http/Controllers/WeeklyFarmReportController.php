@@ -4,6 +4,7 @@ namespace Modules\Production\Http\Controllers;
 
 use App\Actions\ReportingCalendar;
 use App\Actions\VerifySensitiveActionCode;
+use App\Actions\WeeklyWorkbookWindow;
 use App\Models\HelpArticleVersion;
 use App\Models\OperationalSite;
 use App\Models\Organization;
@@ -15,6 +16,8 @@ use Illuminate\Support\Facades\Gate;
 use Illuminate\Validation\ValidationException;
 use Inertia\Inertia;
 use Inertia\Response;
+use Modules\Production\Actions\ProductionQuantity;
+use Modules\Production\Actions\SaveWeeklyProduction;
 use Modules\Production\Actions\WeeklyProductionQuery;
 use Symfony\Component\HttpFoundation\StreamedResponse;
 
@@ -41,7 +44,7 @@ class WeeklyFarmReportController
         if ($week > $calendar->weekCount) {
             throw ValidationException::withMessages(['week' => "Year {$year} has {$calendar->weekCount} weeks."]);
         }
-        $farm = $org->operationalSites()->withTrashed()->whereRelation('type', 'name', 'Farm')->findOrFail($request->integer('farm_id'), ['id', 'code', 'name']);
+        $farm = $org->operationalSites()->withTrashed()->whereRelation('type', 'name', 'Farm')->findOrFail($request->integer('farm_id'), ['id', 'code', 'name', OperationalSite::DELETED_AT]);
         $range = $calendar->week($week);
 
         return ['farm' => $farm, 'year' => $year, 'week' => $week, 'start' => $range->start->format('Y-m-d'), 'end' => $range->lastDay()->format('Y-m-d')];
@@ -52,7 +55,7 @@ class WeeklyFarmReportController
     {
         return WeeklyProductionQuery::forYear($org, $year)->where('r.iso_week', $week)->where('r.farm_id', $farmId)
             ->orderBy('s.brand')->orderBy('r.grade')
-            ->select('s.brand', 's.id', 'r.grade')->selectRaw("s.pack_type || ' ' || s.packs_per_box || ' / ' || cast(s.nominal_box_weight_kg as text) || ' kg' as pack")->selectRaw('cast(r.produced_boxes as text) as boxes, cast(sum(r.produced_boxes) over () as text) as total')
+            ->select('s.brand', 's.id', 'r.grade')->selectRaw('s.enabled and s.grade = r.grade as editable')->selectRaw("s.pack_type || ' ' || s.packs_per_box || ' / ' || cast(s.nominal_box_weight_kg as text) || ' kg' as pack")->selectRaw('cast(r.produced_boxes as text) as boxes, cast(sum(r.produced_boxes) over () as text) as total')
             ->selectRaw('cast(r.estimated_boxes as text) as estimate, cast(sum(r.estimated_boxes) over () as text) as estimated_total')
             ->selectRaw('cast(r.produced_boxes - r.estimated_boxes as text) as variance, cast(sum(r.produced_boxes) over () - sum(r.estimated_boxes) over () as text) as total_variance')
             ->selectRaw('sum('.self::INCOMPLETE.') over () as incomplete')->get();
@@ -61,25 +64,35 @@ class WeeklyFarmReportController
     public function show(Request $request, int $organizationId): Response
     {
         $org = $this->organization($request, $organizationId);
-        $request->validate([
+        $selection = $request->validate([
             'year' => ['nullable', 'integer', 'between:1,9999'],
             'week' => ['nullable', 'integer', 'between:1,53'],
             'period' => ['nullable', 'integer', 'between:1,13'],
             'quarter' => ['nullable', 'integer', 'between:1,4'],
             'farm_id' => ['nullable', 'integer', 'min:1'],
         ]);
-        $year = $request->integer('year') ?: (int) now()->format('o');
+        $today = now(WeeklyWorkbookWindow::TIMEZONE);
+        $year = $request->integer('year') ?: (int) $today->format('o');
         $week = $request->integer('week') ?: null;
         $period = $request->integer('period') ?: null;
         $quarter = $request->integer('quarter') ?: null;
         $farmId = $request->integer('farm_id') ?: null;
         $calendar = new ReportingCalendar($year);
+        if ($selection === []) {
+            $week = (int) $today->format('W');
+        }
         if ($week !== null && $week > $calendar->weekCount) {
             throw ValidationException::withMessages(['week' => "Year {$year} has {$calendar->weekCount} weeks."]);
         }
+        if ($week !== null) {
+            $period ??= $calendar->periodForWeek($week);
+        }
+        if ($period !== null) {
+            $quarter ??= $calendar->quarterForPeriod($period);
+        }
 
         $farms = $org->operationalSites()->withTrashed()->whereRelation('type', 'name', 'Farm')
-            ->orderBy('name')->orderBy('id')->get(['id', 'name', 'code']);
+            ->orderBy('name')->orderBy('id')->get(['id', 'name', 'code', OperationalSite::DELETED_AT]);
         $farm = $farmId === null ? null : $farms->find($farmId);
         if ($farmId !== null && $farm === null) {
             abort_unless($request->routeIs('production.history'), 404);
@@ -99,11 +112,14 @@ class WeeklyFarmReportController
         $report = null;
         $summary = null;
         $weekMatchesFilters = $week !== null
-            && ($period === null || $calendar->periodForWeek($week) === $period)
-            && ($quarter === null || $calendar->quarterForPeriod($calendar->periodForWeek($week)) === $quarter);
+            && $calendar->periodForWeek($week) === $period
+            && $calendar->quarterForPeriod($period) === $quarter;
         if ($farm !== null && $week !== null && $weekMatchesFilters) {
             $range = $calendar->week($week);
             $rows = $this->rows($org, $year, $week, $farm->id);
+            foreach ($rows as $row) {
+                $row->editable = (bool) $row->editable;
+            }
             $total = $rows->first()->total ?? null;
             $estimatedTotal = $rows->first()->estimated_total ?? null;
             $incomplete = $rows->first()->incomplete ?? 0;
@@ -129,10 +145,73 @@ class WeeklyFarmReportController
             'organization' => $org->only('id', 'name'), 'farms' => $farms, 'report' => $report, 'summary' => $summary,
             'totalBoxes' => $total, 'estimatedTotal' => $estimatedTotal, 'incomplete' => (int) $incomplete,
             'filters' => ['year' => $year, 'week' => $week, 'period' => $period, 'quarter' => $quarter, 'farm_id' => $farmId],
+            'weekCount' => $calendar->weekCount,
             'hasReportGuide' => HelpArticleVersion::published(HelpArticleVersion::PRODUCTION_REPORT_GUIDE, 'staff')->exists(),
             'canExport' => Gate::allows('exportWeeklyProduction', $org),
+            'canEditQuantities' => $report !== null && ! $report['farm']->trashed()
+                && WeeklyWorkbookWindow::isCurrentWeek($report['year'], $report['week']) && Gate::allows('enterWeeklyProduction', $org),
             'requiresCode' => $request->user()->hasEnabledTwoFactorAuthentication(), 'csrfToken' => $request->session()->token(),
         ]);
+    }
+
+    public function updateQuantity(Request $request, int $organizationId, SaveWeeklyProduction $production): RedirectResponse
+    {
+        $org = $this->organization($request, $organizationId);
+        Gate::authorize('enterWeeklyProduction', $org);
+        ['farm' => $farm, 'year' => $year, 'week' => $week] = $this->selection($request, $org);
+        $quantityRules = ['nullable', 'regex:/^\d{1,15}$/D'];
+        $input = $request->validate([
+            'product_id' => ['required', 'integer', 'min:1'],
+            'grade' => ['required', 'string', 'max:20'],
+            'actual' => $quantityRules,
+            'estimate' => $quantityRules,
+            'before_actual' => ['present', 'nullable', 'regex:/^\d{1,19}$/D'],
+            'before_estimate' => ['present', 'nullable', 'regex:/^\d{1,19}$/D'],
+        ]);
+        $productId = (int) $input['product_id'];
+        abort_if($farm->trashed(), 404);
+        if (! WeeklyWorkbookWindow::isCurrentWeek($year, $week)) {
+            throw ValidationException::withMessages(['entries' => 'Only quantities for the current reporting week can be edited here.']);
+        }
+
+        DB::transaction(function () use ($request, $production, $org, $farm, $year, $week, $productId, $input): void {
+            abort_unless(WeeklyProductionQuery::forYear($org, $year)->where('r.iso_week', $week)->where('r.farm_id', $farm->id)
+                ->where('s.id', $productId)->where('s.organization_id', $org->id)->where('s.enabled', true)
+                ->where('r.grade', $input['grade'])->whereColumn('r.grade', 's.grade')->exists(), 404);
+
+            $updated = false;
+            foreach ([ProductionQuantity::Estimate, ProductionQuantity::Actual] as $kind) {
+                $quantity = $input[$kind->value] ?? null;
+                if ($quantity === null) {
+                    continue;
+                }
+                $changes = $production->preview($org, $farm->id, $year, $week, [$productId => (string) (int) $quantity], $kind);
+                if (! WeeklyWorkbookWindow::isCurrentWeek($year, $week)) {
+                    throw ValidationException::withMessages(['entries' => 'Only quantities for the current reporting week can be edited here.']);
+                }
+                if ($changes === []) {
+                    continue;
+                }
+                $before = $input['before_'.$kind->value];
+                if ($changes[0]['grade'] !== $input['grade'] || $changes[0]['before'] !== ($before === null ? null : (string) $before)) {
+                    throw ValidationException::withMessages(['entries' => 'The saved quantity or product changed. Review the latest saved values before trying again.']);
+                }
+                $saved = (int) $changes[0]['before'];
+                $difference = abs((int) $changes[0]['after'] - $saved);
+                $limit = max(100, intdiv($saved, 2));
+                if ($difference > $limit) {
+                    $label = $kind === ProductionQuantity::Estimate ? 'Estimated boxes' : 'Actual boxes';
+                    throw ValidationException::withMessages([$kind->value => "{$label} can change by up to {$limit} boxes from the saved value. You entered a change of {$difference} boxes."]);
+                }
+                $production->confirm($org, $request->user()->id, $farm->id, $year, $week, $changes, $kind);
+                $updated = true;
+            }
+            if (! $updated) {
+                throw ValidationException::withMessages(['entries' => 'Enter a new actual or estimated quantity.']);
+            }
+        }, attempts: 3);
+
+        return to_route('production.report.show', ['organizationId' => $organizationId, 'farm_id' => $farm->id, 'year' => $year, 'week' => $week]);
     }
 
     public function download(Request $request, int $organizationId, VerifySensitiveActionCode $verification): RedirectResponse|StreamedResponse

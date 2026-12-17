@@ -1,4 +1,5 @@
-import { Form, Head, Link, usePage } from '@inertiajs/react';
+import { Form, Head, Link, router, usePage } from '@inertiajs/react';
+import { useState } from 'react';
 import { SearchableSelect } from '@/components/ui/searchable-select';
 import Heading from '@/components/heading';
 import InputError from '@/components/input-error';
@@ -7,10 +8,21 @@ import DirectoryTable, {
 } from '@/components/directory-table';
 import type { DirectoryPage } from '@/components/directory-table';
 import { Button } from '@/components/ui/button';
+import {
+    Dialog,
+    DialogClose,
+    DialogContent,
+    DialogDescription,
+    DialogFooter,
+    DialogHeader,
+    DialogTitle,
+    DialogTrigger,
+} from '@/components/ui/dialog';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { productionReport } from '@/routes/help';
 import { show, download } from '@/routes/production/report';
+import { update } from '@/routes/production/report/quantity';
 import type { CodedRecord } from '@/types';
 
 type Report = {
@@ -26,6 +38,7 @@ type Report = {
         grade: string;
         boxes: string | null;
         estimate: string | null;
+        editable: boolean;
     }[];
 };
 type Quantity = number | string | null;
@@ -53,14 +66,151 @@ type Props = {
         quarter: number | null;
         farm_id: number | null;
     };
+    weekCount: number;
     hasReportGuide: boolean;
     canExport: boolean;
+    canEditQuantities: boolean;
     requiresCode: boolean;
     csrfToken: string;
 };
 function boxes(value: Quantity) {
     return value === null ? 'Unreported' : BigInt(value).toLocaleString();
 }
+function QuantityEditor({
+    organizationId,
+    report,
+    row,
+}: {
+    organizationId: number;
+    report: Report;
+    row: Report['rows'][number];
+}) {
+    const [open, setOpen] = useState(false);
+
+    return (
+        <Dialog open={open} onOpenChange={setOpen}>
+            <DialogTrigger asChild>
+                <Button
+                    type="button"
+                    size="sm"
+                    variant="outline"
+                    aria-label={`Edit quantity for ${row.brand}, ${row.pack}, grade ${row.grade}`}
+                >
+                    Edit quantity
+                </Button>
+            </DialogTrigger>
+            <DialogContent>
+                <DialogHeader>
+                    <DialogTitle>Edit quantity</DialogTitle>
+                    <DialogDescription>
+                        {report.farm.name} · {row.brand} · {row.pack} · Grade{' '}
+                        {row.grade}
+                    </DialogDescription>
+                </DialogHeader>
+                <Form
+                    {...update.form(organizationId)}
+                    options={{ preserveScroll: true }}
+                    onSuccess={() => setOpen(false)}
+                    className="grid gap-4"
+                >
+                    {({ errors, processing }) => (
+                        <>
+                            <input
+                                type="hidden"
+                                name="farm_id"
+                                value={report.farm.id}
+                            />
+                            <input
+                                type="hidden"
+                                name="year"
+                                value={report.year}
+                            />
+                            <input
+                                type="hidden"
+                                name="week"
+                                value={report.week}
+                            />
+                            <input
+                                type="hidden"
+                                name="product_id"
+                                value={row.id}
+                            />
+                            <input
+                                type="hidden"
+                                name="grade"
+                                value={row.grade}
+                            />
+                            <input
+                                type="hidden"
+                                name="before_estimate"
+                                value={row.estimate ?? ''}
+                            />
+                            <input
+                                type="hidden"
+                                name="before_actual"
+                                value={row.boxes ?? ''}
+                            />
+                            <p className="text-sm text-muted-foreground">
+                                Leave a field blank to keep its saved value.
+                                Enter 0 to record zero boxes.
+                            </p>
+                            {(
+                                [
+                                    [
+                                        'estimate',
+                                        'Estimated boxes',
+                                        row.estimate,
+                                    ],
+                                    ['actual', 'Actual boxes', row.boxes],
+                                ] as const
+                            ).map(([field, label, saved]) => (
+                                <div key={field} className="grid gap-1.5">
+                                    <Label htmlFor={`edit-${field}`}>
+                                        {label}
+                                    </Label>
+                                    <p
+                                        id={`saved-${field}`}
+                                        className="text-sm text-muted-foreground"
+                                    >
+                                        Saved value: {boxes(saved)}
+                                    </p>
+                                    <Input
+                                        id={`edit-${field}`}
+                                        name={field}
+                                        defaultValue={saved ?? ''}
+                                        inputMode="numeric"
+                                        pattern="[0-9]{1,15}"
+                                        maxLength={15}
+                                        aria-describedby={`saved-${field}`}
+                                        disabled={processing}
+                                    />
+                                </div>
+                            ))}
+                            {Object.entries(errors).map(([field, message]) => (
+                                <InputError key={field} message={message} />
+                            ))}
+                            <DialogFooter>
+                                <DialogClose asChild>
+                                    <Button
+                                        type="button"
+                                        variant="outline"
+                                        disabled={processing}
+                                    >
+                                        Cancel
+                                    </Button>
+                                </DialogClose>
+                                <Button type="submit" disabled={processing}>
+                                    {processing ? 'Saving…' : 'Save quantities'}
+                                </Button>
+                            </DialogFooter>
+                        </>
+                    )}
+                </Form>
+            </DialogContent>
+        </Dialog>
+    );
+}
+
 function comparison(actual: Quantity, estimate: Quantity, incomplete = false) {
     if (incomplete || actual === null || estimate === null) {
         return { variance: '—', attainment: 'Incomplete' };
@@ -104,14 +254,52 @@ export default function WeeklyFarmReport({
     estimatedTotal,
     incomplete,
     filters,
+    weekCount,
     hasReportGuide,
     canExport,
+    canEditQuantities,
     requiresCode,
     csrfToken,
 }: Props) {
     const { errors } = usePage().props;
     const totals = comparison(totalBoxes, estimatedTotal, incomplete > 0);
     const selectClass = 'rounded-md border bg-background px-2 py-1.5';
+
+    function updateFilters(changes: Partial<Props['filters']>) {
+        router.visit(
+            show(organization.id, { query: { ...filters, ...changes } }),
+            {
+                preserveScroll: true,
+            },
+        );
+    }
+
+    function changeYear(year: number) {
+        if (year !== filters.year) {
+            updateFilters({ year, quarter: null, period: null, week: null });
+        }
+    }
+
+    function changeCalendar(
+        field: (typeof calendarFilters)[number]['field'],
+        value: number | null,
+    ) {
+        if (field === 'quarter') {
+            updateFilters({ quarter: value, period: null, week: null });
+        } else if (field === 'period') {
+            updateFilters({
+                period: value,
+                week: null,
+                quarter: value === null ? filters.quarter : null,
+            });
+        } else {
+            updateFilters(
+                value === null
+                    ? { week: null }
+                    : { week: value, period: null, quarter: null },
+            );
+        }
+    }
 
     return (
         <main className="mx-auto max-w-7xl space-y-6 p-4 sm:p-6">
@@ -196,74 +384,92 @@ export default function WeeklyFarmReport({
                     How to report production for one farm
                 </Link>
             )}
-            <Form
-                key={JSON.stringify([organization.id, filters])}
-                {...show.form(organization.id)}
+            <div
                 className="flex flex-wrap items-end gap-3 rounded-xl border bg-card p-4"
+                role="group"
+                aria-label="Production report filters"
             >
-                {({ errors, processing }) => (
-                    <>
-                        <div className="grid gap-1">
-                            <Label htmlFor="year">Year</Label>
-                            <Input
-                                id="year"
-                                name="year"
-                                type="number"
-                                min="1"
-                                max="9999"
-                                defaultValue={filters.year}
-                                required
-                                className="w-24"
-                            />
-                            <InputError message={errors.year} />
-                        </div>
-                        {calendarFilters.map(({ field, label, limit }) => (
-                            <div key={field} className="grid gap-1">
-                                <Label htmlFor={field}>{label}</Label>
-                                <select
-                                    className={selectClass}
-                                    id={field}
-                                    name={field}
-                                    defaultValue={filters[field] ?? ''}
-                                >
-                                    <option value="">All</option>
-                                    {Array.from({ length: limit }, (_, i) => (
-                                        <option key={i + 1} value={i + 1}>
-                                            {i + 1}
-                                        </option>
-                                    ))}
-                                </select>
-                                <InputError message={errors[field]} />
-                            </div>
-                        ))}
-                        <div className="grid gap-1">
-                            <Label htmlFor="farm_id">Farm</Label>
-                            <SearchableSelect
-                                key={filters.farm_id ?? ''}
-                                id="farm_id"
-                                name="farm_id"
-                                defaultValue={filters.farm_id ?? ''}
-                                placeholder="All farms"
-                                options={[
-                                    { value: '', label: 'All farms' },
-                                    ...farms.map((record) => ({
-                                        value: record.id,
-                                        label: `${record.code} · ${record.name}`,
-                                    })),
-                                ]}
-                            />
-                            <InputError message={errors.farm_id} />
-                        </div>
-                        <Button disabled={processing}>Apply filters</Button>
-                        <Link
-                            href={show(organization.id)}
-                            className="underline"
+                <div className="grid gap-1">
+                    <Label htmlFor="year">Year</Label>
+                    <Input
+                        id="year"
+                        name="year"
+                        type="number"
+                        min="1"
+                        max="9999"
+                        defaultValue={filters.year}
+                        required
+                        onBlur={({ currentTarget }) => {
+                            if (currentTarget.validity.valid) {
+                                changeYear(currentTarget.valueAsNumber);
+                            }
+                        }}
+                        onKeyDown={(event) => {
+                            if (event.key === 'Enter') {
+                                event.preventDefault();
+                                event.currentTarget.blur();
+                            }
+                        }}
+                        className="w-24"
+                    />
+                    <InputError message={errors.year} />
+                </div>
+                {calendarFilters.map(({ field, label, limit }) => (
+                    <div key={field} className="grid gap-1">
+                        <Label htmlFor={field}>{label}</Label>
+                        <select
+                            className={selectClass}
+                            id={field}
+                            name={field}
+                            value={filters[field] ?? ''}
+                            onChange={(event) =>
+                                changeCalendar(
+                                    field,
+                                    Number(event.target.value) || null,
+                                )
+                            }
                         >
-                            Reset
-                        </Link>
-                    </>
-                )}
-            </Form>
+                            <option value="">All</option>
+                            {Array.from(
+                                {
+                                    length:
+                                        field === 'week' ? weekCount : limit,
+                                },
+                                (_, i) => (
+                                    <option key={i + 1} value={i + 1}>
+                                        {i + 1}
+                                    </option>
+                                ),
+                            )}
+                        </select>
+                        <InputError message={errors[field]} />
+                    </div>
+                ))}
+                <div className="grid gap-1">
+                    <Label htmlFor="farm_id">Farm</Label>
+                    <SearchableSelect
+                        key={filters.farm_id ?? ''}
+                        id="farm_id"
+                        name="farm_id"
+                        value={filters.farm_id ?? ''}
+                        onValueChange={(value) =>
+                            updateFilters({ farm_id: Number(value) || null })
+                        }
+                        placeholder="All farms"
+                        options={[
+                            { value: '', label: 'All farms' },
+                            ...farms.map((record) => ({
+                                value: record.id,
+                                label: `${record.code} · ${record.name}`,
+                            })),
+                        ]}
+                    />
+                    <InputError message={errors.farm_id} />
+                </div>
+                <Link href={show(organization.id)} className="underline">
+                    Reset
+                </Link>
+            </div>
             <dl className="grid gap-4 rounded-xl border bg-card p-4 sm:grid-cols-4">
                 {[
                     ['Estimated boxes', boxes(estimatedTotal)],
@@ -357,7 +563,13 @@ export default function WeeklyFarmReport({
                     />
                     <DirectoryTable
                         label="Weekly farm production"
-                        columns={['Brand', 'Pack', 'Grade', ...quantityHeaders]}
+                        columns={[
+                            'Brand',
+                            'Pack',
+                            'Grade',
+                            ...quantityHeaders,
+                            ...(canEditQuantities ? ['Actions'] : []),
+                        ]}
                         empty={
                             report.rows.length
                                 ? undefined
@@ -383,6 +595,19 @@ export default function WeeklyFarmReport({
                                     <td className="tabular-nums">
                                         {result.attainment}
                                     </td>
+                                    {canEditQuantities && (
+                                        <td>
+                                            {row.editable && (
+                                                <QuantityEditor
+                                                    organizationId={
+                                                        organization.id
+                                                    }
+                                                    report={report}
+                                                    row={row}
+                                                />
+                                            )}
+                                        </td>
+                                    )}
                                 </tr>
                             );
                         })}

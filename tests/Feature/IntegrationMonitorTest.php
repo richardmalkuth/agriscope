@@ -23,7 +23,7 @@ beforeEach(function () {
 
 test('the monitor records workbook rejections and keeps another uploader’s errors private', function () {
     $week = now('Asia/Manila')->format('o-\WW');
-    $this->post(route('production.workbook.preview', $this->organization), [
+    $this->post(route('production.upload.preview', [$this->organization, 'actual']), [
         'week' => $week, 'workbook' => UploadedFile::fake()->createWithContent('invalid-production.xls', 'invalid'),
     ])->assertSessionHasErrors('workbook');
     $this->actingAs($this->manager)->postJson(route('inspection-upload.preview', $this->organization), [

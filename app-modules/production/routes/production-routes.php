@@ -20,10 +20,12 @@ Route::middleware(['web', 'auth', 'verified'])->prefix('organizations/{organizat
     ->where(['organizationId' => '[0-9]+'])->controller(WeeklyFarmReportController::class)->name('production.report.')->group(function () {
         Route::get('/', 'show')->name('show');
         Route::post('download', 'download')->middleware('throttle:6,1')->name('download');
+        Route::patch('quantity', 'updateQuantity')->name('quantity.update');
     });
 
-Route::middleware(['web', 'auth', 'verified'])->prefix('organizations/{organizationId}/production/workbook')
-    ->whereNumber('organizationId')->name('production.workbook.')->controller(WeeklyProductionImportController::class)->group(function () {
+Route::middleware(['web', 'auth', 'verified'])->prefix('organizations/{organizationId}/production/{kind}/upload')
+    ->where(['organizationId' => '[0-9]+', 'kind' => 'actual|estimate'])
+    ->name('production.upload.')->controller(WeeklyProductionImportController::class)->group(function () {
         Route::get('/', 'show')->name('show');
         Route::get('/download', 'download')->middleware('throttle:12,1')->name('download');
         Route::post('/preview', 'preview')->middleware('throttle:12,1')->name('preview');

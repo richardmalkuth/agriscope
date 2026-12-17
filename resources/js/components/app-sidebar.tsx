@@ -48,7 +48,7 @@ import {
 } from '@/routes/inspection-upload';
 import { index as issues } from '@/routes/issues';
 import { index as tasks } from '@/routes/issues/tasks';
-import { show as productionWorkbook } from '@/routes/production/workbook';
+import { show as productionUpload } from '@/routes/production/upload';
 import { show as productionReport } from '@/routes/production/report';
 import { index as feedback } from '@/routes/staff-feedback';
 import { index as inspectionPublications } from '@/routes/inspection-publications';
@@ -100,13 +100,11 @@ export function AppSidebar() {
                 items.unshift(
                     {
                         title: 'Weekly Actual Production Import',
-                        href: productionWorkbook(activeId),
+                        href: productionUpload([activeId, 'actual']),
                     },
                     {
                         title: 'Weekly Estimate Production Import',
-                        href: productionWorkbook(activeId, {
-                            query: { kind: 'estimate' },
-                        }),
+                        href: productionUpload([activeId, 'estimate']),
                     },
                 );
             }

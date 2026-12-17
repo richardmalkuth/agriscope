@@ -21,6 +21,89 @@ beforeEach(function () {
     $this->actingAs($this->user)->put(route('organizations.activate', $this->org))->assertRedirect();
 });
 
+test('farm production opens on the current Manila reporting week and can show a wider period', function () {
+    $this->travelTo(new DateTimeImmutable('2027-01-01 02:00 Asia/Manila'));
+    $record = [
+        'organization_id' => $this->org->id, 'farm_id' => $this->farm->id,
+        'commodity_id' => DB::table('commodities')->where('code', 'banana')->soleValue('id'),
+        'iso_year' => 2026, 'product_specification_id' => $this->items[0]->id, 'grade' => 'A',
+    ];
+    DB::table('weekly_production_records')->insert([
+        $record + ['iso_week' => 53, 'produced_boxes' => 20],
+        $record + ['iso_week' => 52, 'produced_boxes' => 30],
+    ]);
+
+    $this->get(route('production.report.show', $this->org))->assertInertia(fn (AssertableInertia $page) => $page
+        ->where('filters.year', 2026)->where('filters.week', 53)->where('filters.period', 13)
+        ->where('filters.quarter', 4)->where('totalBoxes', '20'));
+    $this->get(route('production.report.show', [$this->org, 'year' => 2026, 'period' => 13]))
+        ->assertInertia(fn (AssertableInertia $page) => $page
+            ->where('filters.week', null)->where('filters.quarter', 4)->where('totalBoxes', '50'));
+});
+
+test('an encoder can revise both current week quantities from the report and each change is audited', function () {
+    $this->travelTo(new DateTimeImmutable('2027-01-01 02:00 Asia/Manila'));
+    $this->org->forceFill(['demo_key' => Organization::PUBLIC_DEMO])->save();
+    setPermissionsTeamId($this->org->id);
+    $this->user->syncRoles(['Encoder']);
+    $item = $this->items[0];
+    $record = ['organization_id' => $this->org->id, 'farm_id' => $this->farm->id, 'iso_year' => 2026, 'iso_week' => 53,
+        'commodity_id' => DB::table('commodities')->where('code', 'banana')->soleValue('id'),
+        'product_specification_id' => $item->id, 'grade' => $item->grade];
+    DB::table('weekly_production_records')->insert($record + ['estimated_boxes' => 100, 'produced_boxes' => 90]);
+    $url = route('production.report.quantity.update', $this->org);
+    $edit = $this->selection + ['product_id' => $item->id, 'grade' => $item->grade, 'before_estimate' => '100', 'before_actual' => '90'];
+
+    $this->get($this->report)->assertInertia(fn (AssertableInertia $page) => $page
+        ->where('canEditQuantities', true)->where('report.rows.0.editable', true));
+    $this->patch($url, array_replace($edit, ['before_actual' => '89', 'estimate' => '80', 'actual' => '0']))->assertSessionHasErrors('entries');
+    $this->assertDatabaseHas('weekly_production_records', $record + ['estimated_boxes' => 100, 'produced_boxes' => 90]);
+    $this->assertDatabaseMissing('audit_events', ['action' => 'production.estimate_confirmed']);
+
+    $this->patch($url, $edit + ['estimate' => '80', 'actual' => '0'])->assertSessionHasNoErrors()->assertRedirect($this->report);
+    $this->get($this->report)->assertInertia(fn (AssertableInertia $page) => $page->where('estimatedTotal', '80')->where('totalBoxes', '0'));
+    $this->assertDatabaseHas('audit_events', ['action' => 'production.estimate_confirmed', 'user_id' => $this->user->id]);
+    $this->assertDatabaseHas('audit_events', ['action' => 'production.week_confirmed', 'user_id' => $this->user->id]);
+    $this->patch($url, array_replace($edit, ['before_estimate' => '80', 'before_actual' => '0', 'estimate' => '85']))->assertSessionHasNoErrors();
+    $this->assertDatabaseHas('weekly_production_records', $record + ['estimated_boxes' => 85, 'produced_boxes' => 0]);
+
+    $largeEdit = array_replace($edit, ['before_estimate' => '85', 'before_actual' => '0', 'actual' => '101']);
+    $this->patch($url, $largeEdit + ['estimate' => '95'])->assertSessionHasErrors([
+        'actual' => 'Actual boxes can change by up to 100 boxes from the saved value. You entered a change of 101 boxes.',
+    ]);
+    $this->assertDatabaseHas('weekly_production_records', $record + ['estimated_boxes' => 85, 'produced_boxes' => 0]);
+    $this->patch($url, array_replace($largeEdit, ['actual' => '100']))->assertSessionHasNoErrors();
+    $this->assertDatabaseHas('weekly_production_records', $record + ['estimated_boxes' => 85, 'produced_boxes' => 100]);
+
+    $this->farm->delete();
+    $this->get($this->report)->assertInertia(fn (AssertableInertia $page) => $page
+        ->where('canEditQuantities', false)->where('estimatedTotal', '85'));
+    $this->patch($url, $edit + ['actual' => '50'])->assertNotFound();
+    $this->farm->restore();
+
+    $this->travelTo(new DateTimeImmutable('2027-01-04 00:00 Asia/Manila'));
+    $this->get($this->report)->assertInertia(fn (AssertableInertia $page) => $page->where('canEditQuantities', false));
+    $this->patch($url, $edit + ['actual' => '50'])->assertSessionHasErrors('entries');
+});
+
+test('report quantity edits enforce active organization and production entry permission', function () {
+    $this->travelTo(new DateTimeImmutable('2027-01-01 02:00 Asia/Manila'));
+    $foreign = Organization::factory()->create();
+    $foreignFarm = OperationalSite::factory()->for($foreign)->create();
+    $url = route('production.report.quantity.update', $this->org);
+    $edit = $this->selection + ['product_id' => $this->items[0]->id, 'grade' => 'A', 'before_estimate' => null, 'before_actual' => null, 'actual' => '25'];
+
+    $this->patch(route('production.report.quantity.update', $foreign), $edit)->assertNotFound();
+    $this->patch($url, array_replace($edit, ['farm_id' => $foreignFarm->id]))->assertNotFound();
+    $viewer = User::factory()->create();
+    $viewer->organizations()->attach($this->org);
+    setPermissionsTeamId($this->org->id);
+    $viewer->givePermissionTo('production.view');
+    $this->actingAs($viewer)->put(route('organizations.activate', $this->org))->assertRedirect();
+    $this->patch($url, $edit)->assertForbidden();
+    $this->assertDatabaseCount('weekly_production_records', 0);
+});
+
 test('weekly farm report screen and immediate CSV match history after a confirmed correction', function () {
     $record = ['organization_id' => $this->org->id, 'farm_id' => $this->farm->id, 'iso_year' => 2026, 'iso_week' => 53, 'commodity_id' => DB::table('commodities')->where('code', 'banana')->soleValue('id')];
     foreach ($this->items as $i => $item) {

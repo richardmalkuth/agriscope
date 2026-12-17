@@ -12,7 +12,6 @@ use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Gate;
 use Illuminate\Support\Str;
-use Illuminate\Validation\Rule;
 use Illuminate\Validation\ValidationException;
 use Inertia\Inertia;
 use Inertia\Response;
@@ -23,42 +22,54 @@ use Symfony\Component\HttpFoundation\StreamedResponse;
 
 final class WeeklyProductionImportController
 {
-    public function show(Request $request, int $organizationId): Response
+    public function show(Request $request, int $organizationId, string $kind): Response
     {
         $organization = $this->organization($request, $organizationId);
-        $kind = $this->kind($request);
-        $draft = $request->session()->get($this->draftKey($request, $organization, $kind));
+        $quantity = ProductionQuantity::from($kind);
+        $draft = $request->session()->get($this->draftKey($request, $organization, $quantity));
         if ($request->query('preview') !== ($draft['token'] ?? null)) {
             $draft = null;
         }
+        $selectedWeek = $request->query('week');
 
         return Inertia::render('weekly-production-import', [
-            'organizationId' => $organizationId, 'kind' => $kind->value,
+            'organizationId' => $organizationId, 'kind' => $quantity->value,
             'weeks' => WeeklyWorkbookWindow::weeks($request->user()),
+            'selectedWeek' => is_string($selectedWeek) && preg_match('/^\d{4}-W\d{2}$/D', $selectedWeek) ? $selectedWeek : null,
             'canDownloadSample' => $organization->isPublicDemo(),
+            'downloadError' => $request->session()->get('sampleDownloadError'),
             'draft' => $draft,
         ]);
     }
 
-    public function download(Request $request, WeeklyProductionWorkbook $workbook, int $organizationId): StreamedResponse
+    public function download(Request $request, WeeklyProductionWorkbook $workbook, int $organizationId, string $kind): StreamedResponse|RedirectResponse
     {
         $organization = $this->organization($request, $organizationId);
-        $kind = $this->kind($request);
+        $quantity = ProductionQuantity::from($kind);
         $sample = $request->boolean('sample');
         abort_unless($sample === $organization->isPublicDemo(), 404);
-        $week = $this->week($request, $kind);
+        $week = $this->week($request, $quantity);
         $file = tmpfile();
         abort_if($file === false, 500, 'Unable to prepare the workbook.');
         try {
             $path = stream_get_meta_data($file)['uri'] ?? null;
             abort_if($path === null, 500, 'Unable to prepare the workbook.');
-            $workbook->write($organization, $week, $sample, $path, $kind);
+            $workbook->write($organization, $week, $sample, $path, $quantity);
+        } catch (ValidationException $exception) {
+            fclose($file);
+            $message = $exception->errors()['sample'][0] ?? null;
+            if ($message !== null) {
+                return to_route('production.upload.show', ['organizationId' => $organizationId, 'kind' => $kind, 'week' => $week])
+                    ->with('sampleDownloadError', $message);
+            }
+
+            throw $exception;
         } catch (\Throwable $exception) {
             fclose($file);
             throw $exception;
         }
 
-        $prefix = $kind === ProductionQuantity::Estimate ? 'production-estimate' : 'production';
+        $prefix = $quantity === ProductionQuantity::Estimate ? 'production-estimate' : 'production';
         $name = $prefix.($sample ? '-sample-' : '-template-').$week.'_'.now('UTC')->format('Y-m-d_H-i-s').'.xlsx';
 
         return response()->streamDownload(static function () use ($file): void {
@@ -74,26 +85,26 @@ final class WeeklyProductionImportController
         ]);
     }
 
-    public function preview(Request $request, WeeklyProductionWorkbook $workbook, SaveWeeklyProduction $production, int $organizationId): RedirectResponse
+    public function preview(Request $request, WeeklyProductionWorkbook $workbook, SaveWeeklyProduction $production, int $organizationId, string $kind): RedirectResponse
     {
         $organization = $this->organization($request, $organizationId);
-        $kind = $this->kind($request);
+        $quantity = ProductionQuantity::from($kind);
         $requestedWeek = $request->input('week');
         $weekLabel = is_string($requestedWeek) && preg_match('/^\d{4}-W\d{2}$/D', $requestedWeek) ? $requestedWeek : null;
 
-        return WorkbookImportHistory::track($organization, $request->user(), $kind->workflow(), $request->file('workbook'),
-            function (?int $runId, float $started) use ($request, $workbook, $production, $organization, $organizationId, $kind): RedirectResponse {
-                $weekKey = $this->week($request, $kind);
+        return WorkbookImportHistory::track($organization, $request->user(), $quantity->workflow(), $request->file('workbook'),
+            function (?int $runId, float $started) use ($request, $workbook, $production, $organization, $organizationId, $quantity): RedirectResponse {
+                $weekKey = $this->week($request, $quantity);
                 $request->validate(['workbook' => ['required', 'file', 'extensions:xlsx', 'max:5120']]);
                 $file = $request->file('workbook');
                 abort_unless($file instanceof UploadedFile, 422);
-                $quantities = $workbook->read($organization, $weekKey, $file->getPathname(), $kind);
+                $quantities = $workbook->read($organization, $weekKey, $file->getPathname(), $quantity);
                 [$year, $week] = array_map('intval', explode('-W', $weekKey));
-                $groups = DB::transaction(function () use ($organization, $production, $quantities, $year, $week, $kind): array {
+                $groups = DB::transaction(function () use ($organization, $production, $quantities, $year, $week, $quantity): array {
                     $farms = $organization->operationalSites()->whereKey(array_keys($quantities))->pluck('name', 'id');
                     $groups = [];
                     foreach ($quantities as $farmId => $boxes) {
-                        $changes = $production->preview($organization, $farmId, $year, $week, $boxes, $kind);
+                        $changes = $production->preview($organization, $farmId, $year, $week, $boxes, $quantity);
                         if ($changes !== []) {
                             $groups[] = ['farmId' => $farmId, 'farm' => $farms[$farmId], 'changes' => $changes];
                         }
@@ -106,46 +117,39 @@ final class WeeklyProductionImportController
                 }
 
                 $token = (string) Str::uuid();
-                $request->session()->put($this->draftKey($request, $organization, $kind), ['token' => $token, 'week' => $weekKey, 'groups' => $groups, 'runId' => $runId]);
+                $request->session()->put($this->draftKey($request, $organization, $quantity), ['token' => $token, 'week' => $weekKey, 'groups' => $groups, 'runId' => $runId]);
                 WorkbookImportHistory::finishPreview($runId, $started, $weekKey, array_sum(array_map(fn (array $group): int => count($group['changes']), $groups)));
 
-                return to_route('production.workbook.show', ['organizationId' => $organizationId, 'preview' => $token, 'kind' => $kind->value]);
+                return to_route('production.upload.show', ['organizationId' => $organizationId, 'kind' => $quantity->value, 'preview' => $token]);
             }, $weekLabel);
     }
 
-    public function confirm(Request $request, SaveWeeklyProduction $production, int $organizationId, string $token): RedirectResponse
+    public function confirm(Request $request, SaveWeeklyProduction $production, int $organizationId, string $kind, string $token): RedirectResponse
     {
         $organization = $this->organization($request, $organizationId);
-        $kind = $this->kind($request);
-        $key = $this->draftKey($request, $organization, $kind);
+        $quantity = ProductionQuantity::from($kind);
+        $key = $this->draftKey($request, $organization, $quantity);
         $draft = $request->session()->get($key);
         abort_unless($draft !== null && $token === $draft['token'], 404);
         try {
-            if (! $this->allowsWeek($request, $draft['week'], $kind)) {
+            if (! $this->allowsWeek($request, $draft['week'], $quantity)) {
                 throw ValidationException::withMessages(['week' => 'This reporting week is no longer open for uploads.']);
             }
             [$year, $week] = array_map('intval', explode('-W', $draft['week']));
             $actor = $request->user();
-            DB::transaction(function () use ($production, $organization, $draft, $actor, $year, $week, $kind): void {
+            DB::transaction(function () use ($production, $organization, $draft, $actor, $year, $week, $quantity): void {
                 foreach ($draft['groups'] as $group) {
-                    $production->confirm($organization, $actor->id, $group['farmId'], $year, $week, $group['changes'], $kind);
+                    $production->confirm($organization, $actor->id, $group['farmId'], $year, $week, $group['changes'], $quantity);
                 }
-                WorkbookImportHistory::confirmed($organization, $actor, $kind->workflow(), $draft['runId'] ?? null);
+                WorkbookImportHistory::confirmed($organization, $actor, $quantity->workflow(), $draft['runId'] ?? null);
             }, attempts: 3);
         } catch (ValidationException $exception) {
-            WorkbookImportHistory::confirmationRejected($organization, $request->user(), $kind->workflow(), $draft['runId'] ?? null, $exception);
+            WorkbookImportHistory::confirmationRejected($organization, $request->user(), $quantity->workflow(), $draft['runId'] ?? null, $exception);
             throw $exception;
         }
         $request->session()->forget($key);
 
         return to_route('production.report.show', ['organizationId' => $organizationId, 'year' => $year, 'week' => $week]);
-    }
-
-    private function kind(Request $request): ProductionQuantity
-    {
-        $input = $request->validate(['kind' => ['sometimes', 'required', Rule::enum(ProductionQuantity::class)]]);
-
-        return ProductionQuantity::from($input['kind'] ?? ProductionQuantity::Actual->value);
     }
 
     private function week(Request $request, ProductionQuantity $kind): string
