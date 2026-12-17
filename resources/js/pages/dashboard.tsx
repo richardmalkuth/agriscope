@@ -8,13 +8,16 @@ import InspectionMetrics, {
     type Metrics,
 } from '@/components/inspection-metrics';
 import { Button } from '@/components/ui/button';
+import WeeklyInspectionTrend, {
+    type TrendWeek,
+} from '@/components/weekly-inspection-trend';
 import { dashboard } from '@/routes';
 import { index as requests } from '@/routes/access-requests';
 import { show as showPortal } from '@/routes/customers/portal';
 import { edit as security } from '@/routes/security';
 
 type Props = {
-    inspectionMetrics: Metrics | null;
+    inspectionMetrics: (Metrics & { weeklyTrend: TrendWeek[] }) | null;
     inspectionFollowUp: FollowUp | null;
     portalCustomers: { id: number; name: string }[];
 };
@@ -61,11 +64,26 @@ export default function Dashboard({
                 </p>
             )}
             {organization && inspectionMetrics && (
-                <InspectionMetrics
-                    organizationId={organization.id}
-                    data={inspectionMetrics}
-                    onDashboard
-                />
+                <>
+                    <InspectionMetrics
+                        organizationId={organization.id}
+                        data={inspectionMetrics}
+                        onDashboard
+                    />
+                    <WeeklyInspectionTrend
+                        organizationId={organization.id}
+                        farmCode={inspectionMetrics.farm}
+                        farmName={
+                            inspectionMetrics.farms.find(
+                                ({ code }) => code === inspectionMetrics.farm,
+                            )?.name ??
+                            (inspectionMetrics.farm === 'all'
+                                ? 'All farms'
+                                : `Farm ${inspectionMetrics.farm}`)
+                        }
+                        weeks={inspectionMetrics.weeklyTrend}
+                    />
+                </>
             )}
             {organization && inspectionFollowUp && (
                 <InspectionFollowUp

@@ -332,6 +332,48 @@ test('a calculated packer code requires an eleventh digit between one and nine',
         ->assertJsonPath('errors.0.row', 5)->assertJsonPath('errors.0.field', 'Packer Code');
 });
 
+test('the dashboard trends eight reporting weeks with equal box weighting and isolated farm filters', function () {
+    $this->travelTo(new DateTimeImmutable('2027-01-07 12:00 Asia/Manila'));
+    $anotherFarm = inspectionFarm($this->org, '008');
+    $foreign = Organization::factory()->create(['enabled_workflows' => ['inspection']]);
+    $foreignFarm = inspectionFarm($foreign, '007');
+    foreach ([
+        [$this->farm, '2026-W46', '11157', [10]],
+        [$this->farm, '2026-W51', '12207', [0]],
+        [$this->farm, '2026-W53', '01037', [70, 90, 100]],
+        [$anotherFarm, '2026-W53', '01037', [40]],
+        [$this->farm, '2027-W01', '01107', [85]],
+        [$foreignFarm, '2026-W53', '01037', [0]],
+    ] as [$farm, $week, $date, $scores]) {
+        $submission = DB::table('inspection_submissions')->insertGetId([
+            'organization_id' => $farm->organization_id, 'user_id' => $this->admin->id,
+            'reporting_week' => $week, 'filename' => 'trend-fixture.xlsx', 'created_at' => now(),
+        ]);
+        foreach ($scores as $index => $score) {
+            DB::table('inspection_boxes')->insert([
+                'organization_id' => $farm->organization_id, 'submission_id' => $submission,
+                'farm_id' => $farm->id, 'farm_code' => $farm->code,
+                'box_code' => sprintf('04%s%s%d', $farm->code, $date, $index + 1),
+                'score' => $score, 'occurrences' => 0, 'sample' => '[]',
+            ]);
+        }
+    }
+
+    $this->get(route('dashboard', ['week' => 'all']))->assertInertia(fn (AssertableInertia $page) => $page
+        ->has('inspectionMetrics.weeklyTrend', 8)
+        ->where('inspectionMetrics.weeklyTrend.0', ['week' => '2026-W47', 'score' => null, 'boxes' => 0])
+        ->where('inspectionMetrics.weeklyTrend.4', ['week' => '2026-W51', 'score' => 0, 'boxes' => 1])
+        ->where('inspectionMetrics.weeklyTrend.5', ['week' => '2026-W52', 'score' => null, 'boxes' => 0])
+        ->where('inspectionMetrics.weeklyTrend.6', ['week' => '2026-W53', 'score' => 75, 'boxes' => 4])
+        ->where('inspectionMetrics.weeklyTrend.7', ['week' => '2027-W01', 'score' => 85, 'boxes' => 1]));
+    $this->get(route('dashboard', ['farm' => '007', 'week' => '2026-W53']))->assertInertia(fn (AssertableInertia $page) => $page
+        ->where('inspectionMetrics.weeklyTrend.0', ['week' => '2026-W46', 'score' => 10, 'boxes' => 1])
+        ->where('inspectionMetrics.weeklyTrend.7', ['week' => '2026-W53', 'score' => 86.67, 'boxes' => 3]));
+    $this->get(route('inspection-upload.report', [$this->org, 'farm' => '007', 'week' => '2026-W53']))
+        ->assertInertia(fn (AssertableInertia $page) => $page->where('report.score', 86.67)->missing('report.weeklyTrend'));
+    $this->get(route('dashboard', ['week' => '2027-W53']))->assertSessionHasErrors('week');
+});
+
 test('the demo example downloads with ten uploadable boxes and is unavailable in live organizations', function () {
     $url = route('inspection-upload.sample', $this->org).'?year=2026&week=53';
     $this->get($url)->assertNotFound();
