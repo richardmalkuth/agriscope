@@ -1,9 +1,9 @@
 import { Form, Head, Link } from '@inertiajs/react';
 import { ArrowLeft, ClipboardList } from 'lucide-react';
 import { useState } from 'react';
+import { PageHeader, PageLayout } from '@/components/page-layout';
 import { SearchableMultiSelect } from '@/components/ui/searchable-multi-select';
 import { SearchableSelect } from '@/components/ui/searchable-select';
-import Heading from '@/components/heading';
 import InputError from '@/components/input-error';
 import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
@@ -81,18 +81,20 @@ export default function IssuesCreate({
         ) ?? [];
 
     return (
-        <main className="max-w-3xl space-y-5 p-4 sm:p-6">
+        <PageLayout>
             <Head title="Record operational issue" />
-            <Button asChild variant="ghost" size="sm" className="-ml-2">
-                <Link href={backUrl}>
-                    <ArrowLeft />
-                    {backLabel}
-                </Link>
-            </Button>
-            <Heading
+            <PageHeader
                 title="Record operational issue"
                 description={
                     source ? `From customer feedback #${source.id}` : undefined
+                }
+                actions={
+                    <Button asChild variant="ghost" size="sm">
+                        <Link href={backUrl}>
+                            <ArrowLeft />
+                            {backLabel}
+                        </Link>
+                    </Button>
                 }
             />
             {farmWeek && sites.length > 0 && (
@@ -122,7 +124,7 @@ export default function IssuesCreate({
                     <Form {...form}>
                         {({ errors, processing }) => (
                             <>
-                                <CardContent className="grid gap-5 px-4 pb-5 sm:px-6">
+                                <CardContent className="grid max-w-3xl gap-5 px-4 pb-5 sm:px-6">
                                     {farmWeek ? (
                                         <input
                                             type="hidden"
@@ -284,6 +286,6 @@ export default function IssuesCreate({
             ) : (
                 <p>Add an Operational Site before recording an issue.</p>
             )}
-        </main>
+        </PageLayout>
     );
 }

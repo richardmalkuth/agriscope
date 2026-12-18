@@ -1,9 +1,9 @@
 import { Form, Head, Link } from '@inertiajs/react';
+import { PageHeader, PageLayout } from '@/components/page-layout';
 import DirectoryTable, {
     DirectoryPagination,
     type DirectoryPage,
 } from '@/components/directory-table';
-import Heading from '@/components/heading';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Label } from '@/components/ui/label';
@@ -58,9 +58,9 @@ export default function IntegrationMonitor({
     runs: DirectoryPage<Run>;
 }) {
     return (
-        <main className="mx-auto w-full max-w-6xl space-y-5 p-4 sm:p-6">
+        <PageLayout>
             <Head title="Integration Monitor" />
-            <Heading
+            <PageHeader
                 title="Integration Monitor"
                 description={
                     teamView
@@ -71,7 +71,7 @@ export default function IntegrationMonitor({
             <Form
                 key={`${filters.workflow ?? ''}:${filters.status ?? ''}`}
                 {...index.form(organizationId)}
-                className="flex flex-wrap items-end gap-3 rounded-xl border bg-card p-4"
+                className="flex flex-wrap items-end gap-3"
             >
                 <div className="grid gap-1.5">
                     <Label htmlFor="workflow">Workflow</Label>
@@ -205,6 +205,6 @@ export default function IntegrationMonitor({
                 ))}
             </DirectoryTable>
             <DirectoryPagination {...runs} />
-        </main>
+        </PageLayout>
     );
 }

@@ -1,4 +1,5 @@
 import { Head, Link } from '@inertiajs/react';
+import { PageLayout } from '@/components/page-layout';
 import {
     DirectoryHeader,
     DirectoryStatus,
@@ -23,7 +24,7 @@ type Props = {
 };
 export default function Directory({ organization, customers }: Props) {
     return (
-        <main className="w-full min-w-0 space-y-6 p-4 sm:p-6">
+        <PageLayout>
             <Head title="Customers" />
             <DirectoryHeader title="Customers">
                 <Button asChild>
@@ -80,6 +81,6 @@ export default function Directory({ organization, customers }: Props) {
                 ))}
             </DirectoryTable>
             <DirectoryPagination {...customers} />
-        </main>
+        </PageLayout>
     );
 }

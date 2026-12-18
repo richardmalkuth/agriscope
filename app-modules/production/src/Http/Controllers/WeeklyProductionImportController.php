@@ -32,11 +32,20 @@ final class WeeklyProductionImportController
             $draft = null;
         }
         $selectedWeek = $request->query('week');
+        $weeks = $quantity === ProductionQuantity::Estimate
+            ? WeeklyWorkbookWindow::estimateWeeks($request->user())
+            : WeeklyWorkbookWindow::weeks($request->user());
+        $selectedWeek = is_string($selectedWeek) && preg_match('/^\d{4}-W\d{2}$/D', $selectedWeek) && $this->allowsWeek($request, $selectedWeek, $quantity)
+            ? $selectedWeek
+            : null;
+        if ($selectedWeek !== null && ! in_array($selectedWeek, $weeks, true)) {
+            $weeks[] = $selectedWeek;
+        }
 
         return Inertia::render('weekly-production-import', [
             'organizationId' => $organizationId, 'kind' => $quantity->value,
-            'weeks' => WeeklyWorkbookWindow::weeks($request->user()),
-            'selectedWeek' => is_string($selectedWeek) && preg_match('/^\d{4}-W\d{2}$/D', $selectedWeek) ? $selectedWeek : null,
+            'weeks' => $weeks,
+            'selectedWeek' => $selectedWeek,
             'canDownloadSample' => $organization->isPublicDemo(),
             'hasDailyDemoUploadLimit' => $request->user()->isPublicDemoParticipant($organization),
             'downloadError' => $request->session()->get('sampleDownloadError'),
@@ -178,7 +187,7 @@ final class WeeklyProductionImportController
         }
 
         return $request->user()->hasSystemAccess()
-            || $key >= now(WeeklyWorkbookWindow::TIMEZONE)->format('o-\WW');
+            || in_array($key, WeeklyWorkbookWindow::estimateWeeks($request->user()), true);
     }
 
     private function organization(Request $request, int $organizationId): Organization

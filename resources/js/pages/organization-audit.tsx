@@ -1,6 +1,6 @@
+import { PageHeader, PageLayout } from '@/components/page-layout';
 import DirectoryTable from '@/components/directory-table';
 import { Head, Link } from '@inertiajs/react';
-import Heading from '@/components/heading';
 import { dashboard } from '@/routes';
 
 type Props = {
@@ -16,9 +16,9 @@ type Props = {
 
 export default function OrganizationAudit({ events }: Props) {
     return (
-        <main className="space-y-4 p-6">
+        <PageLayout>
             <Head title="Audit history" />
-            <Heading title="Audit history" />
+            <PageHeader title="Audit history" />
             <DirectoryTable
                 label="Audit history"
                 columns={['Time', 'Action', 'Actor', 'Granted role']}
@@ -44,6 +44,6 @@ export default function OrganizationAudit({ events }: Props) {
             <Link href={dashboard()} className="underline">
                 Back to organizations
             </Link>
-        </main>
+        </PageLayout>
     );
 }

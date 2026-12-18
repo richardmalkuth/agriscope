@@ -1,5 +1,5 @@
 import { Head, Link } from '@inertiajs/react';
-import Heading from '@/components/heading';
+import { PageHeader, PageLayout } from '@/components/page-layout';
 import DirectoryTable, {
     DirectoryPagination,
     type DirectoryPage,
@@ -40,12 +40,16 @@ export default function CorrectiveTaskRegister({
     records: DirectoryPage<Task>;
 }) {
     return (
-        <main className="max-w-6xl space-y-6 p-6">
+        <PageLayout>
             <Head title="Corrective task register" />
-            <Link href={issues(organizationId)} className="underline">
-                Operational issues
-            </Link>
-            <Heading title="Corrective task register" />
+            <PageHeader
+                title="Corrective task register"
+                actions={
+                    <Link href={issues(organizationId)} className="underline">
+                        Operational issues
+                    </Link>
+                }
+            />
             <nav aria-label="Task views" className="flex flex-wrap gap-2">
                 {(Object.keys(scopes) as Scope[])
                     .filter((key) => key !== 'review' || canReview)
@@ -124,6 +128,6 @@ export default function CorrectiveTaskRegister({
                 ))}
             </DirectoryTable>
             <DirectoryPagination {...records} />
-        </main>
+        </PageLayout>
     );
 }

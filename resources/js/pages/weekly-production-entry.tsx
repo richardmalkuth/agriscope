@@ -1,7 +1,7 @@
 import { Form, Head, Link } from '@inertiajs/react';
+import { PageHeader, PageLayout } from '@/components/page-layout';
 import { SearchableSelect } from '@/components/ui/searchable-select';
 import DirectoryTable from '@/components/directory-table';
-import Heading from '@/components/heading';
 import InputError from '@/components/input-error';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
@@ -38,9 +38,9 @@ export default function WeeklyProductionEntry({
     initial,
 }: Props) {
     return (
-        <main className="max-w-5xl space-y-6 p-6">
+        <PageLayout>
             <Head title="Enter weekly production" />
-            <Heading title="Enter weekly production" />
+            <PageHeader title="Enter weekly production" />
             {hasEntryGuide && (
                 <a
                     className="underline"
@@ -180,6 +180,6 @@ export default function WeeklyProductionEntry({
             >
                 Farm Production Report
             </Link>
-        </main>
+        </PageLayout>
     );
 }

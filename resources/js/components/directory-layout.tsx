@@ -1,5 +1,6 @@
 import { Link } from '@inertiajs/react';
 import type { ReactNode } from 'react';
+import { PageHeader } from '@/components/page-layout';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 
@@ -10,12 +11,7 @@ export function DirectoryHeader({
     title: string;
     children?: ReactNode;
 }) {
-    return (
-        <header className="flex flex-wrap items-center justify-between gap-4 border-b pb-5">
-            <h1 className="text-2xl font-semibold tracking-tight">{title}</h1>
-            {children}
-        </header>
-    );
+    return <PageHeader title={title} actions={children} />;
 }
 
 export function DirectoryStatus({ archived }: { archived: boolean }) {

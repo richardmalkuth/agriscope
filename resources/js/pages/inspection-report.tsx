@@ -1,6 +1,6 @@
 import { Head, Link } from '@inertiajs/react';
 import { Plus } from 'lucide-react';
-import Heading from '@/components/heading';
+import { PageHeader, PageLayout } from '@/components/page-layout';
 import DirectoryTable, {
     DirectoryPagination,
     type DirectoryPage,
@@ -31,9 +31,9 @@ export default function Report({
     report: Metrics & { rows: Farm[]; boxes: DirectoryPage<Box> | null };
 }) {
     return (
-        <main className="space-y-5 p-6">
+        <PageLayout>
             <Head title="Farm inspection report" />
-            <Heading title="Farm inspection report" />
+            <PageHeader title="Farm inspection report" />
             <InspectionMetrics data={report} organizationId={organizationId} />
             <DirectoryTable
                 label="Inspections by farm"
@@ -113,6 +113,6 @@ export default function Report({
                     <DirectoryPagination {...report.boxes} />
                 </>
             )}
-        </main>
+        </PageLayout>
     );
 }

@@ -1,5 +1,5 @@
 import { Head, Link } from '@inertiajs/react';
-import Heading from '@/components/heading';
+import { PageContent, PageHeader, PageLayout } from '@/components/page-layout';
 import InspectionBoxList, {
     type InspectionBox,
 } from '@/components/inspection-box-list';
@@ -16,22 +16,24 @@ export default function Submission({
     boxes: InspectionBox[];
 }) {
     return (
-        <main className="max-w-5xl space-y-5 p-6">
+        <PageLayout>
             <Head title="Saved inspection" />
-            <Heading
+            <PageHeader
                 title="Saved inspection submission"
                 description={filename}
             />
-            <p>
-                {boxes.length} boxes saved for {week}.
-            </p>
-            <Link
-                className="underline"
-                href={report(organizationId, { query: { week } })}
-            >
-                View inspection report
-            </Link>
-            <InspectionBoxList boxes={boxes} />
-        </main>
+            <PageContent>
+                <p>
+                    {boxes.length} boxes saved for {week}.
+                </p>
+                <Link
+                    className="underline"
+                    href={report(organizationId, { query: { week } })}
+                >
+                    View inspection report
+                </Link>
+                <InspectionBoxList boxes={boxes} />
+            </PageContent>
+        </PageLayout>
     );
 }

@@ -1,6 +1,6 @@
 import { Head, Link, router, useForm } from '@inertiajs/react';
+import { PageHeader, PageLayout } from '@/components/page-layout';
 import DirectoryTable from '@/components/directory-table';
-import Heading from '@/components/heading';
 import InputError from '@/components/input-error';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
@@ -55,9 +55,9 @@ function PublicationForm({ organizationId, week, weeks, dates, farms }: Props) {
     }
 
     return (
-        <main className="w-full min-w-0 space-y-5 p-4 sm:p-6">
+        <PageLayout>
             <Head title="Weekly Farm Publication" />
-            <Heading title="Weekly Farm Publication" />
+            <PageHeader title="Weekly Farm Publication" />
             <div className="flex flex-wrap items-end gap-3">
                 <div className="grid gap-1">
                     <label
@@ -235,6 +235,6 @@ function PublicationForm({ organizationId, week, weeks, dates, farms }: Props) {
                     })}
                 </DirectoryTable>
             </form>
-        </main>
+        </PageLayout>
     );
 }

@@ -80,12 +80,12 @@ export function AppSidebar() {
             if (workflowNavigation.productionEntry) {
                 items.unshift(
                     {
-                        title: 'Weekly Actual Production Import',
-                        href: productionUpload([activeId, 'actual']),
+                        title: 'Estimate Production Upload',
+                        href: productionUpload([activeId, 'estimate']),
                     },
                     {
-                        title: 'Weekly Estimate Production Import',
-                        href: productionUpload([activeId, 'estimate']),
+                        title: 'Actual Production Upload',
+                        href: productionUpload([activeId, 'actual']),
                     },
                 );
             }

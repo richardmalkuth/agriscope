@@ -1,4 +1,5 @@
 import { Head, Link } from '@inertiajs/react';
+import { PageHeader, PageLayout } from '@/components/page-layout';
 import Heading from '@/components/heading';
 import { index } from '@/routes/platform/users';
 
@@ -31,12 +32,17 @@ export default function PlatformUserAccess({
     organizations: Membership[];
 }) {
     return (
-        <main className="max-w-3xl space-y-6 p-6">
+        <PageLayout>
             <Head title={'User access · ' + account.name} />
-            <Link className="underline" href={index()}>
-                Back to Manage users
-            </Link>
-            <Heading title={account.name} description={account.email} />
+            <PageHeader
+                title={account.name}
+                description={account.email}
+                actions={
+                    <Link className="underline" href={index()}>
+                        Back to Manage users
+                    </Link>
+                }
+            />
             <p>
                 {account.verified
                     ? 'Email verified'
@@ -44,7 +50,7 @@ export default function PlatformUserAccess({
                 · {account.twoFactor ? '2FA confirmed' : '2FA unconfirmed'}
             </p>
             {account.systemAdministrator && (
-                <section className="rounded-lg border p-4">
+                <section className="rounded-lg border bg-card p-4">
                     <Heading variant="small" title="System Administrator" />
                     {account.verified && account.twoFactor ? (
                         <p>
@@ -67,7 +73,7 @@ export default function PlatformUserAccess({
                 {organizations.map((org, i) => (
                     <article
                         key={i}
-                        className="space-y-3 rounded-lg border p-4"
+                        className="space-y-3 rounded-lg border bg-card p-4"
                     >
                         <h3 className="font-semibold">{org.name}</h3>
                         {!org.roles.length && <p>No assigned roles.</p>}
@@ -105,6 +111,6 @@ export default function PlatformUserAccess({
                     </article>
                 ))}
             </section>
-        </main>
+        </PageLayout>
     );
 }

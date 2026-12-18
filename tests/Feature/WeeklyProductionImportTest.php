@@ -281,8 +281,14 @@ test('a current week estimate draft cannot replace an estimate with confirmed ac
     $this->assertDatabaseHas('weekly_production_records', ['farm_id' => $this->firstFarm->id, 'estimated_boxes' => 100, 'produced_boxes' => 0]);
 });
 
-test('estimates accept future weeks for staff and any valid week for system administrators', function () {
+test('staff can import estimates for the current and next week while system administrators may use any valid week', function () {
+    $show = route('production.upload.show', [$this->organization, 'estimate']);
     $download = route('production.upload.download', [$this->organization, 'estimate']);
+    $preview = route('production.upload.preview', [$this->organization, 'estimate']);
+    $this->get($show)->assertInertia(fn (AssertableInertia $page) => $page->where('weeks', ['2027-W01', '2027-W02']));
+    $this->get($show.'?week=2027-W03')->assertInertia(fn (AssertableInertia $page) => $page->where('selectedWeek', null));
+    $this->get($download.'?week=2027-W03')->assertSessionHasErrors('week');
+    $this->post($preview, ['week' => '2027-W03', 'workbook' => UploadedFile::fake()->create('production.xlsx')])->assertSessionHasErrors('week');
     $this->get($download.'?week=2026-W53')->assertSessionHasErrors('week');
     $this->get($download.'?week=2027-W02')->assertDownload('production-estimate-template-2027-W02_2027-01-08_04-00-00.xlsx');
     $this->get($download.'?week=2027-W53')->assertSessionHasErrors('week');
@@ -290,8 +296,25 @@ test('estimates accept future weeks for staff and any valid week for system admi
     DB::table('system_administrators')->insert(['user_id' => $admin->id]);
     $this->actingAs($admin)->put(route('organizations.activate', $this->organization))->assertRedirect();
     $this->get($download.'?week=2025-W01')->assertDownload();
+    $this->get($download.'?week=2027-W03')->assertDownload();
+    $this->get($show.'?week=2025-W01')->assertInertia(fn (AssertableInertia $page) => $page->where('selectedWeek', '2025-W01'));
 
     $this->organization->forceFill(['demo_key' => Organization::PUBLIC_DEMO])->save();
     $this->get($download.'?week=2027-W02')->assertNotFound();
     $this->get($download.'?week=2027-W02&sample=1')->assertDownload('production-estimate-sample-2027-W02_2027-01-08_04-00-00.xlsx');
+});
+
+test('estimate upload windows follow the Manila week across the year boundary and at confirmation', function () {
+    $this->travelTo(new DateTimeImmutable('2026-12-31 12:00 Asia/Manila'));
+    $this->get(route('production.upload.show', [$this->organization, 'estimate']))
+        ->assertInertia(fn (AssertableInertia $page) => $page->where('weeks', ['2026-W53', '2027-W01']));
+    $file = ($this->downloadWorkbook)(['kind' => 'estimate']);
+    ($this->editWorkbook)($file, ['B2' => 75]);
+    $response = $this->post(route('production.upload.preview', [$this->organization, 'estimate']), ['week' => $this->week, 'workbook' => $file])
+        ->assertSessionHasNoErrors()->assertRedirect();
+    parse_str(parse_url($response->headers->get('Location'), PHP_URL_QUERY), $query);
+
+    $this->travelTo(new DateTimeImmutable('2027-01-04 00:00 Asia/Manila'));
+    $this->post(route('production.upload.confirm', [$this->organization, 'estimate', $query['preview']]))->assertSessionHasErrors('week');
+    $this->assertDatabaseCount('weekly_production_records', 0);
 });

@@ -1,9 +1,9 @@
 import { Head } from '@inertiajs/react';
+import { PageHeader, PageLayout } from '@/components/page-layout';
 import DirectoryTable, {
     DirectoryPagination,
     type DirectoryPage,
 } from '@/components/directory-table';
-import Heading from '@/components/heading';
 
 type Summary = {
     farmId: number;
@@ -25,9 +25,12 @@ export default function CustomerInspectionSummaries({
     summaries: DirectoryPage<Summary>;
 }) {
     return (
-        <main className="w-full min-w-0 space-y-5 p-4 sm:p-6">
+        <PageLayout>
             <Head title="Inspection summaries" />
-            <Heading title="Inspection summaries" description={customer.name} />
+            <PageHeader
+                title="Inspection summaries"
+                description={customer.name}
+            />
             <DirectoryTable
                 label="Published farm inspection summaries"
                 columns={[
@@ -72,6 +75,6 @@ export default function CustomerInspectionSummaries({
                 ))}
             </DirectoryTable>
             <DirectoryPagination {...summaries} />
-        </main>
+        </PageLayout>
     );
 }

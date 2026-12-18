@@ -1,5 +1,6 @@
 import { Form, Head, Link, router, usePage } from '@inertiajs/react';
 import { useState } from 'react';
+import { PageHeader, PageLayout } from '@/components/page-layout';
 import { SearchableSelect } from '@/components/ui/searchable-select';
 import Heading from '@/components/heading';
 import InputError from '@/components/input-error';
@@ -302,11 +303,12 @@ export default function WeeklyFarmReport({
     }
 
     return (
-        <main className="mx-auto max-w-7xl space-y-6 p-4 sm:p-6">
+        <PageLayout>
             <Head title="Farm Production Report" />
-            <div className="flex flex-wrap items-start justify-between gap-3">
-                <Heading title="Farm Production Report" />
-                {canExport &&
+            <PageHeader
+                title="Farm Production Report"
+                actions={
+                    canExport &&
                     (report ? (
                         <form
                             {...download.form(organization.id)}
@@ -374,8 +376,9 @@ export default function WeeklyFarmReport({
                                 Select one farm and one week to download.
                             </p>
                         </div>
-                    ))}
-            </div>
+                    ))
+                }
+            />
             {hasReportGuide && (
                 <Link
                     className="text-sm underline"
@@ -385,7 +388,7 @@ export default function WeeklyFarmReport({
                 </Link>
             )}
             <div
-                className="flex flex-wrap items-end gap-3 rounded-xl border bg-card p-4"
+                className="flex flex-wrap items-end gap-3"
                 role="group"
                 aria-label="Production report filters"
             >
@@ -453,7 +456,9 @@ export default function WeeklyFarmReport({
                         name="farm_id"
                         value={filters.farm_id ?? ''}
                         onValueChange={(value) =>
-                            updateFilters({ farm_id: Number(value) || null })
+                            updateFilters({
+                                farm_id: Number(value) || null,
+                            })
                         }
                         placeholder="All farms"
                         options={[
@@ -614,6 +619,6 @@ export default function WeeklyFarmReport({
                     </DirectoryTable>
                 </section>
             )}
-        </main>
+        </PageLayout>
     );
 }

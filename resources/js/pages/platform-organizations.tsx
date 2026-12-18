@@ -1,5 +1,5 @@
 import { Head, Link } from '@inertiajs/react';
-import Heading from '@/components/heading';
+import { PageHeader, PageLayout } from '@/components/page-layout';
 import { Button } from '@/components/ui/button';
 import DirectoryTable from '@/components/directory-table';
 import { create, edit } from '@/routes/platform/organizations';
@@ -15,12 +15,16 @@ export default function PlatformOrganizations({
     created,
 }: Props) {
     return (
-        <main className="max-w-5xl space-y-6 p-6">
+        <PageLayout>
             <Head title="Manage organizations" />
-            <Heading title="Manage organizations" />
-            <Button asChild>
-                <Link href={create()}>Create organization</Link>
-            </Button>
+            <PageHeader
+                title="Manage organizations"
+                actions={
+                    <Button asChild>
+                        <Link href={create()}>Create organization</Link>
+                    </Button>
+                }
+            />
             {created && (
                 <p role="status">
                     {created} was created and its administrator was appointed.
@@ -49,6 +53,6 @@ export default function PlatformOrganizations({
                     </tr>
                 ))}
             </DirectoryTable>
-        </main>
+        </PageLayout>
     );
 }

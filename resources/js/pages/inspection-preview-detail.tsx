@@ -1,9 +1,9 @@
+import { PageHeader, PageLayout } from '@/components/page-layout';
 import InspectionBoxList, {
     type InspectionBox,
 } from '@/components/inspection-box-list';
 import { Button } from '@/components/ui/button';
 import { Head, Link, useForm } from '@inertiajs/react';
-import Heading from '@/components/heading';
 import DirectoryTable from '@/components/directory-table';
 import { show, confirm, submission } from '@/routes/inspection-upload';
 import type { PreviewSummary } from './inspection-preview-history';
@@ -25,9 +25,9 @@ export default function Detail({
 }) {
     const form = useForm<{ confirmation?: string }>({});
     return (
-        <main className="max-w-5xl space-y-5 p-6">
+        <PageLayout>
             <Head title="Inspection preview" />
-            <Heading
+            <PageHeader
                 title={preview.filename}
                 description={
                     preview.iso_year +
@@ -101,6 +101,6 @@ export default function Detail({
             <Link className="underline" href={show(organization.id)}>
                 Preview another workbook
             </Link>
-        </main>
+        </PageLayout>
     );
 }

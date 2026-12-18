@@ -1,6 +1,7 @@
 import { Form, Head, Link } from '@inertiajs/react';
 import { ArrowLeft, FileText } from 'lucide-react';
 import { useState } from 'react';
+import { PageHeader, PageLayout } from '@/components/page-layout';
 import CompletionPhotoForm from '@/components/completion-photo-form';
 import { index as photoPublications } from '@/routes/issues/photos';
 import PageHelp, { type HelpLink } from '@/components/page-help';
@@ -205,17 +206,19 @@ export default function IssuesShow({
     history: Event[];
 }) {
     return (
-        <main className="max-w-3xl space-y-5 p-4 sm:p-6">
+        <PageLayout>
             <Head title={`Operational issue #${issue.id}`} />
-            <Button asChild variant="ghost" size="sm" className="-ml-2">
-                <Link href={index(organizationId)}>
-                    <ArrowLeft />
-                    Operational issues
-                </Link>
-            </Button>
-            <Heading
+            <PageHeader
                 title={`Issue #${issue.id}`}
                 description={`${issue.site.code} · ${issue.site.name}`}
+                actions={
+                    <Button asChild variant="ghost" size="sm">
+                        <Link href={index(organizationId)}>
+                            <ArrowLeft />
+                            Operational issues
+                        </Link>
+                    </Button>
+                }
             />
             <Card className="gap-4 py-4">
                 <CardContent className="grid gap-4 px-4 sm:px-6">
@@ -314,7 +317,7 @@ export default function IssuesShow({
                 {!issue.tasks.length && <p>No corrective tasks assigned.</p>}
                 {issue.tasks.map((task) => (
                     <article
-                        className="space-y-3 rounded-md border p-4"
+                        className="space-y-3 rounded-md border bg-card p-4"
                         key={task.id}
                     >
                         <h3 className="font-semibold">
@@ -397,6 +400,6 @@ export default function IssuesShow({
                 </ol>
             </section>
             <PageHelp organizationId={organizationId} sections={helpSections} />
-        </main>
+        </PageLayout>
     );
 }

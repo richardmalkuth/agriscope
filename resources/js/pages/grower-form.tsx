@@ -1,4 +1,5 @@
 import { Form, Head } from '@inertiajs/react';
+import { PageContent, PageLayout } from '@/components/page-layout';
 import {
     DirectoryFormActions,
     DirectoryHeader,
@@ -15,37 +16,39 @@ export default function RecordForm({
 }) {
     const title = grower ? 'Edit grower' : 'Create grower';
     return (
-        <main className="w-full max-w-2xl space-y-6 p-4 sm:p-6">
+        <PageLayout>
             <Head title={title} />
             <DirectoryHeader title={grower ? 'Edit ' + grower.name : title} />
-            <Form
-                {...(grower
-                    ? update.form([organization.id, grower.id])
-                    : store.form(organization.id))}
-                errorBag={grower ? 'editGrower' : 'grower'}
-                className="grid gap-2 rounded-lg border bg-card p-4 sm:p-6"
-            >
-                {({ errors, processing }) => (
-                    <>
-                        <RecordFields
-                            nameLabel="Grower name"
-                            name={grower?.name}
-                            codeLabel="Grower code"
-                            code={grower?.code}
-                            errors={errors}
-                        />
-                        <DirectoryFormActions
-                            label={grower ? 'Save changes' : title}
-                            cancelUrl={
-                                grower
-                                    ? show.url([organization.id, grower.id])
-                                    : index.url(organization.id)
-                            }
-                            processing={processing}
-                        />
-                    </>
-                )}
-            </Form>
-        </main>
+            <PageContent>
+                <Form
+                    {...(grower
+                        ? update.form([organization.id, grower.id])
+                        : store.form(organization.id))}
+                    errorBag={grower ? 'editGrower' : 'grower'}
+                    className="grid max-w-2xl gap-2"
+                >
+                    {({ errors, processing }) => (
+                        <>
+                            <RecordFields
+                                nameLabel="Grower name"
+                                name={grower?.name}
+                                codeLabel="Grower code"
+                                code={grower?.code}
+                                errors={errors}
+                            />
+                            <DirectoryFormActions
+                                label={grower ? 'Save changes' : title}
+                                cancelUrl={
+                                    grower
+                                        ? show.url([organization.id, grower.id])
+                                        : index.url(organization.id)
+                                }
+                                processing={processing}
+                            />
+                        </>
+                    )}
+                </Form>
+            </PageContent>
+        </PageLayout>
     );
 }

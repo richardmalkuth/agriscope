@@ -1,4 +1,5 @@
 import { Form, Head, Link } from '@inertiajs/react';
+import { PageContent, PageHeader, PageLayout } from '@/components/page-layout';
 import PageHelp, { type HelpLink } from '@/components/page-help';
 import Heading from '@/components/heading';
 import InputError from '@/components/input-error';
@@ -28,9 +29,9 @@ export default function FeedbackShow({
 }) {
     const title = `Delivery feedback #${record.id}`;
     return (
-        <main className="max-w-2xl space-y-6 p-6">
+        <PageLayout>
             <Head title={title} />
-            <Heading
+            <PageHeader
                 title={title}
                 description={
                     record.customer.name +
@@ -40,90 +41,92 @@ export default function FeedbackShow({
                     record.site.name
                 }
             />
-            <section className="space-y-2">
-                <Heading
-                    variant="small"
-                    title="Delivery issue"
-                    description={new Date(
-                        record.created_at,
-                    ).toLocaleDateString()}
-                />
-                <p className="break-words whitespace-pre-wrap">
-                    {record.description}
-                </p>
-            </section>
-            {!customer && (linkedIssueId || canCreateIssue) && (
-                <Button asChild variant="outline">
-                    <Link
-                        href={
-                            linkedIssueId
-                                ? showIssue([organizationId, linkedIssueId])
-                                : createIssue([organizationId, record.id])
-                        }
-                    >
-                        {linkedIssueId
-                            ? 'View linked issue'
-                            : 'Create operational issue'}
-                    </Link>
-                </Button>
-            )}
-            {record.responded_at ? (
+            <PageContent>
                 <section className="space-y-2">
                     <Heading
                         variant="small"
-                        title="Staff response"
+                        title="Delivery issue"
                         description={new Date(
-                            record.responded_at,
+                            record.created_at,
                         ).toLocaleDateString()}
                     />
                     <p className="break-words whitespace-pre-wrap">
-                        {record.response}
+                        {record.description}
                     </p>
                 </section>
-            ) : canRespond ? (
-                <Form
-                    {...respond.form([organizationId, record.id])}
-                    className="grid gap-3"
+                {!customer && (linkedIssueId || canCreateIssue) && (
+                    <Button asChild variant="outline">
+                        <Link
+                            href={
+                                linkedIssueId
+                                    ? showIssue([organizationId, linkedIssueId])
+                                    : createIssue([organizationId, record.id])
+                            }
+                        >
+                            {linkedIssueId
+                                ? 'View linked issue'
+                                : 'Create operational issue'}
+                        </Link>
+                    </Button>
+                )}
+                {record.responded_at ? (
+                    <section className="space-y-2">
+                        <Heading
+                            variant="small"
+                            title="Staff response"
+                            description={new Date(
+                                record.responded_at,
+                            ).toLocaleDateString()}
+                        />
+                        <p className="break-words whitespace-pre-wrap">
+                            {record.response}
+                        </p>
+                    </section>
+                ) : canRespond ? (
+                    <Form
+                        {...respond.form([organizationId, record.id])}
+                        className="grid gap-3"
+                    >
+                        {({ errors, processing }) => (
+                            <>
+                                <Label htmlFor="response">
+                                    Response to customer
+                                </Label>
+                                <textarea
+                                    id="response"
+                                    name="response"
+                                    rows={5}
+                                    maxLength={4000}
+                                    required
+                                    className="rounded-md border bg-background p-2"
+                                />
+                                <InputError message={errors.response} />
+                                <Button disabled={processing} className="w-fit">
+                                    Publish response
+                                </Button>
+                            </>
+                        )}
+                    </Form>
+                ) : (
+                    <p>Awaiting staff response.</p>
+                )}
+                {!customer && (
+                    <PageHelp
+                        sections={helpSections}
+                        organizationId={organizationId}
+                    />
+                )}
+                <Link
+                    className="underline"
+                    href={
+                        customer
+                            ? portalIndex([organizationId, customer.id])
+                            : staffIndex(organizationId)
+                    }
                 >
-                    {({ errors, processing }) => (
-                        <>
-                            <Label htmlFor="response">
-                                Response to customer
-                            </Label>
-                            <textarea
-                                id="response"
-                                name="response"
-                                rows={5}
-                                maxLength={4000}
-                                required
-                                className="rounded-md border bg-background p-2"
-                            />
-                            <InputError message={errors.response} />
-                            <Button disabled={processing} className="w-fit">
-                                Publish response
-                            </Button>
-                        </>
-                    )}
-                </Form>
-            ) : (
-                <p>Awaiting staff response.</p>
-            )}
-            {!customer && (
-                <PageHelp
-                    sections={helpSections}
-                    organizationId={organizationId}
-                />
-            )}
-            <Link
-                className="underline"
-                href={
-                    customer
-                        ? portalIndex([organizationId, customer.id])
-                        : staffIndex(organizationId)
-                }
-            >
-                Back to feedback
-            </Link>
-        </main>
+                    Back to feedback
+                </Link>
+            </PageContent>
+        </PageLayout>
     );
 }

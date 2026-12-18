@@ -1,6 +1,6 @@
 import { Head, Link } from '@inertiajs/react';
+import { PageHeader, PageLayout } from '@/components/page-layout';
 import { staff as guide } from '@/routes/help';
-import Heading from '@/components/heading';
 import DirectoryTable, {
     DirectoryPagination,
     type DirectoryPage,
@@ -30,21 +30,27 @@ export default function IssuesIndex({
     records: DirectoryPage<IssueRow>;
 }) {
     return (
-        <main className="max-w-5xl space-y-6 p-6">
+        <PageLayout>
             <Head title="Operational issues" />
-            <Heading title="Operational issues" />
-            <div className="flex flex-wrap gap-2">
-                <Button asChild variant="outline">
-                    <Link href={taskRegister(organizationId)}>
-                        Corrective task register
-                    </Link>
-                </Button>
-                {canRecord && (
-                    <Button asChild>
-                        <Link href={create(organizationId)}>Record issue</Link>
-                    </Button>
-                )}
-            </div>
+            <PageHeader
+                title="Operational issues"
+                actions={
+                    <div className="flex flex-wrap gap-2">
+                        <Button asChild variant="outline">
+                            <Link href={taskRegister(organizationId)}>
+                                Corrective task register
+                            </Link>
+                        </Button>
+                        {canRecord && (
+                            <Button asChild>
+                                <Link href={create(organizationId)}>
+                                    Record issue
+                                </Link>
+                            </Button>
+                        )}
+                    </div>
+                }
+            />
             {hasStaffGuide && (
                 <Link className="block underline" href={guide(organizationId)}>
                     Guide to feedback and corrective actions
@@ -96,6 +102,6 @@ export default function IssuesIndex({
                 ))}
             </DirectoryTable>
             <DirectoryPagination {...records} />
-        </main>
+        </PageLayout>
     );
 }

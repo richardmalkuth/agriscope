@@ -1,5 +1,5 @@
 import { Head, Link } from '@inertiajs/react';
-import Heading from '@/components/heading';
+import { PageHeader, PageLayout } from '@/components/page-layout';
 import DirectoryTable, {
     DirectoryPagination,
     type DirectoryPage,
@@ -18,15 +18,19 @@ export default function PortalTasks({
     records: DirectoryPage<PublishedTask>;
 }) {
     return (
-        <main className="max-w-4xl space-y-6 p-6">
+        <PageLayout>
             <Head title="Corrective tasks" />
-            <Link
-                className="underline"
-                href={portal([organizationId, customerId])}
-            >
-                Customer portal
-            </Link>
-            <Heading title="Corrective tasks" />
+            <PageHeader
+                title="Corrective tasks"
+                actions={
+                    <Link
+                        className="underline"
+                        href={portal([organizationId, customerId])}
+                    >
+                        Customer portal
+                    </Link>
+                }
+            />
             <DirectoryTable
                 label="Published corrective tasks"
                 columns={['Required action', 'Due date', 'Status', 'Actions']}
@@ -58,6 +62,6 @@ export default function PortalTasks({
                 ))}
             </DirectoryTable>
             <DirectoryPagination {...records} />
-        </main>
+        </PageLayout>
     );
 }

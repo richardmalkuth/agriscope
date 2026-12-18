@@ -1,5 +1,5 @@
 import { Head } from '@inertiajs/react';
-import Heading from '@/components/heading';
+import { PageHeader, PageLayout } from '@/components/page-layout';
 import DirectoryTable, {
     DirectoryPagination,
 } from '@/components/directory-table';
@@ -22,9 +22,9 @@ export default function ProductCatalog({
     items: DirectoryPage<Item>;
 }) {
     return (
-        <main className="max-w-6xl space-y-6 p-6">
+        <PageLayout>
             <Head title="Product catalog" />
-            <Heading title="Product catalog" />
+            <PageHeader title="Product catalog" />
             <DirectoryTable
                 label="Product catalog"
                 columns={[
@@ -49,6 +49,6 @@ export default function ProductCatalog({
                 ))}
             </DirectoryTable>
             <DirectoryPagination {...items} />
-        </main>
+        </PageLayout>
     );
 }

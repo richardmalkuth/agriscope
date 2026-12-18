@@ -116,7 +116,7 @@ export default function DirectoryTable({
     children: ReactNode;
 }) {
     return (
-        <div className="overflow-x-auto rounded-md border">
+        <div className="overflow-x-auto rounded-md border bg-card">
             <table aria-label={label} className="w-full text-left text-sm">
                 <thead className="bg-muted">
                     <tr>

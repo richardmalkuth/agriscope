@@ -1,6 +1,7 @@
 import { Head, Link, usePage } from '@inertiajs/react';
 import { ArrowRight } from 'lucide-react';
 import Heading from '@/components/heading';
+import { PageHeader, PageLayout } from '@/components/page-layout';
 import InspectionFollowUp, {
     type FollowUp,
 } from '@/components/inspection-follow-up';
@@ -41,20 +42,9 @@ export default function Dashboard({
     );
 
     return (
-        <main className="mx-auto grid w-full max-w-6xl gap-7 p-4 sm:p-6 lg:p-8">
+        <PageLayout>
             <Head title="Dashboard" />
-            <header className="border-b pb-5">
-                <div>
-                    <h1 className="text-2xl font-semibold tracking-tight">
-                        Dashboard
-                    </h1>
-                    {organization && (
-                        <p className="text-sm text-muted-foreground">
-                            {organization.name}
-                        </p>
-                    )}
-                </div>
-            </header>
+            <PageHeader title="Dashboard" description={organization?.name} />
             {administration.systemAccess === 'enroll' && (
                 <Button asChild className="w-fit">
                     <Link href={security()}>
@@ -138,7 +128,7 @@ export default function Dashboard({
                         </Link>
                     </footer>
                 )}
-        </main>
+        </PageLayout>
     );
 }
 

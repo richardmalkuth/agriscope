@@ -1,5 +1,5 @@
 import { Head, Link } from '@inertiajs/react';
-import Heading from '@/components/heading';
+import { PageHeader, PageLayout } from '@/components/page-layout';
 import DirectoryTable from '@/components/directory-table';
 import { create } from '@/routes/help/revisions';
 
@@ -13,9 +13,9 @@ type Guide = {
 
 export default function HelpRevisions({ guides }: { guides: Guide[] }) {
     return (
-        <main className="max-w-4xl space-y-6 p-6">
+        <PageLayout>
             <Head title="Guide revisions" />
-            <Heading
+            <PageHeader
                 title="Guide revisions"
                 description="Propose an update to a published guide in the shared AgriScope library."
             />
@@ -52,6 +52,6 @@ export default function HelpRevisions({ guides }: { guides: Guide[] }) {
                     </tr>
                 ))}
             </DirectoryTable>
-        </main>
+        </PageLayout>
     );
 }

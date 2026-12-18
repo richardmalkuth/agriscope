@@ -1,3 +1,4 @@
+import { PageHeader, PageLayout } from '@/components/page-layout';
 import DirectoryTable from '@/components/directory-table';
 import { Form, Head, Link } from '@inertiajs/react';
 import Heading from '@/components/heading';
@@ -34,18 +35,24 @@ export default function AccessReviews({
     invitations,
 }: Props) {
     return (
-        <main className="max-w-2xl space-y-6 p-6">
+        <PageLayout>
             <Head title="Manage members" />
-            <Heading title="Manage members" />
-            <Button asChild>
-                <Link href={create(organization.id)}>Invite a member</Link>
-            </Button>
+            <PageHeader
+                title="Manage members"
+                actions={
+                    <Button asChild>
+                        <Link href={create(organization.id)}>
+                            Invite a member
+                        </Link>
+                    </Button>
+                }
+            />
             <section aria-label="Organization members">
                 <Heading variant="small" title="Organization members" />
                 {members.data.length ? (
-                    <div className="overflow-x-auto">
+                    <div className="overflow-x-auto rounded-md border bg-card">
                         <table className="w-full text-left text-sm">
-                            <thead>
+                            <thead className="bg-muted">
                                 <tr className="border-b">
                                     <th className="p-3">Name</th>
                                     <th className="p-3">Email</th>
@@ -210,6 +217,6 @@ export default function AccessReviews({
             <Link href={dashboard()} className="underline">
                 Back to dashboard
             </Link>
-        </main>
+        </PageLayout>
     );
 }

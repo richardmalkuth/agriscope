@@ -1,7 +1,7 @@
 import { Head, Link } from '@inertiajs/react';
+import { PageHeader, PageLayout } from '@/components/page-layout';
 import { staff as guide } from '@/routes/help';
 import PageHelp, { type HelpLink } from '@/components/page-help';
-import Heading from '@/components/heading';
 import { Button } from '@/components/ui/button';
 import DirectoryTable, {
     DirectoryPagination,
@@ -26,21 +26,24 @@ export default function FeedbackIndex({
     records: DirectoryPage<FeedbackRow>;
 }) {
     return (
-        <main className="max-w-5xl space-y-6 p-6">
+        <PageLayout>
             <Head title="Delivery feedback" />
-            <Heading
+            <PageHeader
                 title={
                     customer ? 'Delivery feedback' : 'Customer feedback inbox'
                 }
                 description={customer?.name}
+                actions={
+                    customer &&
+                    canSubmit && (
+                        <Button asChild>
+                            <Link href={create([organizationId, customer.id])}>
+                                Submit delivery feedback
+                            </Link>
+                        </Button>
+                    )
+                }
             />
-            {customer && canSubmit && (
-                <Button asChild>
-                    <Link href={create([organizationId, customer.id])}>
-                        Submit delivery feedback
-                    </Link>
-                </Button>
-            )}
             {customer && (
                 <PageHelp
                     sections={helpSections}
@@ -103,6 +106,6 @@ export default function FeedbackIndex({
                 ))}
             </DirectoryTable>
             <DirectoryPagination {...records} />
-        </main>
+        </PageLayout>
     );
 }

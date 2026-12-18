@@ -1,4 +1,5 @@
 import { Head, Link } from '@inertiajs/react';
+import { PageLayout } from '@/components/page-layout';
 import { DirectoryHeader } from '@/components/directory-layout';
 import Heading from '@/components/heading';
 import { Button } from '@/components/ui/button';
@@ -26,7 +27,7 @@ export default function Grower({
     >;
 }) {
     return (
-        <main className="w-full min-w-0 space-y-6 p-4 sm:p-6">
+        <PageLayout>
             <Head title={grower.name} />
             <DirectoryHeader title={grower.code + ' · ' + grower.name}>
                 <Button asChild>
@@ -75,6 +76,6 @@ export default function Grower({
                 ))}
             </DirectoryTable>
             <DirectoryPagination {...sites} />
-        </main>
+        </PageLayout>
     );
 }

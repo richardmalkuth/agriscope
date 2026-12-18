@@ -1,4 +1,5 @@
 import { Form, Head, Link } from '@inertiajs/react';
+import { PageLayout } from '@/components/page-layout';
 import { SearchableSelect } from '@/components/ui/searchable-select';
 import { useState } from 'react';
 import { DirectoryHeader } from '@/components/directory-layout';
@@ -41,7 +42,7 @@ export default function OperationalSite({
     const facility = site.type.name === 'Packing Facility';
     const selected = assignments.find((f) => String(f.id) === farmId);
     return (
-        <main className="w-full min-w-0 space-y-6 p-4 sm:p-6">
+        <PageLayout>
             <Head title={site.name} />
             <DirectoryHeader title={site.code + ' · ' + site.name}>
                 <Button asChild>
@@ -168,6 +169,6 @@ export default function OperationalSite({
                     )}
                 </Form>
             )}
-        </main>
+        </PageLayout>
     );
 }

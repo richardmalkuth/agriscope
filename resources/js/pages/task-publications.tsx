@@ -1,5 +1,5 @@
 import { Form, Head } from '@inertiajs/react';
-import Heading from '@/components/heading';
+import { PageHeader, PageLayout } from '@/components/page-layout';
 import DirectoryTable from '@/components/directory-table';
 import { Button } from '@/components/ui/button';
 import { publish, withdraw } from '@/routes/issues/tasks/publications';
@@ -17,13 +17,13 @@ export default function TaskPublications({
     customers: { id: number; name: string; publication: number | null }[];
 }) {
     return (
-        <main className="max-w-3xl space-y-6 p-6">
+        <PageLayout>
             <Head title="Customer publication" />
-            <Heading
+            <PageHeader
                 title={`Publish task #${task.id}`}
                 description="Choose which customers can see the following task details."
             />
-            <div className="space-y-1 rounded-md border p-4">
+            <div className="space-y-1 rounded-md border bg-card p-4">
                 <p className="whitespace-pre-wrap">{task.required_action}</p>
                 <p>
                     Due {task.due_date} · {task.status}
@@ -73,6 +73,6 @@ export default function TaskPublications({
                     );
                 })}
             </DirectoryTable>
-        </main>
+        </PageLayout>
     );
 }

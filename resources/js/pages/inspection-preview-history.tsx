@@ -1,5 +1,5 @@
 import { Head, Link } from '@inertiajs/react';
-import Heading from '@/components/heading';
+import { PageHeader, PageLayout } from '@/components/page-layout';
 import DirectoryTable, {
     DirectoryPagination,
     type DirectoryPage,
@@ -22,12 +22,16 @@ export default function History({
     rows: DirectoryPage<PreviewSummary>;
 }) {
     return (
-        <main className="w-full space-y-5 p-6">
+        <PageLayout>
             <Head title="Inspection preview history" />
-            <Heading title="Inspection preview history" />
-            <Link className="underline" href={show(organization.id)}>
-                Preview a workbook
-            </Link>
+            <PageHeader
+                title="Inspection preview history"
+                actions={
+                    <Link className="underline" href={show(organization.id)}>
+                        Preview a workbook
+                    </Link>
+                }
+            />
             <DirectoryTable
                 label="Inspection previews"
                 columns={[
@@ -65,6 +69,6 @@ export default function History({
                 ))}
             </DirectoryTable>
             <DirectoryPagination {...rows} />
-        </main>
+        </PageLayout>
     );
 }

@@ -1,6 +1,6 @@
 import { Form, Head } from '@inertiajs/react';
+import { PageHeader, PageLayout } from '@/components/page-layout';
 import GuideSections, { type GuideSection } from '@/components/guide-sections';
-import Heading from '@/components/heading';
 import { Button } from '@/components/ui/button';
 import { decline, publish } from '@/routes/platform/help';
 type Guide = {
@@ -15,16 +15,16 @@ type Guide = {
 
 export default function HelpPublications({ guides }: { guides: Guide[] }) {
     return (
-        <main className="max-w-3xl space-y-6 p-6">
+        <PageLayout>
             <Head title="Help publications" />
-            <Heading
+            <PageHeader
                 title="Help publications"
                 description="Review each guide before publishing it to its audience across organizations."
             />
             {guides.map((guide) => (
                 <details
                     key={guide.id}
-                    className="space-y-4 rounded-md border p-4"
+                    className="space-y-4 rounded-md border bg-card p-4"
                 >
                     <summary className="cursor-pointer">
                         <span className="font-semibold">{guide.title}</span>
@@ -66,6 +66,6 @@ export default function HelpPublications({ guides }: { guides: Guide[] }) {
                     )}
                 </details>
             ))}
-        </main>
+        </PageLayout>
     );
 }

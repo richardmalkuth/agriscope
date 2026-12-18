@@ -1,5 +1,5 @@
 import { Form, Head, Link } from '@inertiajs/react';
-import Heading from '@/components/heading';
+import { PageHeader, PageLayout } from '@/components/page-layout';
 import DirectoryTable from '@/components/directory-table';
 import { Button } from '@/components/ui/button';
 import { update } from '@/routes/issues/photos';
@@ -19,9 +19,9 @@ export default function PhotoPublications({
     customers: { id: number; name: string; publication: number | null }[];
 }) {
     return (
-        <main className="max-w-3xl space-y-6 p-6">
+        <PageLayout>
             <Head title="Publish completion photo" />
-            <Heading
+            <PageHeader
                 title={`Publish photo #${eventId}`}
                 description={`Choose which customers with access to task #${taskId} can open this photo.`}
             />
@@ -80,6 +80,6 @@ export default function PhotoPublications({
             >
                 Manage task publication
             </Link>
-        </main>
+        </PageLayout>
     );
 }

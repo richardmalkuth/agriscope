@@ -1,3 +1,4 @@
+import { PageHeader, PageLayout } from '@/components/page-layout';
 import DirectoryTable from '@/components/directory-table';
 import { Head, Link } from '@inertiajs/react';
 import { customer as guide } from '@/routes/help';
@@ -28,9 +29,9 @@ export default function CustomerPortal({
     helpContext,
 }: Props) {
     return (
-        <main className="max-w-2xl space-y-6 p-6">
+        <PageLayout>
             <Head title={customer} />
-            <Heading title={customer} description={role} />
+            <PageHeader title={customer} description={role} />
             {helpContext && (
                 <Link
                     className="block underline"
@@ -42,41 +43,45 @@ export default function CustomerPortal({
                     Guide to delivery feedback and corrective tasks
                 </Link>
             )}
-            {inspectionContext && (
-                <Button asChild variant="outline">
-                    <Link
-                        href={inspectionSummaries([
-                            inspectionContext.organizationId,
-                            inspectionContext.customerId,
-                        ])}
-                    >
-                        Inspection summaries
-                    </Link>
-                </Button>
-            )}
-            {taskContext && (
-                <Button asChild variant="outline">
-                    <Link
-                        href={tasks([
-                            taskContext.organizationId,
-                            taskContext.customerId,
-                        ])}
-                    >
-                        Corrective tasks
-                    </Link>
-                </Button>
-            )}
-            {feedbackContext && (
-                <Button asChild variant="outline">
-                    <Link
-                        href={feedback([
-                            feedbackContext.organizationId,
-                            feedbackContext.customerId,
-                        ])}
-                    >
-                        Delivery feedback
-                    </Link>
-                </Button>
+            {(inspectionContext || taskContext || feedbackContext) && (
+                <div className="flex flex-wrap gap-2">
+                    {inspectionContext && (
+                        <Button asChild variant="outline">
+                            <Link
+                                href={inspectionSummaries([
+                                    inspectionContext.organizationId,
+                                    inspectionContext.customerId,
+                                ])}
+                            >
+                                Inspection summaries
+                            </Link>
+                        </Button>
+                    )}
+                    {taskContext && (
+                        <Button asChild variant="outline">
+                            <Link
+                                href={tasks([
+                                    taskContext.organizationId,
+                                    taskContext.customerId,
+                                ])}
+                            >
+                                Corrective tasks
+                            </Link>
+                        </Button>
+                    )}
+                    {feedbackContext && (
+                        <Button asChild variant="outline">
+                            <Link
+                                href={feedback([
+                                    feedbackContext.organizationId,
+                                    feedbackContext.customerId,
+                                ])}
+                            >
+                                Delivery feedback
+                            </Link>
+                        </Button>
+                    )}
+                </div>
             )}
             <section className="space-y-2">
                 <Heading variant="small" title="Published Operational Sites" />
@@ -100,6 +105,6 @@ export default function CustomerPortal({
             <Link href={dashboard()} className="underline">
                 Back to dashboard
             </Link>
-        </main>
+        </PageLayout>
     );
 }

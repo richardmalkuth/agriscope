@@ -1,4 +1,5 @@
 import { Form, Head, Link } from '@inertiajs/react';
+import { PageHeader, PageLayout } from '@/components/page-layout';
 import Heading from '@/components/heading';
 import InputError from '@/components/input-error';
 import { Button } from '@/components/ui/button';
@@ -30,9 +31,9 @@ export default function AccessRequests({
     history,
 }: Props) {
     return (
-        <main className="max-w-5xl space-y-6 p-6">
+        <PageLayout>
             <Head title="Invitations and access changes" />
-            <Heading title="Your invitations" />
+            <PageHeader title="Your invitations" />
             <DirectoryTable
                 label="Your invitations"
                 columns={[
@@ -105,6 +106,6 @@ export default function AccessRequests({
             <Link href={dashboard()} className="underline">
                 Back to dashboard
             </Link>
-        </main>
+        </PageLayout>
     );
 }

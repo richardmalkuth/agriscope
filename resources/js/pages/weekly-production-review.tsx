@@ -1,6 +1,6 @@
 import { Form, Head, Link } from '@inertiajs/react';
+import { PageHeader, PageLayout } from '@/components/page-layout';
 import DirectoryTable from '@/components/directory-table';
-import Heading from '@/components/heading';
 import InputError from '@/components/input-error';
 import { Button } from '@/components/ui/button';
 import { confirm, create } from '@/routes/production/entry';
@@ -33,9 +33,9 @@ export default function WeeklyProductionReview({
     draft,
 }: Props) {
     return (
-        <main className="max-w-4xl space-y-6 p-6">
+        <PageLayout>
             <Head title="Review weekly production" />
-            <Heading
+            <PageHeader
                 title="Review weekly production"
                 description={`${farm.code} · ${farm.name} · ${draft.year}-W${String(draft.week).padStart(2, '0')}`}
             />
@@ -118,6 +118,6 @@ export default function WeeklyProductionReview({
                     </div>
                 )}
             </Form>
-        </main>
+        </PageLayout>
     );
 }
