@@ -33,13 +33,17 @@ class PublicDemoUserSeeder extends Seeder
         if ($passwords !== [] && (! is_string($ownerEmail) || ! filter_var($ownerEmail, FILTER_VALIDATE_EMAIL))) {
             throw new RuntimeException('Configure a valid PUBLIC_DEMO_OWNER_EMAIL before seeding initial accounts.');
         }
+        $mailer = config()->string('mail.default');
+        if ($passwords !== [] && ! in_array($mailer, ['brevo', 'resend'], true)) {
+            throw new RuntimeException('Configure MAIL_MAILER=brevo or MAIL_MAILER=resend before seeding initial accounts.');
+        }
 
         $this->call(PublicDemoInitialDataSeeder::class);
         $organization = Organization::where('demo_key', Organization::PUBLIC_DEMO)->sole();
         $previousTeam = getPermissionsTeamId();
         try {
             setPermissionsTeamId($organization->id);
-            DB::transaction(function () use ($roles, $passwords, $organization, $ownerEmail): void {
+            DB::transaction(function () use ($roles, $passwords, $organization, $ownerEmail, $mailer): void {
                 foreach ($roles as $name => $role) {
                     if (! isset($passwords[$name])) {
                         continue;
@@ -67,9 +71,9 @@ class PublicDemoUserSeeder extends Seeder
                 }
                 if ($passwords !== []) {
                     try {
-                        Notification::route('mail', $ownerEmail)->notifyNow(new PublicDemoCredentials($passwords));
+                        Notification::route('mail', $ownerEmail)->notifyNow(new PublicDemoCredentials($passwords, $mailer));
                     } catch (Throwable) {
-                        throw new RuntimeException('Initial account credentials could not be emailed. Check the Resend configuration and retry seeding.');
+                        throw new RuntimeException('Initial account credentials could not be emailed. Check the configured mail provider and retry seeding.');
                     }
                 }
             });

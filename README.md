@@ -27,7 +27,7 @@ Agricultural reporting follows ISO week-years, with four-week reporting periods 
 - **Excel:** Laravel Excel (Maatwebsite) and PhpSpreadsheet
 - **Architecture:** Modular Laravel application using `internachi/modular`
 - **Quality:** Pest, Larastan, Laravel Pint, TypeScript checks, and GitHub Actions
-- **Authentication and email:** Cloudflare Turnstile and Resend
+- **Authentication and email:** Cloudflare Turnstile, Brevo, and Resend support
 
 ## Architecture
 
@@ -108,9 +108,11 @@ php artisan test --compact tests/Feature/WeeklyProductionImportTest.php
 
 ## Public demo deployment
 
-The planned public deployment uses Laravel Cloud with environment-specific configuration, managed PostgreSQL and cache resources, Resend, and Cloudflare Turnstile.
+The planned public deployment uses Laravel Cloud with environment-specific configuration, managed PostgreSQL and cache resources, Brevo, and Cloudflare Turnstile.
 
-Configure the deployment's secrets through the hosting platform. The public demo seeder requires `PUBLIC_DEMO_OWNER_EMAIL` and a working Resend configuration. It creates the initial fictional organization and private test accounts, then emails the randomly generated account credentials to the configured owner.
+Configure the deployment's secrets through the hosting platform. Select `MAIL_MAILER=brevo`, set `BREVO_SMTP_LOGIN` and `BREVO_SMTP_KEY`, and configure `MAIL_FROM_ADDRESS` using a verified Brevo sender. Resend remains available by selecting `MAIL_MAILER=resend` and configuring `RESEND_API_KEY` and a valid sender address.
+
+The public demo seeder requires `PUBLIC_DEMO_OWNER_EMAIL` and a working Brevo or Resend configuration. It creates the initial fictional organization and private test accounts, then emails the randomly generated account credentials to the configured owner.
 
 The production seeder can be run after migrations:
 

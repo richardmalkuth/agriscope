@@ -9,8 +9,8 @@ use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Facades\Notification;
 
-test('public initialization seeds only the fictional demo catalog and four private test accounts idempotently', function () {
-    config(['demo.owner_email' => 'owner@example.test']);
+test('public initialization seeds only the fictional demo catalog and four private test accounts idempotently', function (string $mailer) {
+    config(['demo.owner_email' => 'owner@example.test', 'mail.default' => $mailer]);
     Notification::fake();
     $this->seed(PublicDemoUserSeeder::class);
     $organization = Organization::sole();
@@ -40,7 +40,7 @@ test('public initialization seeds only the fictional demo catalog and four priva
     $this->assertDatabaseCount('operational_sites', 112);
     $this->assertDatabaseCount('farm_facility_assignments', 61);
     expect($admin->fresh()->password)->toBe($admin->password);
-    Notification::assertSentOnDemand(PublicDemoCredentials::class, function (PublicDemoCredentials $notification, array $channels, AnonymousNotifiable $notifiable): bool {
+    Notification::assertSentOnDemand(PublicDemoCredentials::class, function (PublicDemoCredentials $notification, array $channels, AnonymousNotifiable $notifiable) use ($mailer): bool {
         expect($notifiable->routes['mail'])->toBe('owner@example.test');
         expect(array_keys($notification->passwords))->toBe(['sysadmin', 'admin01', 'manager01', 'customer01']);
         expect(array_unique($notification->passwords))->toHaveCount(4);
@@ -48,12 +48,12 @@ test('public initialization seeds only the fictional demo catalog and four priva
             expect(strlen($password))->toBe(32);
             expect(Hash::check($password, User::whereEmail($name.'@example.test')->sole()->password))->toBeTrue();
         }
-        expect($notification->toMail($notifiable)->mailer)->toBe('resend');
+        expect($notification->toMail($notifiable)->mailer)->toBe($mailer);
 
         return true;
     });
     Notification::assertSentOnDemandOnce(PublicDemoCredentials::class);
-});
+})->with(['brevo', 'resend']);
 
 test('public initialization requires a valid private owner email before creating accounts', function () {
     config(['demo.owner_email' => null]);
@@ -66,7 +66,7 @@ test('public initialization requires a valid private owner email before creating
 });
 
 test('public initialization rolls back new accounts when sending credentials fails', function () {
-    config(['demo.owner_email' => 'owner@example.test']);
+    config(['demo.owner_email' => 'owner@example.test', 'mail.default' => 'brevo']);
     Notification::shouldReceive('sendNow')->once()->andThrow(new RuntimeException('Delivery failed'));
 
     expect(fn () => $this->seed(PublicDemoUserSeeder::class))->toThrow(RuntimeException::class, 'Initial account credentials could not be emailed');
@@ -75,3 +75,13 @@ test('public initialization rolls back new accounts when sending credentials fai
     $this->assertDatabaseCount('system_administrators', 0);
     $this->assertDatabaseCount('registered_email_addresses', 0);
 });
+
+test('public initialization refuses mailers that could discard or log account credentials', function (string $mailer) {
+    config(['demo.owner_email' => 'owner@example.test', 'mail.default' => $mailer]);
+    Notification::fake();
+
+    expect(fn () => $this->seed(PublicDemoUserSeeder::class))->toThrow(RuntimeException::class, 'Configure MAIL_MAILER=brevo or MAIL_MAILER=resend');
+
+    $this->assertDatabaseCount('users', 0);
+    Notification::assertNothingSent();
+})->with(['log', 'array', 'failover']);
