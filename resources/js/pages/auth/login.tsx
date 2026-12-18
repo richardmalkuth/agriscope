@@ -1,5 +1,7 @@
 import { Form, Head } from '@inertiajs/react';
+import { useState } from 'react';
 import InputError from '@/components/input-error';
+import LoginTurnstile from '@/components/login-turnstile';
 import PasswordInput from '@/components/password-input';
 import TextLink from '@/components/text-link';
 import { Button } from '@/components/ui/button';
@@ -14,9 +16,19 @@ import { request } from '@/routes/password';
 type Props = {
     status?: string;
     canResetPassword: boolean;
+    turnstileRequired: boolean;
+    turnstileSiteKey: string | null;
 };
 
-export default function Login({ status, canResetPassword }: Props) {
+export default function Login({
+    status,
+    canResetPassword,
+    turnstileRequired,
+    turnstileSiteKey,
+}: Props) {
+    const [token, setToken] = useState('');
+    const [challenge, setChallenge] = useState(0);
+
     return (
         <>
             <Head title="Log in" />
@@ -24,6 +36,12 @@ export default function Login({ status, canResetPassword }: Props) {
             <Form
                 {...store.form()}
                 resetOnSuccess={['password']}
+                onFinish={() => {
+                    if (turnstileRequired) {
+                        setToken('');
+                        setChallenge((current) => current + 1);
+                    }
+                }}
                 className="flex flex-col gap-6"
             >
                 {({ processing, errors }) => (
@@ -77,11 +95,41 @@ export default function Login({ status, canResetPassword }: Props) {
                                 <Label htmlFor="remember">Remember me</Label>
                             </div>
 
+                            {turnstileRequired && (
+                                <div className="grid gap-2">
+                                    <input
+                                        type="hidden"
+                                        name="turnstile_token"
+                                        value={token}
+                                    />
+                                    {turnstileSiteKey ? (
+                                        <LoginTurnstile
+                                            key={challenge}
+                                            siteKey={turnstileSiteKey}
+                                            onToken={setToken}
+                                        />
+                                    ) : (
+                                        <p
+                                            role="alert"
+                                            className="text-sm text-destructive"
+                                        >
+                                            The sign-in security check is
+                                            temporarily unavailable.
+                                        </p>
+                                    )}
+                                    <InputError
+                                        message={errors.turnstile_token}
+                                    />
+                                </div>
+                            )}
+
                             <Button
                                 type="submit"
                                 className="mt-4 w-full"
                                 tabIndex={4}
-                                disabled={processing}
+                                disabled={
+                                    processing || (turnstileRequired && !token)
+                                }
                                 data-test="login-button"
                             >
                                 {processing && <Spinner />}

@@ -22,6 +22,7 @@ class WeeklyProductionEntryController
         $organization = $request->attributes->get('activeOrganization');
         abort_unless($organization instanceof Organization && $organization->id === $organizationId, 404);
         Gate::authorize('enterWeeklyProduction', $organization);
+        abort_if($request->user()->isPublicDemoParticipant($organization), 403);
 
         return $organization;
     }

@@ -177,7 +177,7 @@ class OperationalIssueController
             });
 
         return Inertia::render('issues-show', ['organizationId' => $organizationId, 'issue' => $issue, 'history' => $history, 'sourceFeedbackId' => $sourceFeedbackId,
-            'requiresPhotoCode' => $actor->hasEnabledTwoFactorAuthentication(), 'csrfToken' => $request->session()->token(),
+            'requiresPhotoCode' => $actor->requiresSensitiveActionCode(), 'csrfToken' => $request->session()->token(),
             'canAssign' => $canAssign, 'reportFarmCode' => $reportFarmCode, 'sourceDefectCodes' => $sourceDefectCodes,
             'helpSections' => $guide?->visibleSections(['manage' => $canAssign, 'work' => $canSubmit])
                 ->whereIn('anchor', $topics)->select(['anchor', 'heading'])->values() ?? [],

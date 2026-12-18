@@ -37,6 +37,7 @@ final class WeeklyProductionImportController
             'weeks' => WeeklyWorkbookWindow::weeks($request->user()),
             'selectedWeek' => is_string($selectedWeek) && preg_match('/^\d{4}-W\d{2}$/D', $selectedWeek) ? $selectedWeek : null,
             'canDownloadSample' => $organization->isPublicDemo(),
+            'hasDailyDemoUploadLimit' => $request->user()->isPublicDemoParticipant($organization),
             'downloadError' => $request->session()->get('sampleDownloadError'),
             'draft' => $draft,
         ]);

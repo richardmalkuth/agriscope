@@ -40,6 +40,7 @@ type WorkbookUpload = {
 };
 type Props = {
     demo: boolean;
+    hasDailyDemoUploadLimit: boolean;
     canDownloadSample: boolean;
     organization: { id: number; name: string };
     weeks: string[];
@@ -48,6 +49,7 @@ type Props = {
 export default function InspectionUpload({
     organization,
     demo,
+    hasDailyDemoUploadLimit,
     canDownloadSample,
     weeks,
 }: Props) {
@@ -61,6 +63,12 @@ export default function InspectionUpload({
         <main className="max-w-4xl space-y-5 p-6">
             <Head title="Pre-departure inspection upload" />
             <Heading title="Pre-departure inspection upload" />
+            {hasDailyDemoUploadLimit && (
+                <p className="text-sm text-muted-foreground">
+                    Your demo account can submit one workbook for preview every
+                    24 hours, shared across inspection and production.
+                </p>
+            )}
             <p className="text-sm text-muted-foreground">
                 One workbook can cover multiple farms. Choose the product,
                 consignee, and market together in column A for each sampled box.

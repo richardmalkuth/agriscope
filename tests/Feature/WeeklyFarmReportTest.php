@@ -75,6 +75,13 @@ test('an encoder can revise both current week quantities from the report and eac
     $this->patch($url, array_replace($largeEdit, ['actual' => '100']))->assertSessionHasNoErrors();
     $this->assertDatabaseHas('weekly_production_records', $record + ['estimated_boxes' => 85, 'produced_boxes' => 100]);
 
+    $this->user->forceFill(['demo_role' => 'Encoder'])->save();
+    $nextEdit = array_replace($largeEdit, ['before_actual' => '100', 'actual' => '110']);
+    $this->patch($url, $nextEdit)->assertSessionHasErrors(['entries' => 'Demo accounts can save farm report quantity edits once per hour.']);
+    $this->travel(60)->minutes();
+    $this->patch($url, $nextEdit)->assertSessionHasNoErrors();
+    $this->assertDatabaseHas('weekly_production_records', $record + ['estimated_boxes' => 85, 'produced_boxes' => 110]);
+
     $this->farm->delete();
     $this->get($this->report)->assertInertia(fn (AssertableInertia $page) => $page
         ->where('canEditQuantities', false)->where('estimatedTotal', '85'));

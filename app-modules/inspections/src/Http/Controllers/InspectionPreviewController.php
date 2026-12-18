@@ -39,6 +39,7 @@ class InspectionPreviewController
         return Inertia::render('inspection-upload', [
             'organization' => $org->only('id', 'name'),
             'demo' => $org->isPublicDemo(),
+            'hasDailyDemoUploadLimit' => $request->user()->isPublicDemoParticipant($org),
             'canDownloadSample' => $org->isPublicDemo() || $request->user()->hasSystemAccess(),
             'weeks' => InspectionUploadWindow::weeks($request->user()),
         ]);

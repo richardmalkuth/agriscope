@@ -49,9 +49,9 @@ final class SaveWeeklyProduction
     }
 
     /** @param list<Change> $changes */
-    public function confirm(Organization $organization, int $actorId, int $farmId, int $year, int $week, array $changes, ProductionQuantity $kind = ProductionQuantity::Actual): void
+    public function confirm(Organization $organization, int $actorId, int $farmId, int $year, int $week, array $changes, ProductionQuantity $kind = ProductionQuantity::Actual, bool $fromReport = false): void
     {
-        DB::transaction(function () use ($organization, $actorId, $farmId, $year, $week, $changes, $kind) {
+        DB::transaction(function () use ($organization, $actorId, $farmId, $year, $week, $changes, $kind, $fromReport) {
             $current = $this->preview($organization, $farmId, $year, $week, array_column($changes, 'after', 'id'), $kind);
             if ($current !== $changes) {
                 throw ValidationException::withMessages(['entries' => 'The catalog or recorded quantities changed. Preview the entries again before confirming.']);
@@ -68,7 +68,8 @@ final class SaveWeeklyProduction
                 ['organization_id', 'iso_year', 'iso_week', 'farm_id', 'commodity_id', 'product_specification_id', 'grade'],
                 [$kind->column(), 'updated_at']);
             DB::table('audit_events')->insert(['organization_id' => $organization->id, 'user_id' => $actorId, 'action' => $kind === ProductionQuantity::Estimate ? 'production.estimate_confirmed' : 'production.week_confirmed',
-                'occurred_at' => $now, 'details' => json_encode(['farm_id' => $farmId, 'year' => $year, 'week' => $week, 'changes' => $changes], JSON_THROW_ON_ERROR)]);
+                'occurred_at' => $now, 'details' => json_encode(['farm_id' => $farmId, 'year' => $year, 'week' => $week, 'changes' => $changes]
+                    + ($fromReport ? ['source' => 'farm_report'] : []), JSON_THROW_ON_ERROR)]);
         });
     }
 

@@ -4,6 +4,7 @@ namespace App\Models;
 
 use Carbon\CarbonImmutable;
 use Database\Factories\UserFactory;
+use Illuminate\Auth\Notifications\VerifyEmail;
 use Illuminate\Contracts\Auth\MustVerifyEmail;
 use Illuminate\Database\Eloquent\Attributes\Fillable;
 use Illuminate\Database\Eloquent\Attributes\Hidden;
@@ -13,7 +14,9 @@ use Illuminate\Database\Eloquent\Relations\BelongsToMany;
 use Illuminate\Database\Eloquent\SoftDeletes;
 use Illuminate\Foundation\Auth\User as Authenticatable;
 use Illuminate\Notifications\Notifiable;
+use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Validation\ValidationException;
 use Laravel\Fortify\TwoFactorAuthenticatable;
 use Spatie\Permission\Traits\HasRoles;
 
@@ -44,9 +47,42 @@ class User extends Authenticatable implements MustVerifyEmail
         return DB::table('system_administrators')->where('user_id', $this->getKey())->exists();
     }
 
+    public function requiresAdministratorTwoFactor(): bool
+    {
+        return $this->isSystemAdministrator() || DB::table('model_has_roles as assignment')
+            ->join('roles', 'roles.id', '=', 'assignment.role_id')
+            ->join('organization_memberships as membership', function ($join): void {
+                $join->on('membership.organization_id', '=', 'assignment.organization_id')
+                    ->on('membership.user_id', '=', 'assignment.model_id');
+            })
+            ->where('assignment.model_type', $this->getMorphClass())
+            ->where('assignment.model_id', $this->id)
+            ->where('roles.name', 'Organization Administrator')->exists();
+    }
+
+    public function isPublicDemoParticipant(Organization $organization): bool
+    {
+        return $organization->isPublicDemo() && in_array($this->demo_role, Organization::PUBLIC_ROLES, true);
+    }
+
+    public function sendEmailVerificationNotification(): void
+    {
+        if (! Cache::add('email-verification:'.$this->id, true, now()->addDay())) {
+            throw ValidationException::withMessages(['email' => 'A verification email can be sent once every 24 hours. Use the link already sent to your inbox.']);
+        }
+
+        $this->notify(new VerifyEmail);
+    }
+
     public function hasSystemAccess(): bool
     {
-        return $this->hasVerifiedEmail() && $this->hasEnabledTwoFactorAuthentication() && $this->isSystemAdministrator();
+        return $this->hasVerifiedEmail() && $this->isSystemAdministrator()
+            && (! config('fortify.two_factor_enabled') || $this->hasEnabledTwoFactorAuthentication());
+    }
+
+    public function requiresSensitiveActionCode(): bool
+    {
+        return (bool) config('fortify.two_factor_enabled') && $this->hasEnabledTwoFactorAuthentication();
     }
 
     public function canDraftHelp(?Organization $organization): bool

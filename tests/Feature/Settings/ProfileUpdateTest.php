@@ -56,6 +56,19 @@ test('email is stored in lowercase so the user can still log in', function () {
     $this->assertAuthenticatedAs($user);
 });
 
+test('a user can change email once every 24 hours and still edit their name', function () {
+    $user = User::factory()->create();
+    $this->actingAs($user);
+    $this->patch(route('profile.update'), ['name' => 'Test User', 'email' => 'first@example.test'])->assertSessionHasNoErrors();
+    $this->patch(route('profile.update'), ['name' => 'Test User', 'email' => 'second@example.test'])->assertSessionHasErrors('email');
+    expect($user->refresh()->email)->toBe('first@example.test');
+    $this->patch(route('profile.update'), ['name' => 'Updated Name', 'email' => 'first@example.test'])->assertSessionHasNoErrors();
+
+    $this->travel(24)->hours();
+    $this->patch(route('profile.update'), ['name' => 'Updated Name', 'email' => 'second@example.test'])->assertSessionHasNoErrors();
+    expect($user->refresh()->email)->toBe('second@example.test');
+});
+
 test('email must be unique regardless of case', function () {
     User::factory()->create(['email' => 'taken@example.com']);
 

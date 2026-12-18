@@ -33,7 +33,8 @@ class PlatformUserController extends Controller
             return [
                 ...$user->only('id', 'name', 'email'), 'systemAdministrator' => $system,
                 'disabled' => $user->trashed(),
-                'systemActive' => ! $user->trashed() && $system && $user->hasVerifiedEmail() && $user->hasEnabledTwoFactorAuthentication(),
+                'systemActive' => ! $user->trashed() && $system && $user->hasVerifiedEmail()
+                    && (! config('fortify.two_factor_enabled') || $user->hasEnabledTwoFactorAuthentication()),
                 'organizations' => $user->organizations->sortBy('name')->values()->map(fn (Organization $org): array => [
                     'name' => $org->name, 'roles' => $roles->get($user->id)?->get($org->id)?->pluck('name') ?? [],
                 ]),
@@ -88,7 +89,7 @@ class PlatformUserController extends Controller
 
         return Inertia::render('platform-user-access', [
             'account' => [...$user->only('id', 'name', 'email'), 'verified' => $user->hasVerifiedEmail(),
-                'twoFactor' => $user->hasEnabledTwoFactorAuthentication(), 'systemAdministrator' => $user->isSystemAdministrator()],
+                'twoFactor' => $user->requiresSensitiveActionCode(), 'systemAdministrator' => $user->isSystemAdministrator()],
             'organizations' => $access,
         ]);
     }

@@ -12,7 +12,7 @@ class RequireSystemAdministrator
     {
         $user = $request->user();
         abort_unless($user && $user->isSystemAdministrator(), 403);
-        if (! $user->hasEnabledTwoFactorAuthentication()) {
+        if (config('fortify.two_factor_enabled') && ! $user->hasEnabledTwoFactorAuthentication()) {
             return to_route('security.edit');
         }
 

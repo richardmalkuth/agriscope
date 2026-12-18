@@ -145,6 +145,27 @@ test('demo actual samples skip confirmed cells while current week estimate sampl
     $book->disconnectWorksheets();
 });
 
+test('public demo accounts share one daily upload across workflows and can confirm their preview', function () {
+    $this->week = '2027-W01';
+    $this->organization->forceFill(['demo_key' => Organization::PUBLIC_DEMO, 'enabled_workflows' => ['production', 'inspection']])->save();
+    $this->actor->forceFill(['demo_role' => 'Encoder'])->save();
+    setPermissionsTeamId($this->organization->id);
+    $this->actor->syncRoles(['Encoder']);
+    $actual = ($this->downloadWorkbook)(['sample' => 1]);
+    $estimate = ($this->downloadWorkbook)(['kind' => 'estimate', 'sample' => 1]);
+    $review = $this->post(route('production.upload.preview', [$this->organization, 'actual']), ['week' => $this->week, 'workbook' => $actual])
+        ->assertSessionHasNoErrors()->assertRedirect();
+    parse_str(parse_url($review->headers->get('Location'), PHP_URL_QUERY), $query);
+    $this->post(route('production.upload.confirm', [$this->organization, 'actual', $query['preview']]))->assertSessionHasNoErrors();
+    $this->post(route('production.upload.preview', [$this->organization, 'estimate']), ['week' => $this->week, 'workbook' => $estimate])->assertSessionHasErrors('workbook');
+    $this->postJson(route('inspection-upload.preview', $this->organization), ['workbook' => UploadedFile::fake()->create('inspection.xlsx')])
+        ->assertUnprocessable()->assertJsonValidationErrors('workbook');
+    $this->assertDatabaseCount('workbook_import_runs', 1);
+
+    $this->travel(24)->hours();
+    $this->post(route('production.upload.preview', [$this->organization, 'estimate']), ['week' => $this->week, 'workbook' => $estimate])->assertSessionHasNoErrors();
+});
+
 test('confirmation rolls back all farms when a later farm changed and expires when the upload window closes', function () {
     $file = ($this->downloadWorkbook)();
     ($this->editWorkbook)($file, ['B2' => 12, 'B3' => 22]);

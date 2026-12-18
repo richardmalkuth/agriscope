@@ -28,6 +28,7 @@ export default function WeeklyProductionImport({
     weeks,
     selectedWeek,
     canDownloadSample,
+    hasDailyDemoUploadLimit,
     downloadError,
     draft,
 }: {
@@ -36,6 +37,7 @@ export default function WeeklyProductionImport({
     weeks: string[];
     selectedWeek: string | null;
     canDownloadSample: boolean;
+    hasDailyDemoUploadLimit: boolean;
     downloadError: string | null;
     draft: Draft | null;
 }) {
@@ -190,6 +192,13 @@ export default function WeeklyProductionImport({
                                 </p>
                             )}
                             <div className="grid gap-2 border-t pt-4">
+                                {hasDailyDemoUploadLimit && (
+                                    <p className="text-sm text-muted-foreground">
+                                        Your demo account can submit one
+                                        workbook for preview every 24 hours,
+                                        shared across production and inspection.
+                                    </p>
+                                )}
                                 <Label htmlFor="workbook">
                                     Production workbook (.xlsx)
                                 </Label>

@@ -12,7 +12,7 @@ final readonly class VerifySensitiveActionCode
 
     public function allows(User $user, mixed $code): bool
     {
-        if (! $user->hasEnabledTwoFactorAuthentication()) {
+        if (! $user->requiresSensitiveActionCode()) {
             return true;
         }
 

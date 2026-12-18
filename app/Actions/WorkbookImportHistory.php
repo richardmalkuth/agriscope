@@ -7,6 +7,7 @@ use App\Models\User;
 use Closure;
 use Illuminate\Database\Query\Builder;
 use Illuminate\Http\UploadedFile;
+use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\ValidationException;
 use Throwable;
@@ -28,6 +29,10 @@ final class WorkbookImportHistory
         $started = microtime(true);
         if (! $file instanceof UploadedFile) {
             return $preview(null, $started);
+        }
+        if ($user->isPublicDemoParticipant($organization)
+            && ! Cache::add('demo-workbook-upload:'.$user->id, true, now()->addDay())) {
+            throw ValidationException::withMessages(['workbook' => 'Demo accounts can upload one workbook every 24 hours across production and inspections.']);
         }
 
         $id = DB::table('workbook_import_runs')->insertGetId([

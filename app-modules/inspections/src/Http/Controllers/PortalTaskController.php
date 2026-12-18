@@ -54,7 +54,7 @@ class PortalTaskController
 
         return Inertia::render('portal-task-show', ['organizationId' => $organizationId, 'customerId' => $customerId,
             'task' => $task, 'photoIds' => $this->publishedPhotoIds($tasks)->orderByDesc('shared.audit_event_id')->pluck('shared.audit_event_id'),
-            'csrfToken' => $request->session()->token(), 'requiresPhotoCode' => $request->user()->hasEnabledTwoFactorAuthentication()]);
+            'csrfToken' => $request->session()->token(), 'requiresPhotoCode' => $request->user()->requiresSensitiveActionCode()]);
     }
 
     public function photo(Request $request, int $organizationId, int $customerId, int $taskId, int $eventId, VerifySensitiveActionCode $verification): StreamedResponse|RedirectResponse

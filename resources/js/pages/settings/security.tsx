@@ -13,6 +13,7 @@ import ManageTwoFactor from '@/components/manage-two-factor';
 // oxfmt-ignore
 type Props = {
     passwordRules: string;
+    administratorTwoFactorRequired: boolean;
 } &
     ManageTwoFactorProps;
 
@@ -123,6 +124,9 @@ export default function Security(props: Props) {
             </div>
 
             <ManageTwoFactor
+                administratorTwoFactorRequired={
+                    props.administratorTwoFactorRequired
+                }
                 canManageTwoFactor={props.canManageTwoFactor}
                 requiresConfirmation={props.requiresConfirmation}
                 twoFactorEnabled={props.twoFactorEnabled}

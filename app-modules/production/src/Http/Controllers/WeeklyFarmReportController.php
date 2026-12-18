@@ -150,7 +150,7 @@ class WeeklyFarmReportController
             'canExport' => Gate::allows('exportWeeklyProduction', $org),
             'canEditQuantities' => $report !== null && ! $report['farm']->trashed()
                 && WeeklyWorkbookWindow::isCurrentWeek($report['year'], $report['week']) && Gate::allows('enterWeeklyProduction', $org),
-            'requiresCode' => $request->user()->hasEnabledTwoFactorAuthentication(), 'csrfToken' => $request->session()->token(),
+            'requiresCode' => $request->user()->requiresSensitiveActionCode(), 'csrfToken' => $request->session()->token(),
         ]);
     }
 
@@ -175,6 +175,15 @@ class WeeklyFarmReportController
         }
 
         DB::transaction(function () use ($request, $production, $org, $farm, $year, $week, $productId, $input): void {
+            $actor = $request->user();
+            if ($actor->isPublicDemoParticipant($org)) {
+                DB::table('users')->where('id', $actor->id)->lockForUpdate()->first();
+                if (DB::table('audit_events')->where('organization_id', $org->id)->where('user_id', $actor->id)
+                    ->whereIn('action', ['production.estimate_confirmed', 'production.week_confirmed'])
+                    ->where('details->source', 'farm_report')->where('occurred_at', '>', now()->subHour())->exists()) {
+                    throw ValidationException::withMessages(['entries' => 'Demo accounts can save farm report quantity edits once per hour.']);
+                }
+            }
             abort_unless(WeeklyProductionQuery::forYear($org, $year)->where('r.iso_week', $week)->where('r.farm_id', $farm->id)
                 ->where('s.id', $productId)->where('s.organization_id', $org->id)->where('s.enabled', true)
                 ->where('r.grade', $input['grade'])->whereColumn('r.grade', 's.grade')->exists(), 404);
@@ -203,7 +212,7 @@ class WeeklyFarmReportController
                     $label = $kind === ProductionQuantity::Estimate ? 'Estimated boxes' : 'Actual boxes';
                     throw ValidationException::withMessages([$kind->value => "{$label} can change by up to {$limit} boxes from the saved value. You entered a change of {$difference} boxes."]);
                 }
-                $production->confirm($org, $request->user()->id, $farm->id, $year, $week, $changes, $kind);
+                $production->confirm($org, $actor->id, $farm->id, $year, $week, $changes, $kind, fromReport: true);
                 $updated = true;
             }
             if (! $updated) {

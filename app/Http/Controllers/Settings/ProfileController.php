@@ -9,6 +9,8 @@ use Illuminate\Contracts\Auth\MustVerifyEmail;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
+use Illuminate\Support\Facades\Cache;
+use Illuminate\Validation\ValidationException;
 use Inertia\Inertia;
 use Inertia\Response;
 
@@ -33,6 +35,9 @@ class ProfileController extends Controller
         $request->user()->fill($request->validated());
 
         if ($request->user()->isDirty('email')) {
+            if (! Cache::add('email-change:'.$request->user()->id, true, now()->addDay())) {
+                throw ValidationException::withMessages(['email' => 'You can change your email once every 24 hours.']);
+            }
             $request->user()->email_verified_at = null;
         }
 

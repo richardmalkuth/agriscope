@@ -41,6 +41,19 @@ test('reset password screen can be rendered', function () {
     });
 });
 
+test('password reset emails are limited per address for 24 hours', function () {
+    Notification::fake();
+    $user = User::factory()->create();
+
+    $this->post(route('password.email'), ['email' => $user->email])->assertSessionHasNoErrors();
+    $this->post(route('password.email'), ['email' => strtoupper($user->email)])->assertSessionHasErrors('email');
+    Notification::assertSentToTimes($user, ResetPassword::class, 1);
+
+    $this->travel(24)->hours();
+    $this->post(route('password.email'), ['email' => $user->email])->assertSessionHasNoErrors();
+    Notification::assertSentToTimes($user, ResetPassword::class, 2);
+});
+
 test('password can be reset with valid token', function () {
     Notification::fake();
 
