@@ -9,6 +9,10 @@ on:
 permissions:
   contents: read
 
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
 jobs:
   ci:
     runs-on: ubuntu-latest
@@ -43,3 +47,24 @@ jobs:
 
       - name: Run CI Checks
         run: composer ci:check
+
+  deploy:
+    name: Deploy to Laravel Cloud
+    needs: ci
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions: {}
+
+    steps:
+      - name: Deploy the tested commit
+        env:
+          LARAVEL_CLOUD_DEPLOY_HOOK: ${{ secrets.LARAVEL_CLOUD_DEPLOY_HOOK }}
+        run: |
+          if [ -z "$LARAVEL_CLOUD_DEPLOY_HOOK" ]; then
+            echo "::error::Configure the LARAVEL_CLOUD_DEPLOY_HOOK secret before deploying."
+            exit 1
+          fi
+
+          curl --fail --silent --show-error --output /dev/null --max-time 60 \
+            --request POST "${LARAVEL_CLOUD_DEPLOY_HOOK}?commit_hash=${GITHUB_SHA}"
