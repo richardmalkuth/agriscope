@@ -45,6 +45,8 @@ final class WorkbookImportHistory
             'created_at' => now(),
         ]);
         try {
+            IssuedDemoWorkbook::verify($organization, $user, $workflow, $file);
+
             return $preview($id, $started);
         } catch (ValidationException $exception) {
             self::finishPreview($id, $started, errors: self::validationErrors($exception));

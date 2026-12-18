@@ -33,6 +33,7 @@ class CreateNewUser implements CreatesNewUsers
         }
         Validator::make($input, [
             ...$this->profileRules(),
+            'email' => [...$this->emailRules(), Rule::notIn(['sysadmin@example.test', 'admin01@example.test', 'manager01@example.test', 'customer01@example.test'])],
             'demo_role' => [$demoAvailable ? 'required' : 'prohibited', Rule::in(Organization::PUBLIC_ROLES)],
             'company_name' => ['exclude_unless:demo_role,Customer', 'required', 'string', 'max:255'],
             'password' => $this->passwordRules(),

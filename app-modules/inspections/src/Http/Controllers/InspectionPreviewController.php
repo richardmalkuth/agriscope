@@ -3,6 +3,7 @@
 namespace Modules\Inspections\Http\Controllers;
 
 use App\Actions\InspectionCatalog;
+use App\Actions\IssuedDemoWorkbook;
 use App\Actions\WorkbookImportHistory;
 use App\Models\Organization;
 use Illuminate\Database\Query\Builder;
@@ -85,7 +86,26 @@ class InspectionPreviewController
         abort_if(InspectionDemoWorkbook::handCounts(InspectionCatalog::options($org)) === [], 422, 'An enabled Class A product is required for the sample workbook.');
         $codes = InspectionDemoWorkbook::sampleCodes($org, $year, $week);
 
-        return response()->streamDownload(fn () => $template->write($org, 'php://output', $year, $week, $codes), $this->workbookFilename('sample-inspection'), ['Cache-Control' => 'private, no-store']);
+        $file = tmpfile();
+        abort_if($file === false, 500, 'Unable to prepare the workbook.');
+        try {
+            $path = stream_get_meta_data($file)['uri'] ?? null;
+            abort_if($path === null, 500, 'Unable to prepare the workbook.');
+            $template->write($org, $path, $year, $week, $codes);
+            IssuedDemoWorkbook::record($org, $request->user(), 'inspection', $path);
+        } catch (\Throwable $exception) {
+            fclose($file);
+            throw $exception;
+        }
+
+        return response()->streamDownload(static function () use ($file): void {
+            try {
+                rewind($file);
+                fpassthru($file);
+            } finally {
+                fclose($file);
+            }
+        }, $this->workbookFilename('sample-inspection'), ['Cache-Control' => 'private, no-store', 'Content-Type' => 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet']);
     }
 
     public function confirm(Request $request, int $organizationId, int $previewId, ConfirmInspectionPreview $confirm): RedirectResponse

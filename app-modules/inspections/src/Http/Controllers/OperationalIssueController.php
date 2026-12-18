@@ -178,6 +178,7 @@ class OperationalIssueController
 
         return Inertia::render('issues-show', ['organizationId' => $organizationId, 'issue' => $issue, 'history' => $history, 'sourceFeedbackId' => $sourceFeedbackId,
             'requiresPhotoCode' => $actor->requiresSensitiveActionCode(), 'csrfToken' => $request->session()->token(),
+            'canUploadCompletionPhoto' => (bool) config('demo.completion_photo_uploads'),
             'canAssign' => $canAssign, 'reportFarmCode' => $reportFarmCode, 'sourceDefectCodes' => $sourceDefectCodes,
             'helpSections' => $guide?->visibleSections(['manage' => $canAssign, 'work' => $canSubmit])
                 ->whereIn('anchor', $topics)->select(['anchor', 'heading'])->values() ?? [],

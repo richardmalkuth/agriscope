@@ -80,9 +80,11 @@ const actions: Record<string, string> = {
 function TransitionForm({
     ids,
     task,
+    canUploadCompletionPhoto,
 }: {
     ids: [number, number, number];
     task: Task;
+    canUploadCompletionPhoto: boolean;
 }) {
     const [status, setStatus] = useState(task.next_statuses[0]);
     const needsNote =
@@ -141,27 +143,28 @@ function TransitionForm({
                             />
                         </>
                     )}
-                    {status === 'Pending Verification' && (
-                        <>
-                            <Label htmlFor={`photo-${task.id}`}>
-                                Completion photo (optional)
-                            </Label>
-                            <input
-                                type="file"
-                                name="photo"
-                                id={`photo-${task.id}`}
-                                accept="image/jpeg,image/png"
-                                aria-describedby={`photo-help-${task.id}`}
-                            />
-                            <p
-                                id={`photo-help-${task.id}`}
-                                className="text-sm text-muted-foreground"
-                            >
-                                JPEG or PNG, up to 2 MB.
-                            </p>
-                            <InputError message={errors.photo} />
-                        </>
-                    )}
+                    {status === 'Pending Verification' &&
+                        canUploadCompletionPhoto && (
+                            <>
+                                <Label htmlFor={`photo-${task.id}`}>
+                                    Completion photo (optional)
+                                </Label>
+                                <input
+                                    type="file"
+                                    name="photo"
+                                    id={`photo-${task.id}`}
+                                    accept="image/jpeg,image/png"
+                                    aria-describedby={`photo-help-${task.id}`}
+                                />
+                                <p
+                                    id={`photo-help-${task.id}`}
+                                    className="text-sm text-muted-foreground"
+                                >
+                                    JPEG or PNG, up to 2 MB.
+                                </p>
+                                <InputError message={errors.photo} />
+                            </>
+                        )}
                     <InputError
                         message={
                             errors.note || errors.status || errors.revision
@@ -186,6 +189,7 @@ export default function IssuesShow({
     sourceDefectCodes,
     csrfToken,
     requiresPhotoCode,
+    canUploadCompletionPhoto,
     history,
 }: {
     organizationId: number;
@@ -197,6 +201,7 @@ export default function IssuesShow({
     sourceDefectCodes: string[];
     csrfToken: string;
     requiresPhotoCode: boolean;
+    canUploadCompletionPhoto: boolean;
     history: Event[];
 }) {
     return (
@@ -338,6 +343,9 @@ export default function IssuesShow({
                                 key={task.revision}
                                 ids={[organizationId, issue.id, task.id]}
                                 task={task}
+                                canUploadCompletionPhoto={
+                                    canUploadCompletionPhoto
+                                }
                             />
                         )}
                     </article>

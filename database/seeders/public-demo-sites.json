@@ -1,0 +1,1224 @@
+{
+    "growers": [
+        {
+            "code": "G001",
+            "name": "Amber Meadow Growers"
+        },
+        {
+            "code": "G002",
+            "name": "Birch Meadow Growers"
+        },
+        {
+            "code": "G003",
+            "name": "Copper Meadow Growers"
+        },
+        {
+            "code": "G004",
+            "name": "Dawn Meadow Growers"
+        },
+        {
+            "code": "G005",
+            "name": "Elm Meadow Growers"
+        },
+        {
+            "code": "G006",
+            "name": "Fern Meadow Growers"
+        },
+        {
+            "code": "G007",
+            "name": "Golden Meadow Growers"
+        },
+        {
+            "code": "G008",
+            "name": "Hazel Meadow Growers"
+        },
+        {
+            "code": "G009",
+            "name": "Ivory Meadow Growers"
+        },
+        {
+            "code": "G010",
+            "name": "Juniper Meadow Growers"
+        },
+        {
+            "code": "G011",
+            "name": "Linden Meadow Growers"
+        },
+        {
+            "code": "G012",
+            "name": "Maple Meadow Growers"
+        },
+        {
+            "code": "G013",
+            "name": "Orchid Meadow Growers"
+        },
+        {
+            "code": "G014",
+            "name": "Pine Meadow Growers"
+        },
+        {
+            "code": "G015",
+            "name": "Quartz Meadow Growers"
+        },
+        {
+            "code": "G016",
+            "name": "River Meadow Growers"
+        },
+        {
+            "code": "G017",
+            "name": "Silver Meadow Growers"
+        },
+        {
+            "code": "G018",
+            "name": "Amber Ridge Growers"
+        },
+        {
+            "code": "G019",
+            "name": "Birch Ridge Growers"
+        },
+        {
+            "code": "G020",
+            "name": "Copper Ridge Growers"
+        },
+        {
+            "code": "G021",
+            "name": "Dawn Ridge Growers"
+        },
+        {
+            "code": "G022",
+            "name": "Elm Ridge Growers"
+        },
+        {
+            "code": "G023",
+            "name": "Fern Ridge Growers"
+        },
+        {
+            "code": "G024",
+            "name": "Golden Ridge Growers"
+        },
+        {
+            "code": "G025",
+            "name": "Hazel Ridge Growers"
+        },
+        {
+            "code": "G026",
+            "name": "Ivory Ridge Growers"
+        },
+        {
+            "code": "G027",
+            "name": "Juniper Ridge Growers"
+        },
+        {
+            "code": "G028",
+            "name": "Linden Ridge Growers"
+        },
+        {
+            "code": "G029",
+            "name": "Maple Ridge Growers"
+        },
+        {
+            "code": "G030",
+            "name": "Orchid Ridge Growers"
+        },
+        {
+            "code": "G031",
+            "name": "Pine Ridge Growers"
+        },
+        {
+            "code": "G032",
+            "name": "Quartz Ridge Growers"
+        },
+        {
+            "code": "G033",
+            "name": "River Ridge Growers"
+        },
+        {
+            "code": "G034",
+            "name": "Silver Ridge Growers"
+        }
+    ],
+    "sites": [
+        {
+            "type": "Farm",
+            "code": "101",
+            "name": "Elm Meadow Farm 1",
+            "grower": "G005",
+            "box_code": "101"
+        },
+        {
+            "type": "Farm",
+            "code": "102",
+            "name": "Amber Meadow Farm 1",
+            "grower": "G001",
+            "box_code": "102"
+        },
+        {
+            "type": "Packing Facility",
+            "code": "PF001",
+            "name": "Packing Facility 01",
+            "grower": null,
+            "box_code": null
+        },
+        {
+            "type": "Farm",
+            "code": "103",
+            "name": "Birch Meadow Farm 1",
+            "grower": "G002",
+            "box_code": "103"
+        },
+        {
+            "type": "Packing Facility",
+            "code": "PF002",
+            "name": "Packing Facility 02",
+            "grower": null,
+            "box_code": null
+        },
+        {
+            "type": "Farm",
+            "code": "104",
+            "name": "Copper Meadow Farm 1",
+            "grower": "G003",
+            "box_code": "104"
+        },
+        {
+            "type": "Farm",
+            "code": "105",
+            "name": "Dawn Meadow Farm 1",
+            "grower": "G004",
+            "box_code": "105"
+        },
+        {
+            "type": "Packing Facility",
+            "code": "PF003",
+            "name": "Packing Facility 03",
+            "grower": null,
+            "box_code": null
+        },
+        {
+            "type": "Farm",
+            "code": "106",
+            "name": "Fern Meadow Farm 1",
+            "grower": "G006",
+            "box_code": "106"
+        },
+        {
+            "type": "Packing Facility",
+            "code": "PF004",
+            "name": "Packing Facility 04",
+            "grower": null,
+            "box_code": null
+        },
+        {
+            "type": "Farm",
+            "code": "107",
+            "name": "Golden Meadow Farm 1",
+            "grower": "G007",
+            "box_code": "107"
+        },
+        {
+            "type": "Packing Facility",
+            "code": "PF005",
+            "name": "Packing Facility 05",
+            "grower": null,
+            "box_code": null
+        },
+        {
+            "type": "Farm",
+            "code": "108",
+            "name": "Hazel Meadow Farm 1",
+            "grower": "G008",
+            "box_code": "108"
+        },
+        {
+            "type": "Packing Facility",
+            "code": "PF006",
+            "name": "Packing Facility 06",
+            "grower": null,
+            "box_code": null
+        },
+        {
+            "type": "Farm",
+            "code": "109",
+            "name": "Ivory Meadow Farm 1",
+            "grower": "G009",
+            "box_code": "109"
+        },
+        {
+            "type": "Packing Facility",
+            "code": "PF007",
+            "name": "Packing Facility 07",
+            "grower": null,
+            "box_code": null
+        },
+        {
+            "type": "Farm",
+            "code": "110",
+            "name": "Juniper Meadow Farm 1",
+            "grower": "G010",
+            "box_code": "110"
+        },
+        {
+            "type": "Packing Facility",
+            "code": "PF008",
+            "name": "Packing Facility 08",
+            "grower": null,
+            "box_code": null
+        },
+        {
+            "type": "Farm",
+            "code": "111",
+            "name": "Juniper Meadow Farm 2",
+            "grower": "G010",
+            "box_code": "111"
+        },
+        {
+            "type": "Packing Facility",
+            "code": "PF009",
+            "name": "Packing Facility 09",
+            "grower": null,
+            "box_code": null
+        },
+        {
+            "type": "Farm",
+            "code": "112",
+            "name": "Linden Meadow Farm 1",
+            "grower": "G011",
+            "box_code": "112"
+        },
+        {
+            "type": "Packing Facility",
+            "code": "PF010",
+            "name": "Packing Facility 10",
+            "grower": null,
+            "box_code": null
+        },
+        {
+            "type": "Farm",
+            "code": "113",
+            "name": "Linden Meadow Farm 2",
+            "grower": "G011",
+            "box_code": "113"
+        },
+        {
+            "type": "Packing Facility",
+            "code": "PF011",
+            "name": "Packing Facility 11",
+            "grower": null,
+            "box_code": null
+        },
+        {
+            "type": "Farm",
+            "code": "114",
+            "name": "Linden Meadow Farm 3",
+            "grower": "G011",
+            "box_code": "114"
+        },
+        {
+            "type": "Packing Facility",
+            "code": "PF012",
+            "name": "Packing Facility 12",
+            "grower": null,
+            "box_code": null
+        },
+        {
+            "type": "Farm",
+            "code": "115",
+            "name": "Linden Meadow Farm 4",
+            "grower": "G011",
+            "box_code": "115"
+        },
+        {
+            "type": "Packing Facility",
+            "code": "PF013",
+            "name": "Packing Facility 13",
+            "grower": null,
+            "box_code": null
+        },
+        {
+            "type": "Farm",
+            "code": "116",
+            "name": "Linden Meadow Farm 5",
+            "grower": "G011",
+            "box_code": "116"
+        },
+        {
+            "type": "Packing Facility",
+            "code": "PF014",
+            "name": "Packing Facility 14",
+            "grower": null,
+            "box_code": null
+        },
+        {
+            "type": "Farm",
+            "code": "117",
+            "name": "Juniper Meadow Farm 3",
+            "grower": "G010",
+            "box_code": "117"
+        },
+        {
+            "type": "Packing Facility",
+            "code": "PF015",
+            "name": "Packing Facility 15",
+            "grower": null,
+            "box_code": null
+        },
+        {
+            "type": "Farm",
+            "code": "118",
+            "name": "Juniper Meadow Farm 4",
+            "grower": "G010",
+            "box_code": "118"
+        },
+        {
+            "type": "Packing Facility",
+            "code": "PF016",
+            "name": "Packing Facility 16",
+            "grower": null,
+            "box_code": null
+        },
+        {
+            "type": "Farm",
+            "code": "119",
+            "name": "Juniper Meadow Farm 5",
+            "grower": "G010",
+            "box_code": "119"
+        },
+        {
+            "type": "Packing Facility",
+            "code": "PF017",
+            "name": "Packing Facility 17",
+            "grower": null,
+            "box_code": null
+        },
+        {
+            "type": "Farm",
+            "code": "120",
+            "name": "Linden Meadow Farm 6",
+            "grower": "G011",
+            "box_code": "120"
+        },
+        {
+            "type": "Farm",
+            "code": "121",
+            "name": "Linden Ridge Farm 1",
+            "grower": "G028",
+            "box_code": "121"
+        },
+        {
+            "type": "Packing Facility",
+            "code": "PF018",
+            "name": "Packing Facility 18",
+            "grower": null,
+            "box_code": null
+        },
+        {
+            "type": "Farm",
+            "code": "122",
+            "name": "Juniper Meadow Farm 6",
+            "grower": "G010",
+            "box_code": "122"
+        },
+        {
+            "type": "Packing Facility",
+            "code": "PF019",
+            "name": "Packing Facility 19",
+            "grower": null,
+            "box_code": null
+        },
+        {
+            "type": "Farm",
+            "code": "123",
+            "name": "Maple Meadow Farm 1",
+            "grower": "G012",
+            "box_code": "123"
+        },
+        {
+            "type": "Packing Facility",
+            "code": "PF020",
+            "name": "Packing Facility 20",
+            "grower": null,
+            "box_code": null
+        },
+        {
+            "type": "Farm",
+            "code": "124",
+            "name": "Orchid Meadow Farm 1",
+            "grower": "G013",
+            "box_code": "124"
+        },
+        {
+            "type": "Packing Facility",
+            "code": "PF021",
+            "name": "Packing Facility 21",
+            "grower": null,
+            "box_code": null
+        },
+        {
+            "type": "Farm",
+            "code": "125",
+            "name": "Pine Meadow Farm 1",
+            "grower": "G014",
+            "box_code": "125"
+        },
+        {
+            "type": "Packing Facility",
+            "code": "PF022",
+            "name": "Packing Facility 22",
+            "grower": null,
+            "box_code": null
+        },
+        {
+            "type": "Farm",
+            "code": "126",
+            "name": "Quartz Meadow Farm 1",
+            "grower": "G015",
+            "box_code": "126"
+        },
+        {
+            "type": "Packing Facility",
+            "code": "PF023",
+            "name": "Packing Facility 23",
+            "grower": null,
+            "box_code": null
+        },
+        {
+            "type": "Farm",
+            "code": "127",
+            "name": "River Meadow Farm 1",
+            "grower": "G016",
+            "box_code": "127"
+        },
+        {
+            "type": "Packing Facility",
+            "code": "PF024",
+            "name": "Packing Facility 24",
+            "grower": null,
+            "box_code": null
+        },
+        {
+            "type": "Farm",
+            "code": "128",
+            "name": "Silver Meadow Farm 1",
+            "grower": "G017",
+            "box_code": "128"
+        },
+        {
+            "type": "Packing Facility",
+            "code": "PF025",
+            "name": "Packing Facility 25",
+            "grower": null,
+            "box_code": null
+        },
+        {
+            "type": "Farm",
+            "code": "129",
+            "name": "Amber Ridge Farm 1",
+            "grower": "G018",
+            "box_code": "129"
+        },
+        {
+            "type": "Packing Facility",
+            "code": "PF026",
+            "name": "Packing Facility 26",
+            "grower": null,
+            "box_code": null
+        },
+        {
+            "type": "Farm",
+            "code": "130",
+            "name": "Birch Ridge Farm 1",
+            "grower": "G019",
+            "box_code": "130"
+        },
+        {
+            "type": "Farm",
+            "code": "131",
+            "name": "Copper Ridge Farm 1",
+            "grower": "G020",
+            "box_code": "131"
+        },
+        {
+            "type": "Farm",
+            "code": "132",
+            "name": "Dawn Ridge Farm 1",
+            "grower": "G021",
+            "box_code": "132"
+        },
+        {
+            "type": "Farm",
+            "code": "133",
+            "name": "Elm Ridge Farm 1",
+            "grower": "G022",
+            "box_code": "133"
+        },
+        {
+            "type": "Packing Facility",
+            "code": "PF027",
+            "name": "Packing Facility 27",
+            "grower": null,
+            "box_code": null
+        },
+        {
+            "type": "Farm",
+            "code": "134",
+            "name": "Fern Ridge Farm 1",
+            "grower": "G023",
+            "box_code": "134"
+        },
+        {
+            "type": "Farm",
+            "code": "135",
+            "name": "Golden Ridge Farm 1",
+            "grower": "G024",
+            "box_code": "135"
+        },
+        {
+            "type": "Farm",
+            "code": "136",
+            "name": "Hazel Ridge Farm 1",
+            "grower": "G025",
+            "box_code": "136"
+        },
+        {
+            "type": "Farm",
+            "code": "137",
+            "name": "Ivory Ridge Farm 1",
+            "grower": "G026",
+            "box_code": "137"
+        },
+        {
+            "type": "Farm",
+            "code": "138",
+            "name": "Juniper Meadow Farm 7",
+            "grower": "G010",
+            "box_code": "138"
+        },
+        {
+            "type": "Packing Facility",
+            "code": "PF028",
+            "name": "Packing Facility 28",
+            "grower": null,
+            "box_code": null
+        },
+        {
+            "type": "Farm",
+            "code": "139",
+            "name": "Juniper Ridge Farm 1",
+            "grower": "G027",
+            "box_code": "139"
+        },
+        {
+            "type": "Farm",
+            "code": "140",
+            "name": "Elm Ridge Farm 2",
+            "grower": "G022",
+            "box_code": "140"
+        },
+        {
+            "type": "Packing Facility",
+            "code": "PF029",
+            "name": "Packing Facility 29",
+            "grower": null,
+            "box_code": null
+        },
+        {
+            "type": "Farm",
+            "code": "141",
+            "name": "Juniper Meadow Farm 8",
+            "grower": "G010",
+            "box_code": "141"
+        },
+        {
+            "type": "Packing Facility",
+            "code": "PF030",
+            "name": "Packing Facility 30",
+            "grower": null,
+            "box_code": null
+        },
+        {
+            "type": "Packing Facility",
+            "code": "PF031",
+            "name": "Packing Facility 31",
+            "grower": null,
+            "box_code": null
+        },
+        {
+            "type": "Farm",
+            "code": "142",
+            "name": "Maple Ridge Farm 1",
+            "grower": "G029",
+            "box_code": "142"
+        },
+        {
+            "type": "Farm",
+            "code": "143",
+            "name": "Quartz Ridge Farm 1",
+            "grower": "G032",
+            "box_code": "143"
+        },
+        {
+            "type": "Packing Facility",
+            "code": "PF032",
+            "name": "Packing Facility 32",
+            "grower": null,
+            "box_code": null
+        },
+        {
+            "type": "Farm",
+            "code": "144",
+            "name": "Juniper Meadow Farm 9",
+            "grower": "G010",
+            "box_code": "144"
+        },
+        {
+            "type": "Packing Facility",
+            "code": "PF033",
+            "name": "Packing Facility 33",
+            "grower": null,
+            "box_code": null
+        },
+        {
+            "type": "Farm",
+            "code": "145",
+            "name": "Juniper Meadow Farm 10",
+            "grower": "G010",
+            "box_code": "145"
+        },
+        {
+            "type": "Packing Facility",
+            "code": "PF034",
+            "name": "Packing Facility 34",
+            "grower": null,
+            "box_code": null
+        },
+        {
+            "type": "Farm",
+            "code": "146",
+            "name": "Linden Ridge Farm 2",
+            "grower": "G028",
+            "box_code": "146"
+        },
+        {
+            "type": "Packing Facility",
+            "code": "PF035",
+            "name": "Packing Facility 35",
+            "grower": null,
+            "box_code": null
+        },
+        {
+            "type": "Farm",
+            "code": "147",
+            "name": "Elm Ridge Farm 3",
+            "grower": "G022",
+            "box_code": "147"
+        },
+        {
+            "type": "Packing Facility",
+            "code": "PF036",
+            "name": "Packing Facility 36",
+            "grower": null,
+            "box_code": null
+        },
+        {
+            "type": "Farm",
+            "code": "148",
+            "name": "Orchid Ridge Farm 1",
+            "grower": "G030",
+            "box_code": "148"
+        },
+        {
+            "type": "Packing Facility",
+            "code": "PF037",
+            "name": "Packing Facility 37",
+            "grower": null,
+            "box_code": null
+        },
+        {
+            "type": "Farm",
+            "code": "149",
+            "name": "Orchid Ridge Farm 2",
+            "grower": "G030",
+            "box_code": "149"
+        },
+        {
+            "type": "Packing Facility",
+            "code": "PF038",
+            "name": "Packing Facility 38",
+            "grower": null,
+            "box_code": null
+        },
+        {
+            "type": "Farm",
+            "code": "150",
+            "name": "Pine Ridge Farm 1",
+            "grower": "G031",
+            "box_code": "150"
+        },
+        {
+            "type": "Packing Facility",
+            "code": "PF039",
+            "name": "Packing Facility 39",
+            "grower": null,
+            "box_code": null
+        },
+        {
+            "type": "Farm",
+            "code": "151",
+            "name": "Pine Ridge Farm 2",
+            "grower": "G031",
+            "box_code": "151"
+        },
+        {
+            "type": "Packing Facility",
+            "code": "PF040",
+            "name": "Packing Facility 40",
+            "grower": null,
+            "box_code": null
+        },
+        {
+            "type": "Farm",
+            "code": "152",
+            "name": "Pine Ridge Farm 3",
+            "grower": "G031",
+            "box_code": "152"
+        },
+        {
+            "type": "Packing Facility",
+            "code": "PF041",
+            "name": "Packing Facility 41",
+            "grower": null,
+            "box_code": null
+        },
+        {
+            "type": "Farm",
+            "code": "153",
+            "name": "Pine Ridge Farm 4",
+            "grower": "G031",
+            "box_code": "153"
+        },
+        {
+            "type": "Packing Facility",
+            "code": "PF042",
+            "name": "Packing Facility 42",
+            "grower": null,
+            "box_code": null
+        },
+        {
+            "type": "Farm",
+            "code": "154",
+            "name": "Pine Ridge Farm 5",
+            "grower": "G031",
+            "box_code": "154"
+        },
+        {
+            "type": "Packing Facility",
+            "code": "PF043",
+            "name": "Packing Facility 43",
+            "grower": null,
+            "box_code": null
+        },
+        {
+            "type": "Farm",
+            "code": "155",
+            "name": "Pine Ridge Farm 6",
+            "grower": "G031",
+            "box_code": "155"
+        },
+        {
+            "type": "Packing Facility",
+            "code": "PF044",
+            "name": "Packing Facility 44",
+            "grower": null,
+            "box_code": null
+        },
+        {
+            "type": "Farm",
+            "code": "156",
+            "name": "Pine Ridge Farm 7",
+            "grower": "G031",
+            "box_code": "156"
+        },
+        {
+            "type": "Packing Facility",
+            "code": "PF045",
+            "name": "Packing Facility 45",
+            "grower": null,
+            "box_code": null
+        },
+        {
+            "type": "Farm",
+            "code": "157",
+            "name": "Pine Ridge Farm 8",
+            "grower": "G031",
+            "box_code": "157"
+        },
+        {
+            "type": "Packing Facility",
+            "code": "PF046",
+            "name": "Packing Facility 46",
+            "grower": null,
+            "box_code": null
+        },
+        {
+            "type": "Packing Facility",
+            "code": "PF047",
+            "name": "Packing Facility 47",
+            "grower": null,
+            "box_code": null
+        },
+        {
+            "type": "Farm",
+            "code": "158",
+            "name": "River Ridge Farm 1",
+            "grower": "G033",
+            "box_code": "158"
+        },
+        {
+            "type": "Packing Facility",
+            "code": "PF048",
+            "name": "Packing Facility 48",
+            "grower": null,
+            "box_code": null
+        },
+        {
+            "type": "Farm",
+            "code": "159",
+            "name": "River Ridge Farm 2",
+            "grower": "G033",
+            "box_code": "159"
+        },
+        {
+            "type": "Packing Facility",
+            "code": "PF049",
+            "name": "Packing Facility 49",
+            "grower": null,
+            "box_code": null
+        },
+        {
+            "type": "Farm",
+            "code": "160",
+            "name": "River Ridge Farm 3",
+            "grower": "G033",
+            "box_code": "160"
+        },
+        {
+            "type": "Packing Facility",
+            "code": "PF050",
+            "name": "Packing Facility 50",
+            "grower": null,
+            "box_code": null
+        },
+        {
+            "type": "Farm",
+            "code": "161",
+            "name": "Silver Ridge Farm 1",
+            "grower": "G034",
+            "box_code": "161"
+        },
+        {
+            "type": "Packing Facility",
+            "code": "PF051",
+            "name": "Packing Facility 51",
+            "grower": null,
+            "box_code": null
+        }
+    ],
+    "assignments": [
+        {
+            "farm": "101",
+            "facility": "PF003"
+        },
+        {
+            "farm": "102",
+            "facility": "PF001"
+        },
+        {
+            "farm": "103",
+            "facility": "PF002"
+        },
+        {
+            "farm": "104",
+            "facility": "PF001"
+        },
+        {
+            "farm": "105",
+            "facility": "PF001"
+        },
+        {
+            "farm": "106",
+            "facility": "PF004"
+        },
+        {
+            "farm": "107",
+            "facility": "PF005"
+        },
+        {
+            "farm": "108",
+            "facility": "PF006"
+        },
+        {
+            "farm": "109",
+            "facility": "PF007"
+        },
+        {
+            "farm": "110",
+            "facility": "PF008"
+        },
+        {
+            "farm": "111",
+            "facility": "PF009"
+        },
+        {
+            "farm": "112",
+            "facility": "PF010"
+        },
+        {
+            "farm": "113",
+            "facility": "PF011"
+        },
+        {
+            "farm": "114",
+            "facility": "PF012"
+        },
+        {
+            "farm": "115",
+            "facility": "PF013"
+        },
+        {
+            "farm": "116",
+            "facility": "PF014"
+        },
+        {
+            "farm": "117",
+            "facility": "PF015"
+        },
+        {
+            "farm": "118",
+            "facility": "PF016"
+        },
+        {
+            "farm": "119",
+            "facility": "PF017"
+        },
+        {
+            "farm": "120",
+            "facility": "PF018"
+        },
+        {
+            "farm": "121",
+            "facility": "PF031"
+        },
+        {
+            "farm": "122",
+            "facility": "PF019"
+        },
+        {
+            "farm": "123",
+            "facility": "PF020"
+        },
+        {
+            "farm": "124",
+            "facility": "PF021"
+        },
+        {
+            "farm": "125",
+            "facility": "PF022"
+        },
+        {
+            "farm": "126",
+            "facility": "PF023"
+        },
+        {
+            "farm": "127",
+            "facility": "PF024"
+        },
+        {
+            "farm": "128",
+            "facility": "PF025"
+        },
+        {
+            "farm": "129",
+            "facility": "PF026"
+        },
+        {
+            "farm": "130",
+            "facility": "PF001"
+        },
+        {
+            "farm": "131",
+            "facility": "PF001"
+        },
+        {
+            "farm": "132",
+            "facility": "PF001"
+        },
+        {
+            "farm": "133",
+            "facility": "PF027"
+        },
+        {
+            "farm": "134",
+            "facility": "PF001"
+        },
+        {
+            "farm": "135",
+            "facility": "PF001"
+        },
+        {
+            "farm": "136",
+            "facility": "PF001"
+        },
+        {
+            "farm": "137",
+            "facility": "PF001"
+        },
+        {
+            "farm": "138",
+            "facility": "PF028"
+        },
+        {
+            "farm": "139",
+            "facility": "PF001"
+        },
+        {
+            "farm": "140",
+            "facility": "PF029"
+        },
+        {
+            "farm": "141",
+            "facility": "PF030"
+        },
+        {
+            "farm": "142",
+            "facility": "PF032"
+        },
+        {
+            "farm": "143",
+            "facility": "PF047"
+        },
+        {
+            "farm": "144",
+            "facility": "PF033"
+        },
+        {
+            "farm": "145",
+            "facility": "PF034"
+        },
+        {
+            "farm": "146",
+            "facility": "PF035"
+        },
+        {
+            "farm": "147",
+            "facility": "PF036"
+        },
+        {
+            "farm": "148",
+            "facility": "PF037"
+        },
+        {
+            "farm": "149",
+            "facility": "PF038"
+        },
+        {
+            "farm": "150",
+            "facility": "PF039"
+        },
+        {
+            "farm": "151",
+            "facility": "PF040"
+        },
+        {
+            "farm": "152",
+            "facility": "PF041"
+        },
+        {
+            "farm": "153",
+            "facility": "PF042"
+        },
+        {
+            "farm": "154",
+            "facility": "PF043"
+        },
+        {
+            "farm": "155",
+            "facility": "PF044"
+        },
+        {
+            "farm": "156",
+            "facility": "PF045"
+        },
+        {
+            "farm": "157",
+            "facility": "PF046"
+        },
+        {
+            "farm": "158",
+            "facility": "PF048"
+        },
+        {
+            "farm": "159",
+            "facility": "PF049"
+        },
+        {
+            "farm": "160",
+            "facility": "PF050"
+        },
+        {
+            "farm": "161",
+            "facility": "PF051"
+        }
+    ],
+    "sub_farms": [
+        {
+            "farm": "101",
+            "code": "101-1",
+            "name": "Elm Meadow Farm 1 Section 1"
+        },
+        {
+            "farm": "101",
+            "code": "101-2",
+            "name": "Elm Meadow Farm 1 Section 2"
+        },
+        {
+            "farm": "121",
+            "code": "121-1",
+            "name": "Linden Ridge Farm 1 Section 1"
+        },
+        {
+            "farm": "121",
+            "code": "121-2",
+            "name": "Linden Ridge Farm 1 Section 2"
+        },
+        {
+            "farm": "121",
+            "code": "121-3",
+            "name": "Linden Ridge Farm 1 Section 3"
+        },
+        {
+            "farm": "143",
+            "code": "143-1",
+            "name": "Quartz Ridge Farm 1 Section 1"
+        },
+        {
+            "farm": "143",
+            "code": "143-2",
+            "name": "Quartz Ridge Farm 1 Section 2"
+        },
+        {
+            "farm": "143",
+            "code": "143-3",
+            "name": "Quartz Ridge Farm 1 Section 3"
+        },
+        {
+            "farm": "143",
+            "code": "143-4",
+            "name": "Quartz Ridge Farm 1 Section 4"
+        },
+        {
+            "farm": "143",
+            "code": "143-5",
+            "name": "Quartz Ridge Farm 1 Section 5"
+        }
+    ]
+}

@@ -188,3 +188,17 @@ test('a completion photo is explicitly shared per customer and submission, and w
     $this->actingAs($this->viewer)->post($open)->assertNotFound();
     $this->assertDatabaseCount('customer_photo_publications', 0);
 });
+
+test('completion photo uploads can be disabled while text evidence remains available', function () {
+    config(['demo.completion_photo_uploads' => false]);
+    Storage::fake('local');
+    $transition = route('issues.tasks.transition', $this->staffRoute);
+    $this->post($transition, ['revision' => 1, 'status' => 'In Progress'])->assertSessionHasNoErrors();
+    $completion = ['revision' => 2, 'status' => 'Pending Verification', 'note' => 'Replaced the cartons.'];
+    $this->get(route('issues.show', [$this->org, $this->issue]))->assertInertia(fn (AssertableInertia $page) => $page->where('canUploadCompletionPhoto', false));
+    $this->post($transition, $completion + ['photo' => UploadedFile::fake()->create('packing.png', 10, 'image/png')])->assertSessionHasErrors('photo');
+    $this->assertDatabaseCount('task_completion_photos', 0);
+    expect($this->task->fresh()->status)->toBe('In Progress');
+    $this->post($transition, $completion)->assertSessionHasNoErrors();
+    expect($this->task->fresh()->status)->toBe('Pending Verification');
+});

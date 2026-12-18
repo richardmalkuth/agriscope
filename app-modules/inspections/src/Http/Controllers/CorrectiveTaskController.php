@@ -91,7 +91,9 @@ class CorrectiveTaskController
             $allowed = $task->nextStatuses($actor);
             abort_if($allowed === [], 403);
             $data = $request->validate(['status' => ['required', Rule::in($allowed)], 'revision' => ['required', 'integer'],
-                'photo' => ['bail', 'nullable', 'prohibited_unless:status,Pending Verification', 'file', 'max:2048', 'image', 'mimetypes:image/jpeg,image/png', 'dimensions:min_width=1,min_height=1'],
+                'photo' => config('demo.completion_photo_uploads')
+                    ? ['bail', 'nullable', 'prohibited_unless:status,Pending Verification', 'file', 'max:2048', 'image', 'mimetypes:image/jpeg,image/png', 'dimensions:min_width=1,min_height=1']
+                    : ['prohibited'],
                 'note' => ['required_if:status,Pending Verification,Reopened', 'nullable', 'string', 'max:4000']]);
             if ($task->revision !== (int) $data['revision']) {
                 throw ValidationException::withMessages(['revision' => 'This task changed. Refresh the issue before continuing.']);

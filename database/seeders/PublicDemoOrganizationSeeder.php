@@ -12,9 +12,9 @@ use RuntimeException;
 
 class PublicDemoOrganizationSeeder extends Seeder
 {
-    public function run(ConfigureOrganizationRoles $roles): void
+    public function run(ConfigureOrganizationRoles $roles, bool $withStarterFarm = true): void
     {
-        DB::transaction(function () use ($roles) {
+        DB::transaction(function () use ($roles, $withStarterFarm) {
             $org = Organization::where('demo_key', Organization::PUBLIC_DEMO)->first() ?? new Organization;
             if (! $org->exists) {
                 $org->forceFill(['demo_key' => Organization::PUBLIC_DEMO, 'name' => 'AgriScope Demo', 'enabled_workflows' => ['production', 'inspection']])->save();
@@ -29,7 +29,7 @@ class PublicDemoOrganizationSeeder extends Seeder
                 throw new RuntimeException('Public demo catalog import failed: '.Artisan::output());
             }
 
-            if (! $org->wasRecentlyCreated) {
+            if (! $withStarterFarm || ! $org->wasRecentlyCreated) {
                 return;
             }
 

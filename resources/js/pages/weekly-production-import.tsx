@@ -197,6 +197,8 @@ export default function WeeklyProductionImport({
                                         Your demo account can submit one
                                         workbook for preview every 24 hours,
                                         shared across production and inspection.
+                                        Upload an unchanged sample downloaded
+                                        from this account.
                                     </p>
                                 )}
                                 <Label htmlFor="workbook">

@@ -2,6 +2,7 @@
 
 namespace Modules\Production\Http\Controllers;
 
+use App\Actions\IssuedDemoWorkbook;
 use App\Actions\ReportingCalendar;
 use App\Actions\WeeklyWorkbookWindow;
 use App\Actions\WorkbookImportHistory;
@@ -56,6 +57,9 @@ final class WeeklyProductionImportController
             $path = stream_get_meta_data($file)['uri'] ?? null;
             abort_if($path === null, 500, 'Unable to prepare the workbook.');
             $workbook->write($organization, $week, $sample, $path, $quantity);
+            if ($sample) {
+                IssuedDemoWorkbook::record($organization, $request->user(), $quantity->workflow(), $path);
+            }
         } catch (ValidationException $exception) {
             fclose($file);
             $message = $exception->errors()['sample'][0] ?? null;

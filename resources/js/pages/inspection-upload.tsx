@@ -66,7 +66,8 @@ export default function InspectionUpload({
             {hasDailyDemoUploadLimit && (
                 <p className="text-sm text-muted-foreground">
                     Your demo account can submit one workbook for preview every
-                    24 hours, shared across inspection and production.
+                    24 hours, shared across inspection and production. Upload an
+                    unchanged sample downloaded from this account.
                 </p>
             )}
             <p className="text-sm text-muted-foreground">

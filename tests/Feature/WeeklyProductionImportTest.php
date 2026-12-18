@@ -166,6 +166,25 @@ test('public demo accounts share one daily upload across workflows and can confi
     $this->post(route('production.upload.preview', [$this->organization, 'estimate']), ['week' => $this->week, 'workbook' => $estimate])->assertSessionHasNoErrors();
 });
 
+test('public production uploads reject modified and wrong-workflow samples before parsing', function () {
+    $this->week = '2027-W01';
+    $this->organization->forceFill(['demo_key' => Organization::PUBLIC_DEMO])->save();
+    $this->actor->forceFill(['demo_role' => 'Encoder'])->save();
+    setPermissionsTeamId($this->organization->id);
+    $this->actor->syncRoles(['Encoder']);
+    $file = ($this->downloadWorkbook)(['sample' => 1]);
+    $message = 'Upload an unchanged sample workbook downloaded from this account for this workflow within the past seven days.';
+    $this->post(route('production.upload.preview', [$this->organization, 'estimate']), ['week' => $this->week, 'workbook' => $file])
+        ->assertSessionHasErrors(['workbook' => $message]);
+    $this->travel(24)->hours();
+    $altered = ($this->downloadWorkbook)(['sample' => 1]);
+    ($this->editWorkbook)($altered, ['B2' => 501]);
+    $this->post(route('production.upload.preview', [$this->organization, 'actual']), ['week' => $this->week, 'workbook' => $altered])
+        ->assertSessionHasErrors(['workbook' => $message]);
+    $this->assertDatabaseCount('weekly_production_records', 0);
+    $this->assertDatabaseCount('workbook_import_runs', 2);
+});
+
 test('confirmation rolls back all farms when a later farm changed and expires when the upload window closes', function () {
     $file = ($this->downloadWorkbook)();
     ($this->editWorkbook)($file, ['B2' => 12, 'B3' => 22]);

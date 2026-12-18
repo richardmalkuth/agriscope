@@ -5,6 +5,7 @@ use App\Models\Customer;
 use App\Models\Organization;
 use App\Models\User;
 use Database\Seeders\PublicDemoOrganizationSeeder;
+use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\URL;
 use Modules\Inspections\Actions\InspectionDemoWorkbook as Demo;
@@ -50,6 +51,28 @@ test('verified public registrants enter only the designated demo with encoder ac
     $this->put(route('organizations.activate', $foreign))->assertNotFound();
     $this->get(route('inspection-upload.show', $foreign))->assertNotFound();
     $this->get(route('platform.users.index'))->assertForbidden();
+});
+
+test('a public inspector can preview only unchanged samples issued to their account', function () {
+    $this->seed(PublicDemoOrganizationSeeder::class);
+    $demo = Organization::where('demo_key', Organization::PUBLIC_DEMO)->sole();
+    $user = User::factory()->create(['demo_role' => 'Encoder']);
+    $other = User::factory()->create(['demo_role' => 'Encoder']);
+    setPermissionsTeamId($demo->id);
+    foreach ([$user, $other] as $actor) {
+        $actor->organizations()->attach($demo);
+        $actor->assignRole('Encoder');
+    }
+    $this->actingAs($user)->put(route('organizations.activate', $demo))->assertRedirect();
+    $response = $this->get(route('inspection-upload.sample', $demo))->assertDownload();
+    $file = UploadedFile::fake()->createWithContent('sample.xlsx', $response->streamedContent());
+
+    $this->actingAs($other)->put(route('organizations.activate', $demo))->assertRedirect();
+    $this->postJson(route('inspection-upload.preview', $demo), ['workbook' => $file])
+        ->assertUnprocessable()->assertJsonValidationErrors('workbook');
+    $this->actingAs($user)->put(route('organizations.activate', $demo))->assertRedirect();
+    $this->postJson(route('inspection-upload.preview', $demo), ['workbook' => $file])
+        ->assertOk()->assertJsonPath('ready', true);
 });
 
 test('the blank demo protects formulas and rejects even a single input beyond its ten prepared rows', function () {
