@@ -2,15 +2,16 @@
 
 use App\Models\Organization;
 use App\Models\User;
+use App\Notifications\PublicDemoCredentials;
 use Database\Seeders\PublicDemoUserSeeder;
+use Illuminate\Notifications\AnonymousNotifiable;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Hash;
+use Illuminate\Support\Facades\Notification;
 
 test('public initialization seeds only the fictional demo catalog and four private test accounts idempotently', function () {
-    config(['demo.initial_passwords' => [
-        'sysadmin' => 'sysadmin-test-password', 'admin01' => 'org-admin-test-password',
-        'manager01' => 'manager-test-password', 'customer01' => 'customer-test-password',
-    ]]);
+    config(['demo.owner_email' => 'owner@example.test']);
+    Notification::fake();
     $this->seed(PublicDemoUserSeeder::class);
     $organization = Organization::sole();
     expect($organization->isPublicDemo())->toBeTrue();
@@ -24,8 +25,7 @@ test('public initialization seeds only the fictional demo catalog and four priva
     $this->assertDatabaseCount('users', 4);
     $admin = User::whereEmail('sysadmin@example.test')->sole();
     expect($admin->isSystemAdministrator())->toBeTrue()
-        ->and($admin->hasVerifiedEmail())->toBeTrue()
-        ->and(Hash::check('sysadmin-test-password', $admin->password))->toBeTrue();
+        ->and($admin->hasVerifiedEmail())->toBeTrue();
     setPermissionsTeamId($organization->id);
     foreach (['admin01' => 'Organization Administrator', 'manager01' => 'Manager', 'customer01' => 'Customer'] as $name => $role) {
         $user = User::whereEmail($name.'@example.test')->sole();
@@ -40,4 +40,38 @@ test('public initialization seeds only the fictional demo catalog and four priva
     $this->assertDatabaseCount('operational_sites', 112);
     $this->assertDatabaseCount('farm_facility_assignments', 61);
     expect($admin->fresh()->password)->toBe($admin->password);
+    Notification::assertSentOnDemand(PublicDemoCredentials::class, function (PublicDemoCredentials $notification, array $channels, AnonymousNotifiable $notifiable): bool {
+        expect($notifiable->routes['mail'])->toBe('owner@example.test');
+        expect(array_keys($notification->passwords))->toBe(['sysadmin', 'admin01', 'manager01', 'customer01']);
+        expect(array_unique($notification->passwords))->toHaveCount(4);
+        foreach ($notification->passwords as $name => $password) {
+            expect(strlen($password))->toBe(32);
+            expect(Hash::check($password, User::whereEmail($name.'@example.test')->sole()->password))->toBeTrue();
+        }
+        expect($notification->toMail($notifiable)->mailer)->toBe('resend');
+
+        return true;
+    });
+    Notification::assertSentOnDemandOnce(PublicDemoCredentials::class);
+});
+
+test('public initialization requires a valid private owner email before creating accounts', function () {
+    config(['demo.owner_email' => null]);
+    Notification::fake();
+
+    expect(fn () => $this->seed(PublicDemoUserSeeder::class))->toThrow(RuntimeException::class, 'Configure a valid PUBLIC_DEMO_OWNER_EMAIL');
+
+    $this->assertDatabaseCount('users', 0);
+    Notification::assertNothingSent();
+});
+
+test('public initialization rolls back new accounts when sending credentials fails', function () {
+    config(['demo.owner_email' => 'owner@example.test']);
+    Notification::shouldReceive('sendNow')->once()->andThrow(new RuntimeException('Delivery failed'));
+
+    expect(fn () => $this->seed(PublicDemoUserSeeder::class))->toThrow(RuntimeException::class, 'Initial account credentials could not be emailed');
+
+    $this->assertDatabaseCount('users', 0);
+    $this->assertDatabaseCount('system_administrators', 0);
+    $this->assertDatabaseCount('registered_email_addresses', 0);
 });

@@ -90,7 +90,7 @@ test('an existing member describes their work and a scoped administrator decides
     $this->patch($decision, $approve)->assertRedirect();
     $this->patch($decision, $approve)->assertConflict();
     $this->actingAs($this->applicant)->put(route('organizations.activate', $this->daybreak));
-    $this->get(route('organizations.audit', $this->daybreak))->assertOk();
+    $this->get(route('organizations.audit', $this->daybreak))->assertForbidden();
     $this->get(route('access-requests.index'))->assertInertia(fn (AssertableInertia $p) => $p->where('history.0.status', 'approved')->missing('roles'));
 });
 

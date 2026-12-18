@@ -27,12 +27,12 @@ class ConfigureOrganizationRoles
             $respond = Permission::findOrCreate('customer-feedback.respond', 'web');
             $entry = Permission::findOrCreate('production.enter', 'web');
             $encoder = [$entry, 'production.view', $upload, $work, 'inspection.view'];
-            $manager = [...$encoder, $manageTasks, $export, $respond, $audit, ...$workflowPermissions];
+            $manager = [...$encoder, $manageTasks, $export, $respond, ...$workflowPermissions];
             Role::findOrCreate('Encoder', 'web')->syncPermissions($encoder);
             Role::findOrCreate('Manager', 'web')->syncPermissions($manager);
             Role::findOrCreate(Customer::ROLE, 'web')->syncPermissions([]);
             $admin = Role::findOrCreate('Organization Administrator', 'web')->syncPermissions([
-                ...$manager, Permission::findOrCreate('customers.manage', 'web'), Permission::findOrCreate('operational-sites.manage', 'web'),
+                ...$manager, $audit, Permission::findOrCreate('customers.manage', 'web'), Permission::findOrCreate('operational-sites.manage', 'web'),
             ]);
             if ($firstAdministrator) {
                 $firstAdministrator->organizations()->attach($organization);

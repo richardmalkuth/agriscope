@@ -30,7 +30,7 @@ class StaffFeedbackController
         $org = $this->organization($request, $organizationId);
 
         return Inertia::render('feedback-index', ['organizationId' => $org->id, 'customer' => null, 'canSubmit' => false,
-            'hasStaffGuide' => HelpArticleVersion::published(HelpArticleVersion::STAFF_GUIDE, 'staff')->exists(),
+            'hasStaffGuide' => Gate::allows('viewHelp', $org) && HelpArticleVersion::published(HelpArticleVersion::STAFF_GUIDE, 'staff')->exists(),
             'records' => DeliveryFeedback::forOrganization($org)->latest('id')->simplePaginate(25, DeliveryFeedback::LIST_FIELDS)]);
     }
 
@@ -44,7 +44,7 @@ class StaffFeedbackController
         $linkedIssueId = $canViewIssues ? OperationalIssue::where('organization_id', $organizationId)->where('source_feedback_id', $feedbackId)->value('id') : null;
 
         $canCreateIssue = $canViewIssues && ($request->user()->hasSystemAccess() || $request->user()->can('inspection.work'));
-        $guide = HelpArticleVersion::published(HelpArticleVersion::STAFF_GUIDE, 'staff')->first();
+        $guide = Gate::allows('viewHelp', $org) ? HelpArticleVersion::published(HelpArticleVersion::STAFF_GUIDE, 'staff')->first() : null;
 
         return Inertia::render('feedback-show', [
             'organizationId' => $org->id, 'customer' => null, 'record' => $record,

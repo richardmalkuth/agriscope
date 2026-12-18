@@ -127,16 +127,17 @@ export default function Dashboard({
                     </ul>
                 </section>
             )}
-            {administration.systemAccess !== 'ready' && (
-                <footer className="border-t pt-4">
-                    <Link
-                        className="text-sm text-muted-foreground underline underline-offset-4 hover:text-foreground"
-                        href={requests()}
-                    >
-                        Invitations and access changes
-                    </Link>
-                </footer>
-            )}
+            {administration.systemAccess !== 'ready' &&
+                administration.canManageOwnAccess && (
+                    <footer className="border-t pt-4">
+                        <Link
+                            className="text-sm text-muted-foreground underline underline-offset-4 hover:text-foreground"
+                            href={requests()}
+                        >
+                            Invitations and access changes
+                        </Link>
+                    </footer>
+                )}
         </main>
     );
 }

@@ -18,6 +18,7 @@ class HelpCenterController
     {
         $org = $request->attributes->get('activeOrganization');
         abort_unless($org instanceof Organization && $org->id === $organizationId, 404);
+        Gate::authorize('viewHelp', $org);
         $actor = $request->user();
         $query = SearchGuideSections::query($request);
         $guides = [];

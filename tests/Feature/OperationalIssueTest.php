@@ -173,6 +173,8 @@ test('dashboard follow-up shows only recent farm report issues and tasks in the 
 });
 
 test('issue help follows the current staff member through assignment, submission and independent verification', function () {
+    setPermissionsTeamId($this->org->id);
+    $this->manager->syncRoles(['Organization Administrator']);
     $page = route('issues.show', $this->scope);
     $this->actingAs($this->manager)->get($page)->assertInertia(fn (AssertableInertia $p) => $p->has('helpSections', 0));
     $guide = HelpArticleVersion::where('slug', HelpArticleVersion::STAFF_GUIDE)->sole();
@@ -182,12 +184,12 @@ test('issue help follows the current staff member through assignment, submission
     $this->actingAs($this->manager)->post(route('issues.tasks.store', $this->scope), $this->taskData)->assertSessionHasNoErrors();
     $task = $this->issue->tasks()->sole();
     $this->post(route('issues.tasks.store', $this->scope), $this->taskData)->assertSessionHasNoErrors();
-    $this->actingAs($this->worker)->get($page)->assertInertia(fn (AssertableInertia $p) => $p->has('helpSections', 1)->where('helpSections.0.heading', 'Submit completion evidence'));
+    $this->actingAs($this->worker)->get($page)->assertInertia(fn (AssertableInertia $p) => $p->has('helpSections', 0));
     $url = route('issues.tasks.transition', [...$this->scope, $task->id]);
     $this->post($url, ['revision' => 1, 'status' => 'In Progress'])->assertSessionHasNoErrors();
     $this->post($url, ['revision' => 2, 'status' => 'Pending Verification', 'note' => 'Replaced the cartons.'])->assertSessionHasNoErrors();
     setPermissionsTeamId($this->org->id);
-    $this->worker->assignRole('Manager');
+    $this->worker->assignRole('Organization Administrator');
     $this->get($page)->assertInertia(fn (AssertableInertia $p) => $p->has('helpSections', 2)->where('helpSections.1.heading', 'Submit completion evidence'));
     $this->actingAs($this->manager)->get($page)->assertInertia(fn (AssertableInertia $p) => $p->has('helpSections', 2)->where('helpSections.1.heading', 'Verify the fix')->where('helpSections.1.anchor', 'section-7'));
     $this->get(route('help.staff', [$this->org, 'section' => 'section-7']))->assertInertia(fn (AssertableInertia $p) => $p->has('sections', 1)->where('sections.0.heading', 'Verify the fix'));

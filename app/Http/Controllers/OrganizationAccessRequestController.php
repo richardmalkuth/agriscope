@@ -15,6 +15,7 @@ class OrganizationAccessRequestController extends Controller
     {
         $user = $request->user();
         $active = $request->attributes->get('activeOrganization');
+        abort_unless($user->canManageOwnAccess($active), 403);
         $member = $active && $user->organizations()->whereKey($active->id)->exists();
 
         return Inertia::render('access-requests', [
@@ -32,6 +33,7 @@ class OrganizationAccessRequestController extends Controller
     {
         $organization = $request->attributes->get('activeOrganization');
         abort_unless($organization && $organization->getKey() === $organizationId && $request->user()->organizations()->whereKey($organizationId)->exists(), 404);
+        abort_unless($request->user()->canManageOwnAccess($organization), 403);
 
         return Inertia::render('access-request-create', ['organization' => $organization->only('id', 'name')]);
     }
@@ -39,11 +41,13 @@ class OrganizationAccessRequestController extends Controller
     public function store(Request $request, int $organizationId): RedirectResponse
     {
         abort_unless($request->attributes->get('activeOrganization')?->getKey() === $organizationId, 404);
+        abort_unless($request->user()->canManageOwnAccess($request->attributes->get('activeOrganization')), 403);
         $data = $request->validate(['description' => ['required', 'string', 'max:255'], 'requested_role' => ['prohibited'], 'organization_id' => ['prohibited']]);
         $user = $request->user();
         DB::transaction(function () use ($user, $organizationId, $data): void {
             $membership = DB::table('organization_memberships')->where('organization_id', $organizationId)->where('user_id', $user->id)->lockForUpdate()->first();
             abort_if($membership === null, 404);
+            abort_if($membership->portal_only, 403);
             $requests = DB::table('organization_access_requests')->where('organization_id', $organizationId)->where('user_id', $user->id);
             if ($requests->where('status', 'pending')->exists()) {
                 throw ValidationException::withMessages(['description' => 'Your previous request is still pending.']);

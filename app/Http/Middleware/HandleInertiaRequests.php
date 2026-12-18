@@ -53,6 +53,9 @@ class HandleInertiaRequests extends Middleware
                     'systemAccess' => $verified && $user->isSystemAdministrator()
                         ? ($user->hasSystemAccess() ? 'ready' : 'enroll') : null,
                     'canDraftHelp' => $verified && $user->canDraftHelp($organization),
+                    'canManageOwnAccess' => $verified && $user->canManageOwnAccess($organization),
+                    'canViewHelp' => $verified && $organization instanceof Organization && Gate::allows('viewHelp', $organization),
+                    'canViewIntegrationMonitor' => $verified && $organization instanceof Organization && Gate::allows('viewIntegrationMonitor', $organization),
                     'canManageProductCatalog' => $verified && $organization instanceof Organization && Gate::allows('manageProductCatalog', $organization),
                     'canManageOperationalSites' => $verified && $organization instanceof Organization && Gate::allows('manageOperationalSites', $organization),
                     'canViewAudit' => $verified && $organization instanceof Organization && Gate::allows('viewAudit', $organization),

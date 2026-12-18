@@ -228,7 +228,7 @@ Use Wayfinder to generate TypeScript functions for Laravel routes. Import from `
 
 # Legacy Reference
 
-- `../banana-portal-laravel-app` is a read-only agricultural-domain reference.
+- Any owner-provided legacy application is a read-only agricultural-domain reference.
 - Never modify it or copy its source, SQL snapshots, uploads, production data, credentials, proprietary names, branding, or obsolete architecture.
 - Re-express useful domain workflows in the new generic model and current application conventions.
 

@@ -19,7 +19,7 @@ beforeEach(function () {
     foreach (['Customer Viewer', 'Customer Operational Site User', Customer::ADMINISTRATOR] as $legacyRole) {
         Role::findOrCreate($legacyRole, 'web');
     }
-    $this->staff->assignRole('Manager');
+    $this->staff->assignRole('Organization Administrator');
     $this->admin = User::factory()->withTwoFactor()->create();
     DB::table('system_administrators')->insert(['user_id' => $this->admin->id]);
     $this->customer = Customer::factory()->for($this->org)->create();
@@ -30,6 +30,25 @@ beforeEach(function () {
     $this->staffUrl = route('help.staff', $this->org);
     $this->portalUrl = route('help.customer', [$this->org, $this->customer]);
 });
+
+test('encoders and managers cannot access support tools or guide revisions through direct routes', function (string $role) {
+    $this->org->forceFill(['enabled_workflows' => ['production', 'inspection']])->save();
+    setPermissionsTeamId($this->org->id);
+    $this->staff->syncRoles([$role]);
+    $this->actingAs($this->staff)->put(route('organizations.activate', $this->org))->assertRedirect();
+    $guide = HelpArticleVersion::where('slug', HelpArticleVersion::STAFF_GUIDE)->sole();
+    $this->get(route('dashboard'))->assertInertia(fn (AssertableInertia $page) => $page
+        ->where('administration.canViewAudit', false)->where('administration.canViewHelp', false)
+        ->where('administration.canDraftHelp', false)->where('administration.canViewIntegrationMonitor', false)
+        ->where('workflowNavigation.productionEntry', true)->where('workflowNavigation.inspectionUpload', true));
+    foreach (['organizations.audit', 'integration-monitor.index', 'help.index', 'help.staff', 'help.production-entry', 'help.production-report'] as $route) {
+        $this->get(route($route, $this->org))->assertForbidden();
+    }
+    $this->get(route('help.revisions.index'))->assertForbidden();
+    $this->get(route('help.revisions.create', $guide))->assertForbidden();
+    $this->post(route('help.revisions.store', $guide), [])->assertForbidden();
+    $this->get(route('production.report.show', $this->org))->assertInertia(fn (AssertableInertia $page) => $page->where('hasReportGuide', false));
+})->with(['Encoder', 'Manager']);
 
 test('draft guides are private until a system administrator approves their exact versions', function () {
     $guide = HelpArticleVersion::where('slug', HelpArticleVersion::STAFF_GUIDE)->sole();

@@ -30,7 +30,7 @@ No agricultural features have been implemented in this repository.
 
 ## 3. Legacy Reference Review
 
-Resolved read-only reference: `../banana-portal-laravel-app`
+The owner provided a private agricultural application as a read-only domain reference.
 
 Inspection was deliberately limited to application source, migrations, tests, imports/exports, and project notes. Environment files, database dumps, uploaded files, logs, credentials, and production data were not inspected or copied.
 

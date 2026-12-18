@@ -146,7 +146,7 @@ class WeeklyFarmReportController
             'totalBoxes' => $total, 'estimatedTotal' => $estimatedTotal, 'incomplete' => (int) $incomplete,
             'filters' => ['year' => $year, 'week' => $week, 'period' => $period, 'quarter' => $quarter, 'farm_id' => $farmId],
             'weekCount' => $calendar->weekCount,
-            'hasReportGuide' => HelpArticleVersion::published(HelpArticleVersion::PRODUCTION_REPORT_GUIDE, 'staff')->exists(),
+            'hasReportGuide' => Gate::allows('viewHelp', $org) && HelpArticleVersion::published(HelpArticleVersion::PRODUCTION_REPORT_GUIDE, 'staff')->exists(),
             'canExport' => Gate::allows('exportWeeklyProduction', $org),
             'canEditQuantities' => $report !== null && ! $report['farm']->trashed()
                 && WeeklyWorkbookWindow::isCurrentWeek($report['year'], $report['week']) && Gate::allows('enterWeeklyProduction', $org),

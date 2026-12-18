@@ -8,6 +8,7 @@ use App\Models\Organization;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Gate;
 use Inertia\Inertia;
 use Inertia\Response;
 use Modules\CustomerFeedback\Models\DeliveryFeedback;
@@ -31,7 +32,7 @@ class PortalFeedbackController
     {
         $access = $this->access($request, $organizationId, $customerId);
 
-        $guide = HelpArticleVersion::published(HelpArticleVersion::CUSTOMER_GUIDE, 'customer')->first();
+        $guide = Gate::allows('viewHelp', $access->customer->organization) ? HelpArticleVersion::published(HelpArticleVersion::CUSTOMER_GUIDE, 'customer')->first() : null;
         $canSubmit = $access->canSubmitFeedback();
 
         return Inertia::render('feedback-index', [

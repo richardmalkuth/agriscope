@@ -29,7 +29,7 @@ test('a system administrator can inspect organization roles, inherited permissio
         ->where('account.email', $subject->email)->missing('account.password')->missing('account.two_factor_recovery_codes')
         ->where('organizations.0.name', $cloud->name)->where('organizations.0.direct', ['audit.view'])
         ->has('organizations.0.roles.0.permissions', 5)->where('organizations.1.name', $daybreak->name)
-        ->where('organizations.1.roles.0.permissions', ['audit.view', 'customer-feedback.respond', 'customer-feedback.view', 'inspection.manage-tasks', 'inspection.upload', 'inspection.view', 'inspection.work', 'production.enter', 'production.export', 'production.view'])->has('organizations.1.direct', 0));
+        ->where('organizations.1.roles.0.permissions', ['customer-feedback.respond', 'customer-feedback.view', 'inspection.manage-tasks', 'inspection.upload', 'inspection.view', 'inspection.work', 'production.enter', 'production.export', 'production.view'])->has('organizations.1.direct', 0));
     $this->get(route('platform.users.show', $operator))->assertInertia(fn (AssertableInertia $p) => $p
         ->where('account.systemAdministrator', true)->where('account.twoFactor', true)->has('organizations', 0));
 });

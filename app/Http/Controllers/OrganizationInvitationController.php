@@ -14,13 +14,15 @@ class OrganizationInvitationController extends Controller
     public function accept(Request $request, int $invitationId): RedirectResponse
     {
         $user = $request->user();
-        DB::transaction(function () use ($user, $invitationId): void {
+        $active = $request->attributes->get('activeOrganization');
+        DB::transaction(function () use ($user, $invitationId, $active): void {
             $user = User::whereKey($user->id)->lockForUpdate()->firstOrFail();
             abort_unless($user->hasVerifiedEmail(), 403);
             $invite = DB::table('organization_invitations')->where('id', $invitationId)
                 ->where('email', $user->email)->whereNull('accepted_at')->whereNull('revoked_at')
                 ->where('expires_at', '>', now())->lockForUpdate()->first();
             abort_if($invite === null, 404);
+            abort_unless($user->canManageOwnAccess($active), 403);
 
             $previousTeam = getPermissionsTeamId();
             try {

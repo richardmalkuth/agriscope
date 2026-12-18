@@ -5,7 +5,6 @@ import {
     ClipboardCheck,
     ContactRound,
     FolderOpen,
-    FolderGit2,
     History,
     LayoutGrid,
     ListChecks,
@@ -17,7 +16,6 @@ import {
 } from 'lucide-react';
 import AppLogo from '@/components/app-logo';
 import { OrganizationSwitcher } from '@/components/organization-switcher';
-import { NavFooter } from '@/components/nav-footer';
 import { NavMain } from '@/components/nav-main';
 import { NavUser } from '@/components/nav-user';
 import {
@@ -54,19 +52,6 @@ import { index as feedback } from '@/routes/staff-feedback';
 import { index as inspectionPublications } from '@/routes/inspection-publications';
 import type { NavItem } from '@/types';
 
-const footerNavItems: NavItem[] = [
-    {
-        title: 'Repository',
-        href: 'https://github.com/laravel/react-starter-kit',
-        icon: FolderGit2,
-    },
-    {
-        title: 'Documentation',
-        href: 'https://laravel.com/docs/starter-kits#react',
-        icon: BookOpen,
-    },
-];
-
 export function AppSidebar() {
     const {
         customerDirectoryOrganizationId,
@@ -78,11 +63,7 @@ export function AppSidebar() {
         { title: 'Dashboard', href: dashboard(), icon: LayoutGrid },
     ];
     if (activeId !== null) {
-        if (
-            workflowNavigation.productionEntry ||
-            workflowNavigation.inspectionUpload ||
-            administration.systemAccess === 'ready'
-        ) {
+        if (administration.canViewIntegrationMonitor) {
             mainNavItems.push({
                 title: 'Integration Monitor',
                 href: integrationMonitor(activeId),
@@ -176,7 +157,7 @@ export function AppSidebar() {
         });
     }
 
-    if (activeId !== null) {
+    if (activeId !== null && administration.canViewHelp) {
         mainNavItems.push({
             title: 'Help',
             href: helpCenter(activeId),
@@ -264,7 +245,6 @@ export function AppSidebar() {
             </SidebarContent>
 
             <SidebarFooter>
-                <NavFooter items={footerNavItems} className="mt-auto" />
                 <NavUser />
             </SidebarFooter>
         </Sidebar>

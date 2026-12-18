@@ -30,15 +30,22 @@ test('the monitor records workbook rejections and keeps another uploader’s err
         'workbook' => UploadedFile::fake()->createWithContent('invalid-inspection.xls', 'invalid'),
     ])->assertUnprocessable();
 
-    $this->actingAs($this->encoder)->get($this->monitor)->assertInertia(fn (AssertableInertia $page) => $page
-        ->where('teamView', false)->has('runs.data', 1)
-        ->where('runs.data.0.workflow', 'production')->where('runs.data.0.status', 'rejected')->has('runs.data.0.errors', 1));
-    $this->actingAs($this->manager)->get($this->monitor)->assertInertia(fn (AssertableInertia $page) => $page
+    $this->actingAs($this->encoder)->get($this->monitor)->assertForbidden();
+    $this->actingAs($this->manager)->get($this->monitor)->assertForbidden();
+    $admin = User::factory()->create();
+    app(ConfigureOrganizationRoles::class)->handle($this->organization, $admin);
+    $this->actingAs($admin)->get($this->monitor)->assertInertia(fn (AssertableInertia $page) => $page
         ->where('teamView', true)->has('runs.data', 2)
-        ->where('runs.data.0.workflow', 'inspection')->has('runs.data.0.errors', 1)
+        ->where('runs.data.0.workflow', 'inspection')->where('runs.data.0.errors', [])
         ->where('runs.data.1.errorCount', 1)->where('runs.data.1.errors', []));
     $this->get($this->monitor.'?workflow=production&status=rejected')->assertInertia(fn (AssertableInertia $page) => $page
         ->has('runs.data', 1)->where('runs.data.0.workflow', 'production'));
+    $this->post(route('production.upload.preview', [$this->organization, 'actual']), [
+        'week' => $week, 'workbook' => UploadedFile::fake()->createWithContent('invalid-admin.xls', 'invalid'),
+    ])->assertSessionHasErrors('workbook');
+    $this->get($this->monitor)->assertInertia(fn (AssertableInertia $page) => $page
+        ->has('runs.data', 3)->where('runs.data.0.filename', 'invalid-admin.xls')->has('runs.data.0.errors', 1)
+        ->where('runs.data.1.errors', [])->where('runs.data.2.errors', []));
 });
 
 test('a system administrator sees all summaries in the active organization and customers cannot open the monitor', function () {

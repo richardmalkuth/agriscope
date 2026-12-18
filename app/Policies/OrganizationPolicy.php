@@ -94,6 +94,24 @@ class OrganizationPolicy
     public function viewAudit(User $user, Organization $organization): bool
     {
         return getPermissionsTeamId() === $organization->getKey()
-            && ($user->hasSystemAccess() || $user->can('audit.view'));
+            && ($user->hasSystemAccess() || ((! $user->hasRole('Manager') || $user->hasRole('Organization Administrator')) && $user->can('audit.view')));
+    }
+
+    public function viewIntegrationMonitor(User $user, Organization $organization): bool
+    {
+        return getPermissionsTeamId() === $organization->getKey()
+            && ($user->hasSystemAccess() || ($this->canAccessSupportTools($user)
+                && ($this->enterWeeklyProduction($user, $organization) || $this->previewInspectionUpload($user, $organization))));
+    }
+
+    public function viewHelp(User $user, Organization $organization): bool
+    {
+        return getPermissionsTeamId() === $organization->getKey()
+            && ($user->hasSystemAccess() || ($this->canAccessSupportTools($user) && $user->organizations()->whereKey($organization->id)->exists()));
+    }
+
+    private function canAccessSupportTools(User $user): bool
+    {
+        return ! $user->hasAnyRole('Encoder', 'Manager') || $user->hasRole('Organization Administrator');
     }
 }

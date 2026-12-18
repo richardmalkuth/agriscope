@@ -101,6 +101,8 @@ test('blank or identical totals trigger the documented no-change error', functio
 });
 
 test('entry help and its validation excerpt require publication and entry access in the active organization', function () {
+    setPermissionsTeamId($this->org->id);
+    $this->actor->syncRoles(['Organization Administrator']);
     $form = route('production.entry.create', $this->org);
     $section = route('help.production-entry', [$this->org, 'section' => 'section-2']);
     $search = route('help.index', [$this->org, 'q' => 'blank preserves']);
@@ -126,6 +128,8 @@ test('entry help and its validation excerpt require publication and entry access
 });
 
 test('a rejected preview preserves the newer total and requires fresh review before saving any corrections', function () {
+    setPermissionsTeamId($this->org->id);
+    $this->actor->syncRoles(['Organization Administrator']);
     $confirm = fn (string $token) => route('production.entry.confirm', [$this->org, $token]);
     $initial = ($this->submitPreview)([$this->one->id => 100]);
     $this->post($confirm($initial))->assertSessionHasNoErrors();

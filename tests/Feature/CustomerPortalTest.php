@@ -45,12 +45,23 @@ test('portal access intersects customer publication, membership role, allowed si
     $this->actingAs($this->recipient)->post($accept, ['role' => Customer::ROLE])->assertRedirect(route('dashboard'));
     $this->post($accept)->assertNotFound();
     $this->put(route('organizations.activate', $this->org))->assertRedirect();
-    $this->get(route('dashboard'))->assertInertia(fn (AssertableInertia $p) => $p->has('portalCustomers', 1)->where('portalCustomers.0.id', $this->buyer->id));
+    $this->get(route('dashboard'))->assertInertia(fn (AssertableInertia $p) => $p->has('portalCustomers', 1)->where('portalCustomers.0.id', $this->buyer->id)
+        ->where('administration.canManageOwnAccess', false));
     $this->get(route('customers.portal.show', $other))->assertNotFound();
     $this->get(route('customers.show', $buyer))->assertForbidden();
     $this->put(route('customers.portal.publish', [...$buyer, $this->third]))->assertForbidden();
     $this->post(route('customers.portal.invite', $buyer), $data)->assertForbidden();
-    $this->post(route('invitations.accept', $invites[$this->other->id]))->assertRedirect(route('dashboard'));
+    $this->get(route('access-requests.index'))->assertForbidden();
+    $this->get(route('access-requests.create', $this->org))->assertForbidden();
+    $this->post(route('access-requests.store', $this->org), ['description' => 'Request more access'])->assertForbidden();
+    $this->post(route('invitations.accept', $invites[$this->other->id]))->assertForbidden();
+    $this->assertDatabaseHas('organization_invitations', ['id' => $invites[$this->other->id], 'accepted_at' => null]);
+    $this->withSession(['active_organization_id' => null])->get(route('access-requests.index'))->assertForbidden();
+    $this->put(route('organizations.activate', $this->org))->assertRedirect();
+    DB::table('customer_users')->insert([
+        'organization_id' => $this->org->id, 'customer_id' => $this->other->id, 'user_id' => $this->recipient->id,
+        'role' => Customer::ROLE, 'site_ids' => '[]',
+    ]);
     $this->get(route('customers.portal.show', $other))->assertInertia(fn (AssertableInertia $p) => $p->has('sites', 1)->where('sites.0.id', $this->third->id));
     $this->get(route('customers.portal.show', $buyer))->assertInertia(fn (AssertableInertia $p) => $p->has('sites', 2));
     $this->actingAs($this->admin)->delete(route('customers.portal.withdraw', [...$buyer, $this->farm]))->assertRedirect();

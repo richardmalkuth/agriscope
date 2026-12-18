@@ -18,6 +18,7 @@ final class IntegrationMonitorController
     {
         $organization = $request->attributes->get('activeOrganization');
         abort_unless($organization instanceof Organization && $organization->id === $organizationId, 404);
+        Gate::authorize('viewIntegrationMonitor', $organization);
         $actor = $request->user();
         $systemAccess = $actor->hasSystemAccess();
         $workflows = [];
@@ -29,7 +30,7 @@ final class IntegrationMonitorController
             $workflows[] = 'inspection';
         }
         abort_if($workflows === [], 403);
-        $teamView = $systemAccess || $actor->hasRole(['Manager', 'Organization Administrator']);
+        $teamView = $systemAccess || $actor->hasRole('Organization Administrator');
         $filters = $request->validate([
             'workflow' => ['nullable', Rule::in($workflows)],
             'status' => ['nullable', Rule::in(WorkbookImportHistory::STATUSES)],

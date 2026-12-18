@@ -120,7 +120,7 @@ class CustomerPortalController extends Controller
 
         return Inertia::render('customer-portal', [
             'customer' => $customer->name, 'role' => $access->role,
-            'helpContext' => array_intersect(['inspection', 'customer-feedback'], $customer->organization->enabled_workflows) && HelpArticleVersion::published(HelpArticleVersion::CUSTOMER_GUIDE, 'customer')->exists() ? ['organizationId' => $organizationId, 'customerId' => $customerId] : null,
+            'helpContext' => Gate::allows('viewHelp', $customer->organization) && array_intersect(['inspection', 'customer-feedback'], $customer->organization->enabled_workflows) && HelpArticleVersion::published(HelpArticleVersion::CUSTOMER_GUIDE, 'customer')->exists() ? ['organizationId' => $organizationId, 'customerId' => $customerId] : null,
             'inspectionContext' => in_array('inspection', $customer->organization->enabled_workflows, true) ? ['organizationId' => $organizationId, 'customerId' => $customerId] : null,
             'taskContext' => in_array('inspection', $customer->organization->enabled_workflows, true) ? ['organizationId' => $organizationId, 'customerId' => $customerId] : null,
             'feedbackContext' => in_array('customer-feedback', $customer->organization->enabled_workflows, true) ? ['organizationId' => $organizationId, 'customerId' => $customerId] : null,

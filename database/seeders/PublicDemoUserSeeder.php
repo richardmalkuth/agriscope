@@ -5,10 +5,13 @@ namespace Database\Seeders;
 use App\Models\Customer;
 use App\Models\Organization;
 use App\Models\User;
+use App\Notifications\PublicDemoCredentials;
 use Illuminate\Database\Seeder;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Notification;
 use Illuminate\Support\Str;
 use RuntimeException;
+use Throwable;
 
 class PublicDemoUserSeeder extends Seeder
 {
@@ -24,11 +27,11 @@ class PublicDemoUserSeeder extends Seeder
             if (User::withTrashed()->where('email', $email)->exists()) {
                 continue;
             }
-            $password = config('demo.initial_passwords.'.$name);
-            if (! is_string($password) || Str::length($password) < 16) {
-                throw new RuntimeException("Configure a private password of at least 16 characters for {$name} before seeding.");
-            }
-            $passwords[$name] = $password;
+            $passwords[$name] = Str::random(32);
+        }
+        $ownerEmail = config('demo.owner_email');
+        if ($passwords !== [] && (! is_string($ownerEmail) || ! filter_var($ownerEmail, FILTER_VALIDATE_EMAIL))) {
+            throw new RuntimeException('Configure a valid PUBLIC_DEMO_OWNER_EMAIL before seeding initial accounts.');
         }
 
         $this->call(PublicDemoInitialDataSeeder::class);
@@ -36,7 +39,7 @@ class PublicDemoUserSeeder extends Seeder
         $previousTeam = getPermissionsTeamId();
         try {
             setPermissionsTeamId($organization->id);
-            DB::transaction(function () use ($roles, $passwords, $organization): void {
+            DB::transaction(function () use ($roles, $passwords, $organization, $ownerEmail): void {
                 foreach ($roles as $name => $role) {
                     if (! isset($passwords[$name])) {
                         continue;
@@ -60,6 +63,13 @@ class PublicDemoUserSeeder extends Seeder
                             'organization_id' => $organization->id, 'customer_id' => $customer->id, 'user_id' => $user->id,
                             'role' => $role, 'site_ids' => '[]',
                         ]);
+                    }
+                }
+                if ($passwords !== []) {
+                    try {
+                        Notification::route('mail', $ownerEmail)->notifyNow(new PublicDemoCredentials($passwords));
+                    } catch (Throwable) {
+                        throw new RuntimeException('Initial account credentials could not be emailed. Check the Resend configuration and retry seeding.');
                     }
                 }
             });

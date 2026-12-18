@@ -67,7 +67,7 @@ class OperationalIssueController
     {
         return Inertia::render('issues-index', ['organizationId' => $organizationId,
             'canRecord' => $request->user()->hasSystemAccess() || $request->user()->can('inspection.work'),
-            'hasStaffGuide' => HelpArticleVersion::published(HelpArticleVersion::STAFF_GUIDE, 'staff')->exists(),
+            'hasStaffGuide' => Gate::allows('viewHelp', $request->attributes->get('activeOrganization')) && HelpArticleVersion::published(HelpArticleVersion::STAFF_GUIDE, 'staff')->exists(),
             'records' => OperationalIssue::where('organization_id', $organizationId)->with('site:id,name,code')
                 ->withCount(['tasks', 'tasks as outstanding_tasks_count' => fn ($query) => $query->where('status', '!=', 'Closed')])
                 ->latest('id')->simplePaginate(25)]);
@@ -165,7 +165,7 @@ class OperationalIssueController
             HelpArticleVersion::STAFF_SUBMIT_EVIDENCE => $canSubmit,
             HelpArticleVersion::STAFF_VERIFY_FIX => $canVerify,
         ]));
-        $guide = HelpArticleVersion::published(HelpArticleVersion::STAFF_GUIDE, 'staff')->first();
+        $guide = Gate::allows('viewHelp', $request->attributes->get('activeOrganization')) ? HelpArticleVersion::published(HelpArticleVersion::STAFF_GUIDE, 'staff')->first() : null;
         $history = DB::table('audit_events as event')->leftJoin('users', 'users.id', '=', 'event.user_id')
             ->leftJoin('task_completion_photos as photos', 'photos.audit_event_id', '=', 'event.id')
             ->where('event.organization_id', $organizationId)->where('event.operational_issue_id', $issueId)

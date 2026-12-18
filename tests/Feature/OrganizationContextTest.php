@@ -12,7 +12,7 @@ test('switching organizations immediately changes permissions and record scope',
     $unrelated = Organization::factory()->create();
     $user = User::factory()->create();
     $user->organizations()->attach([$first->id, $second->id]);
-    foreach ([[$first, 'Manager'], [$second, 'Encoder']] as [$organization, $role]) {
+    foreach ([[$first, 'Organization Administrator'], [$second, 'Encoder']] as [$organization, $role]) {
         setPermissionsTeamId($organization->id);
         $user->unsetRelation('roles')->assignRole($role);
     }

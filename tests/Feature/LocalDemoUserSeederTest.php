@@ -45,12 +45,12 @@ test('local seeding provides working credentials and scoped access across repeat
         $this->get(route('inspection-upload.show', $organization))->assertForbidden();
     }
     $this->actingAs($alex)->put(route('organizations.activate', $daybreak))->assertRedirect();
-    $this->get(route('organizations.audit', $daybreak))->assertOk();
+    $this->get(route('organizations.audit', $daybreak))->assertForbidden();
     $this->put(route('organizations.activate', $cloudbank))->assertNotFound();
     $this->get(route('organizations.audit', $cloudbank))->assertNotFound();
     $this->actingAs($sam)->put(route('organizations.activate', $daybreak))->assertNotFound();
     $this->put(route('organizations.activate', $cloudbank))->assertRedirect();
-    $this->get(route('organizations.audit', $cloudbank))->assertOk();
+    $this->get(route('organizations.audit', $cloudbank))->assertForbidden();
 });
 
 test('a preexisting login is never granted demo privileges', function () {

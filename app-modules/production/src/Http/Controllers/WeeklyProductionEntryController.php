@@ -40,7 +40,7 @@ class WeeklyProductionEntryController
 
         return Inertia::render('weekly-production-entry', [
             'organization' => $organization->only('id', 'name'),
-            'hasEntryGuide' => HelpArticleVersion::published(HelpArticleVersion::PRODUCTION_ENTRY_GUIDE, 'staff')->exists(),
+            'hasEntryGuide' => Gate::allows('viewHelp', $organization) && HelpArticleVersion::published(HelpArticleVersion::PRODUCTION_ENTRY_GUIDE, 'staff')->exists(),
             'farms' => $organization->operationalSites()->whereRelation('type', 'name', 'Farm')->orderBy('name')->get(['id', 'name', 'code']),
             'items' => $organization->productSpecifications()->where('enabled', true)->orderBy('brand')->orderBy('packs_per_box')->get(['id', 'brand', 'pack_type', 'packs_per_box', 'nominal_box_weight_kg', 'grade']),
             'initial' => ['farm_id' => $editing ? $draft['farm_id'] : null, 'year' => $editing ? $draft['year'] : (int) now()->format('o'),
@@ -90,7 +90,7 @@ class WeeklyProductionEntryController
             'organization' => $organization->only('id', 'name'),
             'farm' => $organization->operationalSites()->whereRelation('type', 'name', 'Farm')->findOrFail((int) $draft['farm_id'], ['id', 'code', 'name']),
             'draft' => $draft,
-            'hasRecoveryGuide' => ($draft['outdated'] ?? false) && isset(HelpArticleVersion::published(HelpArticleVersion::PRODUCTION_ENTRY_GUIDE, 'staff')->first()?->sections[3]),
+            'hasRecoveryGuide' => Gate::allows('viewHelp', $organization) && ($draft['outdated'] ?? false) && isset(HelpArticleVersion::published(HelpArticleVersion::PRODUCTION_ENTRY_GUIDE, 'staff')->first()?->sections[3]),
         ]);
     }
 

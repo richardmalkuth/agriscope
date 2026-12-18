@@ -85,10 +85,22 @@ class User extends Authenticatable implements MustVerifyEmail
         return (bool) config('fortify.two_factor_enabled') && $this->hasEnabledTwoFactorAuthentication();
     }
 
+    public function canManageOwnAccess(?Organization $organization): bool
+    {
+        if ($this->hasSystemAccess()) {
+            return true;
+        }
+        if ($organization !== null && $this->organizations()->whereKey($organization->id)->wherePivot('portal_only', true)->exists()) {
+            return false;
+        }
+
+        return ! $this->organizations()->exists() || $this->organizations()->wherePivot('portal_only', false)->exists();
+    }
+
     public function canDraftHelp(?Organization $organization): bool
     {
         return $this->hasSystemAccess() || ($organization !== null && getPermissionsTeamId() === $organization->id
-            && $this->hasAnyRole('Manager', 'Organization Administrator')
+            && $this->hasRole('Organization Administrator')
             && $this->organizations()->whereKey($organization->id)->wherePivot('portal_only', false)->exists());
     }
 
