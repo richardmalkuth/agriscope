@@ -11,6 +11,14 @@ class ProfileDeleteRequest extends FormRequest
     use PasswordValidationRules;
 
     /**
+     * Account removal is disabled for the MVP.
+     */
+    public function authorize(): bool
+    {
+        return false;
+    }
+
+    /**
      * Get the validation rules that apply to the request.
      *
      * @return array<string, ValidationRule|array<mixed>|string>

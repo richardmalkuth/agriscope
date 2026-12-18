@@ -12,6 +12,14 @@ class ProfileUpdateRequest extends FormRequest
     use ProfileValidationRules;
 
     /**
+     * Self-service profile changes are disabled for the MVP.
+     */
+    public function authorize(): bool
+    {
+        return false;
+    }
+
+    /**
      * Prepare the data for validation.
      */
     protected function prepareForValidation(): void

@@ -20,7 +20,7 @@ class PublicDemoUserSeeder extends Seeder
      */
     public function run(): void
     {
-        $roles = ['sysadmin' => null, 'admin01' => 'Organization Administrator', 'manager01' => 'Manager', 'customer01' => Customer::ROLE];
+        $roles = ['sysadmin' => null, 'admin01' => 'Organization Administrator', 'manager01' => 'Manager', 'encoder01' => 'Encoder', 'customer01' => Customer::ROLE];
         $passwords = [];
         foreach ($roles as $name => $role) {
             $email = $name.'@example.test';

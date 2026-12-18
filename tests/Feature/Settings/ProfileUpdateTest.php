@@ -12,7 +12,7 @@ test('profile page is displayed', function () {
     $response->assertOk();
 });
 
-test('profile information can be updated', function () {
+test('profile name and email changes are forbidden', function () {
     $user = User::factory()->create();
 
     $response = $this
@@ -22,18 +22,14 @@ test('profile information can be updated', function () {
             'email' => 'test@example.com',
         ]);
 
-    $response
-        ->assertSessionHasNoErrors()
-        ->assertRedirect(route('profile.edit'));
+    $response->assertForbidden();
 
-    $user->refresh();
-
-    expect($user->name)->toBe('Test User');
-    expect($user->email)->toBe('test@example.com');
-    expect($user->email_verified_at)->toBeNull();
+    expect($user->fresh()->name)->toBe($user->name);
+    expect($user->fresh()->email)->toBe($user->email);
+    expect($user->fresh()->email_verified_at)->not->toBeNull();
 });
 
-test('email is stored in lowercase so the user can still log in', function () {
+test('email changes with different casing are forbidden', function () {
     $user = User::factory()->create();
 
     $this
@@ -42,34 +38,35 @@ test('email is stored in lowercase so the user can still log in', function () {
             'name' => 'Test User',
             'email' => 'Test@Example.com',
         ])
-        ->assertSessionHasNoErrors();
+        ->assertForbidden();
 
-    expect($user->refresh()->email)->toBe('test@example.com');
+    expect($user->fresh()->email)->toBe($user->email);
 
     $this->post(route('logout'));
 
     $this->post(route('login.store'), [
-        'email' => 'Test@Example.com',
+        'email' => $user->email,
         'password' => 'password',
     ]);
 
     $this->assertAuthenticatedAs($user);
 });
 
-test('a user can change email once every 24 hours and still edit their name', function () {
+test('profile updates remain forbidden after 24 hours', function () {
     $user = User::factory()->create();
     $this->actingAs($user);
-    $this->patch(route('profile.update'), ['name' => 'Test User', 'email' => 'first@example.test'])->assertSessionHasNoErrors();
-    $this->patch(route('profile.update'), ['name' => 'Test User', 'email' => 'second@example.test'])->assertSessionHasErrors('email');
-    expect($user->refresh()->email)->toBe('first@example.test');
-    $this->patch(route('profile.update'), ['name' => 'Updated Name', 'email' => 'first@example.test'])->assertSessionHasNoErrors();
+    $this->patch(route('profile.update'), ['name' => 'Test User', 'email' => 'first@example.test'])->assertForbidden();
+    $this->patch(route('profile.update'), ['name' => 'Test User', 'email' => 'second@example.test'])->assertForbidden();
+    expect($user->fresh()->email)->toBe($user->email);
+    $this->patch(route('profile.update'), ['name' => 'Updated Name', 'email' => $user->email])->assertForbidden();
 
     $this->travel(24)->hours();
-    $this->patch(route('profile.update'), ['name' => 'Updated Name', 'email' => 'second@example.test'])->assertSessionHasNoErrors();
-    expect($user->refresh()->email)->toBe('second@example.test');
+    $this->patch(route('profile.update'), ['name' => 'Updated Name', 'email' => 'second@example.test'])->assertForbidden();
+    expect($user->fresh()->email)->toBe($user->email);
+    expect($user->fresh()->name)->toBe($user->name);
 });
 
-test('email must be unique regardless of case', function () {
+test('profile updates cannot change the email to another account address', function () {
     User::factory()->create(['email' => 'taken@example.com']);
 
     $user = User::factory()->create();
@@ -82,12 +79,11 @@ test('email must be unique regardless of case', function () {
             'email' => 'Taken@Example.com',
         ]);
 
-    $response
-        ->assertSessionHasErrors('email')
-        ->assertRedirect(route('profile.edit'));
+    $response->assertForbidden();
+    expect($user->fresh()->email)->toBe($user->email);
 });
 
-test('email verification status is unchanged when the email address is unchanged', function () {
+test('a name-only profile update is forbidden and preserves email verification', function () {
     $user = User::factory()->create();
 
     $response = $this
@@ -97,14 +93,13 @@ test('email verification status is unchanged when the email address is unchanged
             'email' => $user->email,
         ]);
 
-    $response
-        ->assertSessionHasNoErrors()
-        ->assertRedirect(route('profile.edit'));
+    $response->assertForbidden();
 
-    expect($user->refresh()->email_verified_at)->not->toBeNull();
+    expect($user->fresh()->name)->toBe($user->name);
+    expect($user->fresh()->email_verified_at)->not->toBeNull();
 });
 
-test('user can delete their account', function () {
+test('user cannot delete their account even with the correct password', function () {
     $user = User::factory()->create();
 
     $response = $this
@@ -113,15 +108,13 @@ test('user can delete their account', function () {
             'password' => 'password',
         ]);
 
-    $response
-        ->assertSessionHasNoErrors()
-        ->assertRedirect(route('home'));
+    $response->assertForbidden();
 
-    $this->assertGuest();
-    expect($user->fresh())->toBeNull();
+    $this->assertAuthenticatedAs($user);
+    expect($user->fresh())->not->toBeNull();
 });
 
-test('correct password must be provided to delete account', function () {
+test('user cannot delete their account with an incorrect password', function () {
     $user = User::factory()->create();
 
     $response = $this
@@ -131,9 +124,7 @@ test('correct password must be provided to delete account', function () {
             'password' => 'wrong-password',
         ]);
 
-    $response
-        ->assertSessionHasErrors('password')
-        ->assertRedirect(route('profile.edit'));
+    $response->assertForbidden();
 
     expect($user->fresh())->not->toBeNull();
 });
