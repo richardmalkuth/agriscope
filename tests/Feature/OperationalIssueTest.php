@@ -92,6 +92,21 @@ test('internal issues and task writes remain scoped across tenants customers and
     expect(DB::table('audit_events')->where('operational_issue_id', $this->issue->id)->count())->toBe(2);
 });
 
+test('open tasks become overdue on the register and dashboard at midnight in Manila', function () {
+    $this->travelTo(new DateTimeImmutable('2027-02-10 15:59:59 UTC'));
+    $this->actingAs($this->manager)->post(route('issues.tasks.store', $this->scope), $this->taskData)->assertRedirect();
+    $register = route('issues.tasks.index', [$this->org, 'scope' => 'open', 'overdue' => 1]);
+
+    $this->get($register)->assertInertia(fn (AssertableInertia $page) => $page->has('records.data', 0));
+    $this->get(route('dashboard'))->assertInertia(fn (AssertableInertia $page) => $page->where('inspectionFollowUp.overdue', 0));
+
+    $this->travelTo(new DateTimeImmutable('2027-02-10 16:00:00 UTC'));
+    $this->get($register)->assertInertia(fn (AssertableInertia $page) => $page
+        ->has('records.data', 1)->where('records.data.0.due_date', '2027-02-10'));
+    $this->get(route('dashboard'))->assertInertia(fn (AssertableInertia $page) => $page
+        ->where('inspectionFollowUp.overdue', 1)->where('inspectionFollowUp.overdueTasks.0.dueDate', '2027-02-10'));
+});
+
 test('the corrective task register scopes personal work, independent reviews and overdue dates', function () {
     $this->travelTo(now()->setDate(2027, 2, 10)->startOfDay());
     $rows = [

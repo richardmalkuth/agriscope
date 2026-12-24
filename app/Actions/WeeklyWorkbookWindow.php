@@ -8,7 +8,7 @@ final class WeeklyWorkbookWindow
 {
     public const TIMEZONE = 'Asia/Manila';
 
-    private const HISTORICAL_YEAR = 2026;
+    private const FIRST_REPORTING_YEAR = 2026;
 
     public static function isCurrentWeek(int $year, int $week): bool
     {
@@ -23,7 +23,7 @@ final class WeeklyWorkbookWindow
 
         if ($user->hasSystemAccess()) {
             $currentYear = (int) $today->format('o');
-            for ($year = $currentYear + 1; $year >= self::HISTORICAL_YEAR; $year--) {
+            for ($year = $currentYear + 1; $year >= self::FIRST_REPORTING_YEAR; $year--) {
                 for ($week = (new ReportingCalendar($year))->weekCount; $week >= 1; $week--) {
                     $key = sprintf('%04d-W%02d', $year, $week);
                     if (! in_array($key, $weeks, true)) {
@@ -43,11 +43,10 @@ final class WeeklyWorkbookWindow
         $current = $today->format('o-\WW');
         $weeks = [$current, $today->copy()->subWeek()->format('o-\WW')];
         if ($user->hasSystemAccess()) {
-            for ($week = (new ReportingCalendar(self::HISTORICAL_YEAR))->weekCount; $week >= 1; $week--) {
-                $key = sprintf('%04d-W%02d', self::HISTORICAL_YEAR, $week);
-                if ($key < $weeks[1]) {
-                    $weeks[] = $key;
-                }
+            $earlier = $today->copy()->subWeeks(2);
+            while ((int) $earlier->format('o') >= self::FIRST_REPORTING_YEAR) {
+                $weeks[] = $earlier->format('o-\WW');
+                $earlier = $earlier->subWeek();
             }
         }
 

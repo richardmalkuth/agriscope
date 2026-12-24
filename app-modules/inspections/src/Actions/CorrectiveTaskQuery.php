@@ -27,7 +27,7 @@ final class CorrectiveTaskQuery
             $tasks->whereIn('tasks.status', CorrectiveTask::WORK_STATUSES);
         }
         if ($overdue) {
-            $tasks->where('tasks.due_date', '<', today()->toDateString());
+            $tasks->where('tasks.due_date', '<', today(InspectionUploadWindow::TIMEZONE)->toDateString());
         }
 
         return $tasks;

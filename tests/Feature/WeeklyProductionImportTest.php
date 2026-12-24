@@ -110,6 +110,24 @@ test('demo samples are prefilled and locked and uploads check workbook cells and
     $this->get(route('production.upload.download', ['organizationId' => $this->organization->id, 'kind' => 'actual', 'week' => '2027-W02', 'sample' => 1]))->assertSessionHasErrors('week');
 });
 
+test('actual uploads retain all prior reporting years from 2026 for system administrators only', function () {
+    $this->travelTo(new DateTimeImmutable('2028-01-02 16:00:00 UTC'));
+    $show = route('production.upload.show', [$this->organization, 'actual']);
+    $download = route('production.upload.download', [$this->organization, 'actual']);
+    $this->get($show)->assertInertia(fn (AssertableInertia $page) => $page->where('weeks', ['2028-W01', '2027-W52']));
+    $this->get($download.'?week=2027-W01')->assertSessionHasErrors('week');
+
+    $administrator = User::factory()->withTwoFactor()->create();
+    DB::table('system_administrators')->insert(['user_id' => $administrator->id]);
+    $this->actingAs($administrator)->put(route('organizations.activate', $this->organization))->assertRedirect();
+    $this->get($show)->assertInertia(fn (AssertableInertia $page) => $page
+        ->has('weeks', 106)->where('weeks.0', '2028-W01')->where('weeks.1', '2027-W52')
+        ->where('weeks.52', '2027-W01')->where('weeks.53', '2026-W53')->where('weeks.105', '2026-W01'));
+    $this->get($download.'?week=2027-W01')->assertDownload();
+    $this->get($download.'?week=2025-W52')->assertSessionHasErrors('week');
+    $this->get($download.'?week=2028-W02')->assertSessionHasErrors('week');
+});
+
 test('demo actual samples skip confirmed cells while current week estimate samples remain available', function () {
     $this->week = '2027-W01';
     $this->organization->forceFill(['demo_key' => Organization::PUBLIC_DEMO])->save();
