@@ -116,7 +116,11 @@ test('the corrective task register scopes personal work, independent reviews and
     $this->get($url.'?scope=review')->assertInertia(fn (AssertableInertia $p) => $p->has('records.data', 1)->where('records.data.0.required_action', 'Awaiting review'));
     $this->get(route('dashboard'))->assertInertia(fn (AssertableInertia $p) => $p
         ->where('inspectionFollowUp.open', 3)->where('inspectionFollowUp.overdue', 1)
-        ->where('inspectionFollowUp.pendingVerification', 1)->where('inspectionFollowUp.recentIssues', []));
+        ->where('inspectionFollowUp.pendingVerification', 1)->where('inspectionFollowUp.recentIssues', [])
+        ->has('inspectionFollowUp.overdueTasks', 1)
+        ->where('inspectionFollowUp.overdueTasks.0.action', 'Overdue repair')
+        ->where('inspectionFollowUp.overdueTasks.0.dueDate', '2027-02-09')
+        ->where('inspectionFollowUp.overdueTasks.0.issueId', $this->issue->id));
     $this->actingAs($this->portal)->get($url)->assertForbidden();
     $this->actingAs($this->outsider)->put(route('organizations.activate', $this->other));
     $this->get($url)->assertNotFound();
@@ -150,7 +154,7 @@ test('dashboard follow-up shows only recent farm report issues and tasks in the 
     ]);
     $dashboard = route('dashboard');
     $this->actingAs($this->manager)->get($dashboard)->assertInertia(fn (AssertableInertia $p) => $p
-        ->where('inspectionFollowUp.open', 0)->where('inspectionFollowUp.overdue', 0)
+        ->where('inspectionFollowUp.open', 0)->where('inspectionFollowUp.overdue', 0)->where('inspectionFollowUp.overdueTasks', [])
         ->has('inspectionFollowUp.recentIssues', 5)
         ->where('inspectionFollowUp.recentIssues.0.id', $farmIssues[5])
         ->where('inspectionFollowUp.recentIssues.0.farm', $farm->name)
@@ -167,6 +171,7 @@ test('dashboard follow-up shows only recent farm report issues and tasks in the 
     $this->actingAs($systemAdministrator)->put(route('organizations.activate', $this->other))->assertRedirect();
     $this->get($dashboard)->assertInertia(fn (AssertableInertia $p) => $p
         ->where('inspectionFollowUp.open', 1)->where('inspectionFollowUp.overdue', 1)
+        ->has('inspectionFollowUp.overdueTasks', 1)->where('inspectionFollowUp.overdueTasks.0.issueId', $foreignIssue)
         ->has('inspectionFollowUp.recentIssues', 1)->where('inspectionFollowUp.recentIssues.0.id', $foreignIssue));
     $this->other->forceFill(['enabled_workflows' => []])->save();
     $this->get($dashboard)->assertInertia(fn (AssertableInertia $p) => $p->where('inspectionFollowUp', null));

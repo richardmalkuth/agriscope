@@ -351,11 +351,22 @@ test('the dashboard trends eight reporting weeks with equal box weighting and is
             'reporting_week' => $week, 'filename' => 'trend-fixture.xlsx', 'created_at' => now(),
         ]);
         foreach ($scores as $index => $score) {
-            DB::table('inspection_boxes')->insert([
+            $occurrences = match (true) {
+                $farm->id === $foreignFarm->id => 99,
+                $farm->id === $anotherFarm->id => 5,
+                $week === '2026-W53' => 2,
+                $week === '2026-W46' => 4,
+                $week === '2026-W51' => 1,
+                default => 3,
+            };
+            $boxId = DB::table('inspection_boxes')->insertGetId([
                 'organization_id' => $farm->organization_id, 'submission_id' => $submission,
                 'farm_id' => $farm->id, 'farm_code' => $farm->code,
                 'box_code' => sprintf('04%s%s%d', $farm->code, $date, $index + 1),
-                'score' => $score, 'occurrences' => 0, 'sample' => '[]',
+                'score' => $score, 'occurrences' => $occurrences, 'sample' => '[]',
+            ]);
+            DB::table('inspection_box_defects')->insert([
+                'box_id' => $boxId, 'code' => $farm->id === $anotherFarm->id ? 'NB' : 'UW', 'occurrences' => $occurrences,
             ]);
         }
     }
@@ -366,10 +377,23 @@ test('the dashboard trends eight reporting weeks with equal box weighting and is
         ->where('inspectionMetrics.weeklyTrend.4', ['week' => '2026-W51', 'score' => 0, 'boxes' => 1])
         ->where('inspectionMetrics.weeklyTrend.5', ['week' => '2026-W52', 'score' => null, 'boxes' => 0])
         ->where('inspectionMetrics.weeklyTrend.6', ['week' => '2026-W53', 'score' => 75, 'boxes' => 4])
-        ->where('inspectionMetrics.weeklyTrend.7', ['week' => '2027-W01', 'score' => 85, 'boxes' => 1]));
+        ->where('inspectionMetrics.weeklyTrend.7', ['week' => '2027-W01', 'score' => 85, 'boxes' => 1])
+        ->has('inspectionMetrics.defectTrend', 2)
+        ->where('inspectionMetrics.defectTrend.0.code', 'UW')
+        ->where('inspectionMetrics.defectTrend.0.counts', [0, 0, 0, 0, 1, 0, 6, 3])
+        ->where('inspectionMetrics.defectTrend.1.code', 'NB')
+        ->where('inspectionMetrics.defectTrend.1.counts', [0, 0, 0, 0, 0, 0, 5, 0]));
     $this->get(route('dashboard', ['farm' => '007', 'week' => '2026-W53']))->assertInertia(fn (AssertableInertia $page) => $page
         ->where('inspectionMetrics.weeklyTrend.0', ['week' => '2026-W46', 'score' => 10, 'boxes' => 1])
-        ->where('inspectionMetrics.weeklyTrend.7', ['week' => '2026-W53', 'score' => 86.67, 'boxes' => 3]));
+        ->where('inspectionMetrics.weeklyTrend.7', ['week' => '2026-W53', 'score' => 86.67, 'boxes' => 3])
+        ->has('inspectionMetrics.farmRankings', 2)
+        ->where('inspectionMetrics.farmRankings.0.farmId', $this->farm->id)
+        ->where('inspectionMetrics.farmRankings.0.score', 86.67)
+        ->where('inspectionMetrics.farmRankings.0.boxes', 3)
+        ->where('inspectionMetrics.farmRankings.1.farmId', $anotherFarm->id)
+        ->where('inspectionMetrics.farmRankings.1.score', 40)
+        ->has('inspectionMetrics.defectTrend', 1)
+        ->where('inspectionMetrics.defectTrend.0.counts', [4, 0, 0, 0, 0, 1, 0, 6]));
     $this->get(route('inspection-upload.report', [$this->org, 'farm' => '007', 'week' => '2026-W53']))
         ->assertInertia(fn (AssertableInertia $page) => $page->where('report.score', 86.67)->missing('report.weeklyTrend'));
     $this->get(route('dashboard', ['week' => '2027-W53']))->assertSessionHasErrors('week');

@@ -5,6 +5,10 @@ import {
     ListTodo,
     type LucideIcon,
 } from 'lucide-react';
+import type {
+    ProductionFarmRank,
+    ProductionTrendWeek,
+} from '@/components/dashboard-performance';
 import { dashboard } from '@/routes';
 import { index as issues } from '@/routes/issues';
 import { index as tasks } from '@/routes/issues/tasks';
@@ -25,6 +29,8 @@ export type ProductionSummary = {
     variance: number | null;
     attainment: string | null;
     incomplete: boolean;
+    weeklyTrend: ProductionTrendWeek[];
+    farmRankings: ProductionFarmRank[];
 };
 
 export type InspectionSummary = {
@@ -47,7 +53,7 @@ export default function ProductionDashboardSummary({
     const attainmentWidth = Math.min(Math.max(attainmentNumber ?? 0, 0), 100);
 
     function selectWeek(week: string) {
-        router.visit(dashboard.url({ query: { production_week: week } }), {
+        router.visit(dashboard.url({ mergeQuery: { production_week: week } }), {
             preserveScroll: true,
         });
     }
@@ -68,7 +74,7 @@ export default function ProductionDashboardSummary({
                                 Weekly production performance
                             </h2>
                             <p className="text-sm text-muted-foreground">
-                                Banana boxes · ISO reporting week
+                                Banana boxes · Reporting week
                             </p>
                         </div>
                         <div className="grid gap-1">

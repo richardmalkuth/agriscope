@@ -1,6 +1,13 @@
 import { Head, Link, usePage } from '@inertiajs/react';
 import { ArrowRight } from 'lucide-react';
 import Heading from '@/components/heading';
+import {
+    DefectTrend,
+    FarmRanking,
+    ProductionTrend,
+    type DefectTrendSeries,
+    type InspectionFarmRank,
+} from '@/components/dashboard-performance';
 import { PageHeader, PageLayout } from '@/components/page-layout';
 import InspectionFollowUp, {
     type FollowUp,
@@ -17,12 +24,20 @@ import WeeklyInspectionTrend, {
     type TrendWeek,
 } from '@/components/weekly-inspection-trend';
 import { dashboard } from '@/routes';
+import { report as inspectionReport } from '@/routes/inspection-upload';
+import { show as productionReport } from '@/routes/production/report';
 import { index as requests } from '@/routes/access-requests';
 import { show as showPortal } from '@/routes/customers/portal';
 import { edit as security } from '@/routes/security';
 
 type Props = {
-    inspectionMetrics: (Metrics & { weeklyTrend: TrendWeek[] }) | null;
+    inspectionMetrics:
+        | (Metrics & {
+              weeklyTrend: TrendWeek[];
+              farmRankings: InspectionFarmRank[];
+              defectTrend: DefectTrendSeries[];
+          })
+        | null;
     inspectionFollowUp: FollowUp | null;
     productionSummary: ProductionSummary | null;
     inspectionSummary: InspectionSummary | null;
@@ -40,6 +55,13 @@ export default function Dashboard({
     const organization = organizationSwitcher.options.find(
         ({ id }) => id === organizationSwitcher.activeId,
     );
+
+    const farmName =
+        inspectionMetrics?.farm === 'all'
+            ? 'All farms'
+            : (inspectionMetrics?.farms.find(
+                  ({ code }) => code === inspectionMetrics.farm,
+              )?.name ?? `Farm ${inspectionMetrics?.farm ?? ''}`);
 
     return (
         <PageLayout>
@@ -61,33 +83,111 @@ export default function Dashboard({
                           : 'You have no organization memberships yet.'}
                 </p>
             )}
-            {organization && inspectionMetrics && (
-                <>
-                    <InspectionMetrics
-                        organizationId={organization.id}
-                        data={inspectionMetrics}
-                        onDashboard
-                    />
-                    <WeeklyInspectionTrend
-                        organizationId={organization.id}
-                        farmCode={inspectionMetrics.farm}
-                        farmName={
-                            inspectionMetrics.farms.find(
-                                ({ code }) => code === inspectionMetrics.farm,
-                            )?.name ??
-                            (inspectionMetrics.farm === 'all'
-                                ? 'All farms'
-                                : `Farm ${inspectionMetrics.farm}`)
-                        }
-                        weeks={inspectionMetrics.weeklyTrend}
-                    />
-                </>
-            )}
             {organization && (productionSummary || inspectionSummary) && (
                 <ProductionDashboardSummary
                     organizationId={organization.id}
                     production={productionSummary}
                     inspection={inspectionSummary}
+                />
+            )}
+            {organization && inspectionMetrics && (
+                <InspectionMetrics
+                    organizationId={organization.id}
+                    data={inspectionMetrics}
+                    onDashboard
+                />
+            )}
+            {organization && (productionSummary || inspectionMetrics) && (
+                <div
+                    className={`grid gap-5 ${productionSummary && inspectionMetrics ? 'xl:grid-cols-2' : ''}`}
+                >
+                    {productionSummary && (
+                        <ProductionTrend
+                            organizationId={organization.id}
+                            weeks={productionSummary.weeklyTrend}
+                        />
+                    )}
+                    {inspectionMetrics && (
+                        <WeeklyInspectionTrend
+                            organizationId={organization.id}
+                            farmCode={inspectionMetrics.farm}
+                            farmName={farmName}
+                            weeks={inspectionMetrics.weeklyTrend}
+                        />
+                    )}
+                </div>
+            )}
+            {organization && (productionSummary || inspectionMetrics) && (
+                <div
+                    className={`grid items-start gap-5 ${productionSummary && inspectionMetrics ? 'xl:grid-cols-2' : ''}`}
+                >
+                    {productionSummary && (
+                        <FarmRanking
+                            title="Production attainment rankings"
+                            description={`${productionSummary.week} · Top 10 farms with complete quantities and a positive estimate`}
+                            empty="No comparable farm production totals for this week."
+                            rows={productionSummary.farmRankings.map(
+                                (farm) => ({
+                                    id: farm.farmId,
+                                    name: farm.name,
+                                    code: farm.code,
+                                    score: farm.attainment,
+                                    detail: `${farm.producedBoxes.toLocaleString()} / ${farm.estimatedBoxes.toLocaleString()} boxes`,
+                                    href: productionReport.url(
+                                        organization.id,
+                                        {
+                                            query: {
+                                                farm_id: farm.farmId,
+                                                year: Number(
+                                                    productionSummary.week.slice(
+                                                        0,
+                                                        4,
+                                                    ),
+                                                ),
+                                                week: Number(
+                                                    productionSummary.week.slice(
+                                                        -2,
+                                                    ),
+                                                ),
+                                            },
+                                        },
+                                    ),
+                                }),
+                            )}
+                        />
+                    )}
+                    {inspectionMetrics && (
+                        <FarmRanking
+                            title="Inspection score rankings"
+                            description={`${inspectionMetrics.week === 'all' ? 'All weeks' : inspectionMetrics.week} · Top 10 farms by average sampled-box score`}
+                            empty="No confirmed inspections for this selection."
+                            rows={inspectionMetrics.farmRankings.map(
+                                (farm) => ({
+                                    id: farm.farmId,
+                                    name: farm.name,
+                                    code: farm.code,
+                                    score: farm.score,
+                                    detail: `${farm.boxes.toLocaleString()} sampled boxes`,
+                                    href: inspectionReport.url(
+                                        organization.id,
+                                        {
+                                            query: {
+                                                farm: farm.code,
+                                                week: inspectionMetrics.week,
+                                            },
+                                        },
+                                    ),
+                                }),
+                            )}
+                        />
+                    )}
+                </div>
+            )}
+            {organization && inspectionMetrics && (
+                <DefectTrend
+                    weeks={inspectionMetrics.weeklyTrend}
+                    defects={inspectionMetrics.defectTrend}
+                    farmName={farmName}
                 />
             )}
             {organization && inspectionFollowUp && (

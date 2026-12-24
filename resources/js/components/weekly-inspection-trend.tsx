@@ -1,6 +1,5 @@
-import { Link } from '@inertiajs/react';
-import { ArrowUpRight } from 'lucide-react';
-import { cn } from '@/lib/utils';
+import { DashboardPanel } from '@/components/dashboard-performance';
+import WeeklyChart, { ChartKey } from '@/components/weekly-chart';
 import { report } from '@/routes/inspection-upload';
 
 export type TrendWeek = {
@@ -11,11 +10,7 @@ export type TrendWeek = {
 
 const scoreFormat = new Intl.NumberFormat(undefined, {
     maximumFractionDigits: 2,
-    minimumFractionDigits: 0,
 });
-
-const rowLayout =
-    'grid grid-cols-[4.4rem_minmax(0,1fr)_5rem] items-center gap-x-3 rounded-md px-2 sm:grid-cols-[5rem_minmax(0,1fr)_4rem_6.5rem_1rem] sm:gap-x-4 sm:px-3';
 
 export default function WeeklyInspectionTrend({
     organizationId,
@@ -31,131 +26,89 @@ export default function WeeklyInspectionTrend({
     const hasScores = weeks.some(({ score }) => score !== null);
 
     return (
-        <section
-            aria-labelledby="weekly-inspection-trend"
-            className="rounded-xl border bg-card"
+        <DashboardPanel
+            title="Weekly inspection trend"
+            description={`${weeks[0]?.week} to ${weeks.at(-1)?.week} · ${farmName}`}
         >
-            <header className="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1 border-b p-4 sm:p-5">
-                <div>
-                    <h2
-                        id="weekly-inspection-trend"
-                        className="text-lg font-semibold"
-                    >
-                        Weekly inspection trend
-                    </h2>
-                    <p className="text-sm text-muted-foreground">{farmName}</p>
-                </div>
-                <span className="text-xs text-muted-foreground tabular-nums">
-                    {weeks[0]?.week} to {weeks.at(-1)?.week}
-                </span>
-            </header>
             {!hasScores ? (
                 <p className="p-5 text-sm text-muted-foreground">
                     No confirmed inspections in these eight weeks.
                 </p>
             ) : (
-                <div className="p-2 sm:p-3">
-                    <div
-                        aria-hidden="true"
-                        className={cn(
-                            rowLayout,
-                            'py-1.5 text-xs text-muted-foreground',
-                        )}
-                    >
-                        <span>Week</span>
-                        <div className="flex justify-between tabular-nums">
-                            <span>0%</span>
-                            <span className="hidden sm:inline">50%</span>
-                            <span>100%</span>
-                        </div>
-                        <span className="text-right">Avg. score</span>
-                        <span className="hidden text-right sm:block">
-                            Sampled boxes
-                        </span>
-                    </div>
-                    <ol className="grid gap-0.5">
-                        {weeks.map(({ week, score, boxes }) => {
-                            const scoreLabel =
+                <WeeklyChart
+                    ticks={['100%', '75%', '50%', '25%', '0%']}
+                    labels={['Score', 'Boxes']}
+                    legend={
+                        <>
+                            <ChartKey color="rounded-full bg-emerald-600 dark:bg-emerald-400">
+                                Average inspection score
+                            </ChartKey>
+                            <span>Boxes sampled per week</span>
+                            <span>— No inspection</span>
+                        </>
+                    }
+                    overlay={
+                        <svg
+                            className="size-full overflow-visible text-emerald-600 dark:text-emerald-400"
+                            viewBox="0 0 100 100"
+                            preserveAspectRatio="none"
+                            fill="none"
+                            stroke="currentColor"
+                            strokeWidth="2.5"
+                        >
+                            {weeks.map(({ week, score }, index) => {
+                                const previous = weeks[index - 1]?.score;
+                                if (score === null || previous == null)
+                                    return null;
+                                return (
+                                    <line
+                                        key={week}
+                                        vectorEffect="non-scaling-stroke"
+                                        x1={
+                                            ((index - 0.5) * 100) / weeks.length
+                                        }
+                                        y1={100 - previous}
+                                        x2={
+                                            ((index + 0.5) * 100) / weeks.length
+                                        }
+                                        y2={100 - score}
+                                    />
+                                );
+                            })}
+                        </svg>
+                    }
+                    columns={weeks.map(({ week, score, boxes }) => {
+                        const scoreLabel =
+                            score === null
+                                ? '—'
+                                : `${scoreFormat.format(score)}%`;
+                        const boxLabel = boxes.toLocaleString();
+                        return {
+                            week,
+                            href:
                                 score === null
-                                    ? 'No score'
-                                    : `${scoreFormat.format(score)}%`;
-                            const boxLabel = `${boxes.toLocaleString()} ${boxes === 1 ? 'box' : 'boxes'}`;
-                            const content = (
-                                <>
-                                    <span className="text-sm font-medium tabular-nums">
-                                        {week}
-                                    </span>
-                                    <span
-                                        aria-hidden="true"
-                                        className={cn(
-                                            'h-2.5 overflow-hidden rounded-full',
-                                            score === null
-                                                ? 'border border-dashed border-border'
-                                                : 'bg-muted',
-                                        )}
-                                    >
-                                        {score !== null && (
-                                            <span
-                                                className="block h-full rounded-full bg-emerald-600 dark:bg-emerald-400"
-                                                style={{ width: `${score}%` }}
-                                            />
-                                        )}
-                                    </span>
-                                    <span
-                                        className={cn(
-                                            'text-right text-xs font-semibold tabular-nums sm:text-sm',
-                                            score === null &&
-                                                'font-normal text-muted-foreground',
-                                        )}
-                                    >
-                                        {scoreLabel}
-                                        {score !== null && (
-                                            <span className="block text-xs font-normal text-muted-foreground sm:hidden">
-                                                {boxLabel}
-                                            </span>
-                                        )}
-                                    </span>
-                                    <span className="hidden text-right text-xs text-muted-foreground tabular-nums sm:block">
-                                        {score === null ? '—' : boxLabel}
-                                    </span>
-                                </>
-                            );
-
-                            return (
-                                <li key={week}>
-                                    {score === null ? (
-                                        <div
-                                            className={cn(
-                                                rowLayout,
-                                                'min-h-10 py-1.5 text-muted-foreground',
-                                            )}
-                                        >
-                                            {content}
-                                        </div>
-                                    ) : (
-                                        <Link
-                                            href={report(organizationId, {
-                                                query: { farm: farmCode, week },
-                                            })}
-                                            aria-label={`${week} inspection report, average score ${scoreLabel}, ${boxLabel}`}
-                                            className={cn(
-                                                rowLayout,
-                                                'group min-h-10 py-1.5 hover:bg-muted/50 focus-visible:outline-2 focus-visible:outline-ring',
-                                            )}
-                                        >
-                                            {content}
-                                            <ArrowUpRight
-                                                aria-hidden="true"
-                                                className="hidden size-4 text-muted-foreground group-hover:text-foreground sm:block"
-                                            />
-                                        </Link>
-                                    )}
-                                </li>
-                            );
-                        })}
-                    </ol>
-                </div>
+                                    ? undefined
+                                    : report.url(organizationId, {
+                                          query: { farm: farmCode, week },
+                                      }),
+                            label:
+                                score === null
+                                    ? `${week}: no inspection`
+                                    : `${week} inspection report, average score ${scoreLabel}, ${boxLabel} sampled ${boxes === 1 ? 'box' : 'boxes'}`,
+                            values: [
+                                scoreLabel,
+                                score === null ? '—' : boxLabel,
+                            ],
+                            plot: score !== null && (
+                                <span
+                                    className="absolute left-1/2 size-3 -translate-x-1/2 -translate-y-1/2 rounded-full border-2 border-card bg-emerald-600 shadow-sm dark:bg-emerald-400"
+                                    style={{ top: `${100 - score}%` }}
+                                />
+                            ),
+                        };
+                    })}
+                />
             )}
-        </section>
+        </DashboardPanel>
     );
 }

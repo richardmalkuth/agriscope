@@ -74,6 +74,42 @@ test('dashboard marks target attainment incomplete when a week has missing paire
             ->where('productionSummary.incomplete', true));
 });
 
+test('production trends span the reporting year boundary and rankings require complete positive targets', function () {
+    $second = OperationalSite::factory()->for($this->organization)->create();
+    $incomplete = OperationalSite::factory()->for($this->organization)->create();
+    $zero = OperationalSite::factory()->for($this->organization)->create();
+    $foreignOrganization = Organization::factory()->create();
+    $foreignFarm = OperationalSite::factory()->for($foreignOrganization)->create();
+    $foreignItem = ProductSpecification::factory()->for($foreignOrganization)->create();
+    foreach ([
+        [$this->farm, $this->item, 2026, 53, 80, 60],
+        [$this->farm, $this->item, 2027, 1, 100, 130],
+        [$second, $this->item, 2027, 1, 200, 100],
+        [$incomplete, $this->item, 2027, 1, 90, null],
+        [$zero, $this->item, 2027, 1, 0, 20],
+        [$foreignFarm, $foreignItem, 2027, 1, 100, 999],
+    ] as [$farm, $item, $year, $week, $estimate, $actual]) {
+        DB::table('weekly_production_records')->insert([
+            'organization_id' => $farm->organization_id, 'farm_id' => $farm->id,
+            'commodity_id' => $this->banana, 'iso_year' => $year, 'iso_week' => $week,
+            'product_specification_id' => $item->id, 'grade' => $item->grade,
+            'estimated_boxes' => $estimate, 'produced_boxes' => $actual,
+        ]);
+    }
+
+    $this->get(route('dashboard', ['production_week' => '2027-W01']))
+        ->assertInertia(fn (AssertableInertia $page) => $page
+            ->has('productionSummary.weeklyTrend', 8)
+            ->where('productionSummary.weeklyTrend.0', ['week' => '2026-W47', 'estimatedBoxes' => null, 'producedBoxes' => null, 'incomplete' => false])
+            ->where('productionSummary.weeklyTrend.6', ['week' => '2026-W53', 'estimatedBoxes' => 80, 'producedBoxes' => 60, 'incomplete' => false])
+            ->where('productionSummary.weeklyTrend.7', ['week' => '2027-W01', 'estimatedBoxes' => 390, 'producedBoxes' => 250, 'incomplete' => true])
+            ->has('productionSummary.farmRankings', 2)
+            ->where('productionSummary.farmRankings.0.farmId', $this->farm->id)
+            ->where('productionSummary.farmRankings.0.attainment', 130)
+            ->where('productionSummary.farmRankings.1.farmId', $second->id)
+            ->where('productionSummary.farmRankings.1.attainment', 50));
+});
+
 test('dashboard keeps workflow summaries inside the active organization and hides them from customer portal users', function () {
     $foreignOrganization = Organization::factory()->create(['enabled_workflows' => ['production', 'inspection']]);
     $foreignFarm = OperationalSite::factory()->for($foreignOrganization)->create();
@@ -101,13 +137,16 @@ test('dashboard keeps workflow summaries inside the active organization and hide
     $this->get(route('dashboard', ['production_week' => '2026-W52']))
         ->assertInertia(fn (AssertableInertia $page) => $page
             ->where('productionSummary.estimatedBoxes', null)
+            ->where('productionSummary.farmRankings', [])
             ->where('inspectionSummary.openIssues', 0));
 
     $this->organization->forceFill(['enabled_workflows' => []])->save();
     $this->get(route('dashboard'))
         ->assertInertia(fn (AssertableInertia $page) => $page
             ->where('productionSummary', null)
-            ->where('inspectionSummary', null));
+            ->where('inspectionSummary', null)
+            ->where('inspectionMetrics', null)
+            ->where('inspectionFollowUp', null));
     $this->organization->forceFill(['enabled_workflows' => ['production', 'inspection']])->save();
 
     $customer = User::factory()->create();
@@ -117,7 +156,9 @@ test('dashboard keeps workflow summaries inside the active organization and hide
     $this->actingAs($customer)->get(route('dashboard'))
         ->assertInertia(fn (AssertableInertia $page) => $page
             ->where('productionSummary', null)
-            ->where('inspectionSummary', null));
+            ->where('inspectionSummary', null)
+            ->where('inspectionMetrics', null)
+            ->where('inspectionFollowUp', null));
 });
 
 test('dashboard rejects an invalid ISO reporting week', function () {

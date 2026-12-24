@@ -32,7 +32,7 @@ export default function InspectionMetrics({
         const options = { query: { week, farm } };
         router.visit(
             onDashboard
-                ? dashboard.url(options)
+                ? dashboard.url({ mergeQuery: { week, farm } })
                 : inspectionReport.url(organizationId, options),
             { preserveScroll: true },
         );

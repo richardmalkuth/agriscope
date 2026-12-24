@@ -9,6 +9,14 @@ export type FollowUp = {
     open: number;
     overdue: number;
     pendingVerification: number;
+    overdueTasks: {
+        id: number;
+        issueId: number;
+        action: string;
+        farm: string;
+        dueDate: string;
+        status: string;
+    }[];
     recentIssues: {
         id: number;
         farm: string;
@@ -100,6 +108,52 @@ export default function InspectionFollowUp({
                             </div>
                         </Link>
                     ),
+                )}
+            </div>
+            <div className="border-t px-4 pb-3 sm:px-5">
+                <div className="flex flex-wrap items-center justify-between gap-2 pt-4 pb-2">
+                    <h3 className="text-sm font-semibold">
+                        Overdue corrective tasks
+                    </h3>
+                    {data.overdue > 0 && (
+                        <Link
+                            className="text-sm font-medium hover:underline"
+                            href={tasks(organizationId, {
+                                query: { scope: 'open', overdue: 1 },
+                            })}
+                        >
+                            View all overdue tasks
+                        </Link>
+                    )}
+                </div>
+                {data.overdueTasks.length === 0 ? (
+                    <p className="pb-2 text-sm text-muted-foreground">
+                        No overdue corrective tasks.
+                    </p>
+                ) : (
+                    <ul className="divide-y">
+                        {data.overdueTasks.map((task) => (
+                            <li key={task.id}>
+                                <Link
+                                    href={show([organizationId, task.issueId])}
+                                    className="group flex items-center justify-between gap-3 rounded-md py-3 hover:bg-muted/50 focus-visible:outline-2 focus-visible:outline-ring"
+                                >
+                                    <div className="min-w-0">
+                                        <p className="text-sm font-medium">
+                                            {task.action}
+                                        </p>
+                                        <p className="mt-1 text-xs text-muted-foreground">
+                                            {task.farm} · {task.status} · Task #
+                                            {task.id}
+                                        </p>
+                                    </div>
+                                    <span className="shrink-0 text-xs font-medium text-destructive">
+                                        Due {task.dueDate}
+                                    </span>
+                                </Link>
+                            </li>
+                        ))}
+                    </ul>
                 )}
             </div>
             <div className="border-t px-4 pb-3 sm:px-5">
