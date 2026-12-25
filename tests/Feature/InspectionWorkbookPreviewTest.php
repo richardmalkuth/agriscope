@@ -606,7 +606,7 @@ test('managers can raise multiple internal issues from a closed farm inspection 
     ]);
 });
 
-test('only system administrators may backfill past ISO weeks of 2026 and future weeks remain closed', function () {
+test('even administrators cannot backfill closed weeks or confirm expired inspection previews', function () {
     $this->travelTo(new DateTimeImmutable('2026-12-14 12:00 Asia/Manila'));
     $upload = fn (string $date, string $code) => $this->postJson($this->url, [
         'workbook' => inspectionWorkbook([5 => array_replace($this->sample, ['C' => $code, 'B' => $date])]),
@@ -618,6 +618,8 @@ test('only system administrators may backfill past ISO weeks of 2026 and future 
     $this->actingAs($staff)->put(route('organizations.activate', $this->org))->assertRedirect();
     $upload('2025-12-22', '0400712221')->assertUnprocessable()->assertJsonValidationErrors('week');
     $upload('2026-12-28', '0400712281')->assertUnprocessable()->assertJsonValidationErrors('week');
+    $upload('2025-12-29', '0400712291')->assertUnprocessable()->assertJsonValidationErrors('week');
+    $this->travelTo(new DateTimeImmutable('2026-01-02 12:00 Asia/Manila'));
     $this->postJson($this->url, ['workbook' => inspectionWorkbook([
         5 => array_replace($this->sample, ['C' => '0400712291', 'B' => '2025-12-29']),
         6 => array_replace($this->sample, ['C' => '0400701051', 'B' => '2026-01-05']),
@@ -625,6 +627,7 @@ test('only system administrators may backfill past ISO weeks of 2026 and future 
         ->assertJsonPath('errors.0.reason', 'The box packing date must fall within week 1 of 2026.');
     $preview = $upload('2025-12-29', '0400712291')->assertOk()->assertJsonPath('ready', true)
         ->assertJsonPath('reportingWeek', '2026-W01')->json('previewId');
+    $this->travelTo(new DateTimeImmutable('2026-01-12 12:00 Asia/Manila'));
     $staff->organizations()->attach($this->org);
     setPermissionsTeamId($this->org->id);
     $staff->assignRole('Encoder');
@@ -632,12 +635,11 @@ test('only system administrators may backfill past ISO weeks of 2026 and future 
     $this->post(route('inspection-upload.confirm', [$this->org, $preview]))->assertSessionHasErrors('confirmation');
     $this->assertDatabaseCount('inspection_boxes', 0);
     DB::table('system_administrators')->insert(['user_id' => $staff->id]);
-    $this->post(route('inspection-upload.confirm', [$this->org, $preview]))->assertSessionHasNoErrors();
-    $this->assertDatabaseHas('inspection_submissions', ['reporting_week' => '2026-W01']);
-    expect(json_decode(DB::table('inspection_boxes')->soleValue('sample'), true)['date'])->toBe('2025-12-29');
+    $this->post(route('inspection-upload.confirm', [$this->org, $preview]))->assertSessionHasErrors('confirmation');
+    $this->assertDatabaseCount('inspection_boxes', 0);
 });
 
-test('inspection backfills include elapsed weeks of the current reporting year only for system administrators', function () {
+test('inspection windows also limit system administrators to two weeks', function () {
     $this->travelTo(new DateTimeImmutable('2027-01-17 16:00:00 UTC'));
     $show = route('inspection-upload.show', $this->org);
     $this->get($show)->assertInertia(fn (AssertableInertia $page) => $page->where('weeks', ['2027-W03', '2027-W02']));
@@ -646,11 +648,10 @@ test('inspection backfills include elapsed weeks of the current reporting year o
     DB::table('system_administrators')->insert(['user_id' => $administrator->id]);
     $this->actingAs($administrator)->put(route('organizations.activate', $this->org))->assertRedirect();
     $this->get($show)->assertInertia(fn (AssertableInertia $page) => $page
-        ->has('weeks', 56)->where('weeks.0', '2027-W03')->where('weeks.2', '2027-W01')
-        ->where('weeks.3', '2026-W53')->where('weeks.55', '2026-W01'));
+        ->where('weeks', ['2027-W03', '2027-W02']));
 });
 
-test('the system administrator can generate and upload samples for a selected historical week outside the demo', function () {
+test('the system administrator can generate and upload samples for a previous week outside the demo', function () {
     $staff = User::factory()->withTwoFactor()->create();
     DB::table('system_administrators')->insert(['user_id' => $staff->id]);
     $this->actingAs($staff)->put(route('organizations.activate', $this->org))->assertRedirect();
@@ -659,14 +660,14 @@ test('the system administrator can generate and upload samples for a selected hi
 
     $route = route('inspection-upload.sample', $this->org);
     $this->get($route.'?year=2027&week=1')->assertSessionHasErrors('week');
-    $download = $this->get($route.'?year=2026&week=1')->assertDownload();
+    $download = $this->get($route.'?year=2026&week=52')->assertDownload();
     $file = UploadedFile::fake()->create('historical-sample.xlsx');
     file_put_contents($file->getPathname(), $download->streamedContent());
 
-    $response = $this->postJson($this->url, ['year' => 2026, 'week' => 1, 'workbook' => $file])
+    $response = $this->postJson($this->url, ['year' => 2026, 'week' => 52, 'workbook' => $file])
         ->assertOk()->assertJsonPath('ready', true)->assertJsonPath('samples', 10);
     $this->post(route('inspection-upload.confirm', [$this->org, $response->json('previewId')]))->assertSessionHasNoErrors();
-    $this->assertDatabaseHas('inspection_submissions', ['reporting_week' => '2026-W01']);
+    $this->assertDatabaseHas('inspection_submissions', ['reporting_week' => '2026-W52']);
 });
 
 test('sample downloads favor farms with fewer saved boxes in the organization and download week', function () {

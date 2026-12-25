@@ -87,7 +87,7 @@ final class PreviewInspectionWorkbook
     }
 
     /** @return array{ready:bool,samples:int,errors:list<array{row:int,field:string,reason:string,submissionId?:int}>,unknownCode:bool,boxes:list<array<string,mixed>>} */
-    public function handle(string $path, Organization $organization, int $year, int $week): array
+    public function handle(string $path, Organization $organization, int $year, int $week, bool $generated = false): array
     {
         $farms = $organization->operationalSites()->withTrashed()->whereRelation('type', 'name', 'Farm')->with('grower:id,name')->get(['id', 'grower_id', 'name', 'code', 'box_farm_code', 'archived_at']);
         $catalog = [];
@@ -96,7 +96,7 @@ final class PreviewInspectionWorkbook
             $catalog[$code] = ($catalog[$code] ?? 0) + (int) ! $farm->trashed();
         }
 
-        $result = $this->validateFile($path, $year, $week, $catalog, $organization->isPublicDemo() ? InspectionDemoWorkbook::LAST_ROW : null);
+        $result = $this->validateFile($path, $year, $week, $catalog, $organization->isPublicDemo() ? ($generated ? 104 : InspectionDemoWorkbook::LAST_ROW) : null);
         $options = InspectionCatalog::options($organization);
         $byCode = $farms->reject(fn ($farm) => $farm->trashed())->keyBy(fn ($farm) => $farm->box_farm_code ?? $farm->code);
         $existing = DB::table('inspection_boxes')->where('organization_id', $organization->id)

@@ -20,13 +20,16 @@ final class InspectionDemoWorkbook
     public const SAMPLE_COUNT = 10;
 
     /** @return list<string> */
-    public static function sampleCodes(Organization $organization, int $year, int $week): array
+    public static function sampleCodes(Organization $organization, int $year, int $week, ?int $weekday = null, int $count = self::SAMPLE_COUNT): array
     {
         $start = CarbonImmutable::now()->setISODate($year, $week, 1);
         abort_unless((int) $start->format('o') === $year, 422, 'Choose a valid week.');
         $dates = [];
         for ($day = 0; $day < 7; $day++) {
             $date = $start->addDays($day);
+            if ($weekday !== null && $weekday !== $day + 1) {
+                continue;
+            }
             $dates[] = $date->format('mdN');
         }
         $weeklyCounts = DB::table('inspection_boxes as b')
@@ -36,6 +39,7 @@ final class InspectionDemoWorkbook
             ->selectRaw('b.farm_code, COUNT(*) as box_count')->groupBy('b.farm_code')
             ->pluck('box_count', 'farm_code');
         $farms = $organization->operationalSites()->whereRelation('type', 'name', 'Farm')->whereHas('grower')
+            ->when($organization->isPublicDemo(), fn ($query) => $query->whereNotIn('id', DB::table('inspection_weekly_publications')->where('organization_id', $organization->id)->where('reporting_week', $start->format('o-\WW'))->select('farm_id')))
             ->get(['box_farm_code', 'code'])->map(fn ($farm) => $farm->box_farm_code ?? $farm->code)
             ->filter(fn ($code) => preg_match('/^[0-9]{3}$/D', $code) === 1)->unique()->shuffle()
             ->sortBy(fn (string $code): int => (int) $weeklyCounts->get($code, 0));
@@ -55,16 +59,16 @@ final class InspectionDemoWorkbook
             $available = array_values(array_diff($available, $used));
             if ($available !== []) {
                 shuffle($available);
-                $pools[$farm] = array_slice($available, 0, self::SAMPLE_COUNT);
+                $pools[$farm] = array_slice($available, 0, $count);
                 $counts[$farm] = (int) $weeklyCounts->get($farm, 0);
-                if (count($pools) === self::SAMPLE_COUNT) {
+                if (count($pools) === $count) {
                     break;
                 }
             }
         }
 
         $samples = [];
-        while ($counts !== [] && count($samples) < self::SAMPLE_COUNT) {
+        while ($counts !== [] && count($samples) < $count) {
             $farm = array_search(min($counts), $counts, true);
             $samples[] = array_pop($pools[$farm]);
             $counts[$farm]++;
@@ -72,7 +76,7 @@ final class InspectionDemoWorkbook
                 unset($pools[$farm], $counts[$farm]);
             }
         }
-        abort_if(count($samples) < self::SAMPLE_COUNT, 422, 'There are too few available demo box codes for this week.');
+        abort_if(count($samples) < $count, 422, 'There are too few available demo box codes for this week.');
         shuffle($samples);
 
         return $samples;

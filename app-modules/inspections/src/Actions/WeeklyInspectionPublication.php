@@ -9,6 +9,7 @@ use Illuminate\Database\Query\Builder;
 use Illuminate\Database\Query\JoinClause;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Validation\ValidationException;
 use stdClass;
 
 final class WeeklyInspectionPublication
@@ -19,6 +20,42 @@ final class WeeklyInspectionPublication
         $range = (new ReportingCalendar((int) substr($week, 0, 4)))->week((int) substr($week, -2));
 
         return ['start' => $range->start->format('Y-m-d'), 'end' => $range->lastDay()->format('Y-m-d')];
+    }
+
+    public static function latest(Organization $org): string
+    {
+        return now(InspectionUploadWindow::TIMEZONE)->subWeeks($org->isPublicDemo() ? 2 : 1)->format('o-\WW');
+    }
+
+    /** @param list<int> $farmIds */
+    public function publish(Organization $organization, string $week, array $farmIds, int $userId): void
+    {
+        if ($week > self::latest($organization)) {
+            throw ValidationException::withMessages(['week' => 'The upload window is still open.']);
+        }
+        DB::transaction(function () use ($organization, $week, $farmIds, $userId): void {
+            Organization::whereKey($organization->id)->lockForUpdate()->firstOrFail();
+            $rows = $this->staffRows($organization, $week)->keyBy('id');
+            foreach ($farmIds as $farmId) {
+                $farm = $rows->get($farmId);
+                if ($farm === null || $farm['boxes'] === 0) {
+                    throw ValidationException::withMessages(['farm_ids' => 'Every selected farm must have confirmed inspections for this week.']);
+                }
+                if ($farm['published']) {
+                    continue;
+                }
+                DB::table('inspection_weekly_publications')->insert([
+                    'organization_id' => $organization->id, 'farm_id' => $farmId, 'reporting_week' => $week,
+                    'published_by' => $userId, 'published_at' => now(),
+                ]);
+                DB::table('audit_events')->insert([
+                    'organization_id' => $organization->id, 'user_id' => $userId,
+                    'action' => 'inspection_week.published', 'occurred_at' => now(),
+                    'details' => json_encode(['farm_id' => $farmId, 'week' => $week], JSON_THROW_ON_ERROR),
+                ]);
+            }
+        }, 3);
+
     }
 
     public function boxes(int $organizationId): Builder

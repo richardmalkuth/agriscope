@@ -28,12 +28,12 @@ final class WeeklyProductionWorkbook
 
     private const PROPERTY = 'AgriScopeProductionV1';
 
-    public function write(Organization $organization, string $week, bool $sample, string $destination, ProductionQuantity $kind = ProductionQuantity::Actual): void
+    public function write(Organization $organization, string $week, bool $sample, string $destination): void
     {
         $catalog = $this->catalog($organization);
         $confirmedActuals = [];
         [$year, $weekNumber] = array_map('intval', explode('-W', $week));
-        if ($sample && ($kind === ProductionQuantity::Actual || ! WeeklyWorkbookWindow::isCurrentWeek($year, $weekNumber))) {
+        if ($sample && ! WeeklyWorkbookWindow::isCurrentWeek($year, $weekNumber)) {
             $records = WeeklyProductionQuery::forYear($organization, $year)
                 ->where('r.iso_week', $weekNumber)->whereNotNull('r.produced_boxes')->whereColumn('r.grade', 's.grade')
                 ->get(['r.farm_id', 'r.product_specification_id']);
@@ -43,9 +43,9 @@ final class WeeklyProductionWorkbook
         }
         $book = new Spreadsheet;
         try {
-            $book->getProperties()->setCustomProperty(self::PROPERTY, Crypt::encryptString($this->context($organization, $week, $catalog, $kind)));
-            $sheet = $book->getActiveSheet()->setTitle($kind === ProductionQuantity::Estimate ? 'Weekly Production Estimate' : 'Weekly Production');
-            $sheet->setCellValueExplicit('A1', $this->heading($week, $kind), DataType::TYPE_STRING);
+            $book->getProperties()->setCustomProperty(self::PROPERTY, Crypt::encryptString($this->context($organization, $week, $catalog)));
+            $sheet = $book->getActiveSheet()->setTitle('Weekly Production Estimate');
+            $sheet->setCellValueExplicit('A1', $this->heading($week), DataType::TYPE_STRING);
             foreach ($catalog['products'] as $index => $product) {
                 $sheet->setCellValueExplicit([$index + 2, 1], $product['label'], DataType::TYPE_STRING);
             }
@@ -87,7 +87,7 @@ final class WeeklyProductionWorkbook
     }
 
     /** @return array<int, array<int, string>> */
-    public function read(Organization $organization, string $week, string $path, ProductionQuantity $kind = ProductionQuantity::Actual): array
+    public function read(Organization $organization, string $week, string $path): array
     {
         $catalog = $this->catalog($organization);
         (new WorkbookArchive)->check($path, self::MAX_ROWS, self::MAX_COLUMNS, 'Use ordered worksheet rows within the production template limits.');
@@ -100,11 +100,11 @@ final class WeeklyProductionWorkbook
 
             $book = $reader->setReadEmptyCells(false)->load($path);
             $signed = $book->getProperties()->getCustomPropertyValue(self::PROPERTY);
-            if (! is_string($signed) || Crypt::decryptString($signed) !== $this->context($organization, $week, $catalog, $kind)) {
+            if (! is_string($signed) || Crypt::decryptString($signed) !== $this->context($organization, $week, $catalog)) {
                 $this->reject('Download a fresh template for this organization, reporting week, and catalog.');
             }
             $sheet = $book->getSheet(0);
-            if ($sheet->getCell('A1')->getValue() !== $this->heading($week, $kind)) {
+            if ($sheet->getCell('A1')->getValue() !== $this->heading($week)) {
                 $this->reject('Restore the original header in A1.');
             }
             $errors = [];
@@ -199,19 +199,16 @@ final class WeeklyProductionWorkbook
     }
 
     /** @param array{farms:list<array{id:int,label:string}>,products:list<array{id:int,label:string}>} $catalog */
-    private function context(Organization $organization, string $week, array $catalog, ProductionQuantity $kind): string
+    private function context(Organization $organization, string $week, array $catalog): string
     {
-        $context = [$organization->id, $week, $catalog];
-        if ($kind === ProductionQuantity::Estimate) {
-            $context[] = $kind->value;
-        }
+        $context = [$organization->id, $week, $catalog, ProductionQuantity::Estimate->value];
 
         return hash('sha256', json_encode($context, JSON_THROW_ON_ERROR));
     }
 
-    private function heading(string $week, ProductionQuantity $kind): string
+    private function heading(string $week): string
     {
-        return ($kind === ProductionQuantity::Estimate ? 'Farm · Estimated boxes · ' : 'Farm · ').$week;
+        return 'Farm · Estimated boxes · '.$week;
     }
 
     private function reject(string $message): never

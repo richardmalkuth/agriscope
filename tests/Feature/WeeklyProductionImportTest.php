@@ -1,7 +1,10 @@
 <?php
 
 use App\Actions\ConfigureOrganizationRoles;
+use App\Actions\InspectionCatalog;
+use App\Models\Customer;
 use App\Models\OperationalSite;
+use App\Models\OperationalSiteType;
 use App\Models\Organization;
 use App\Models\ProductSpecification;
 use App\Models\User;
@@ -21,7 +24,19 @@ beforeEach(function () {
     $this->actingAs($this->actor)->put(route('organizations.activate', $this->organization))->assertRedirect();
     $this->firstFarm = OperationalSite::factory()->for($this->organization)->create();
     $this->secondFarm = OperationalSite::factory()->for($this->organization)->create();
-    $this->product = ProductSpecification::factory()->for($this->organization)->create();
+    $this->product = ProductSpecification::factory()->for($this->organization)->create(['grade' => 'A']);
+    $this->facility = OperationalSite::factory()->for($this->organization)->create(['operational_site_type_id' => OperationalSiteType::whereName('Packing Facility')->sole()->id, 'code' => 'P01']);
+    foreach ([$this->firstFarm, $this->secondFarm] as $i => $farm) {
+        $farm->update(['box_farm_code' => '00'.($i + 1)]);
+        DB::table('farm_facility_assignments')->insert(['organization_id' => $this->organization->id, 'grower_id' => $farm->grower_id, 'farm_id' => $farm->id, 'facility_id' => $this->facility->id]);
+    }
+    $market = DB::table('markets')->insertGetId(['organization_id' => $this->organization->id, 'name' => 'North']);
+    foreach (['Cedar', 'Elm'] as $name) {
+        $customer = Customer::factory()->for($this->organization)->create(['name' => $name]);
+        DB::table('customer_product_specifications')->insert(['organization_id' => $this->organization->id, 'product_specification_id' => $this->product->id, 'customer_id' => $customer->id, 'market_id' => $market]);
+    }
+    $this->labels = array_keys(InspectionCatalog::options($this->organization));
+    $this->line = fn (int $row, string $farm, int $quantity, string $receipt = '26-00001', string $date = '2026-12-28', int $label = 0): array => ["A$row" => $date, "B$row" => $receipt, "C$row" => $farm, "E$row" => $this->labels[$label], "F$row" => $quantity];
     $this->week = '2026-W53';
     $this->downloadWorkbook = function (array $query = []): UploadedFile {
         $kind = $query['kind'] ?? 'actual';
@@ -46,13 +61,13 @@ test('staff preview and confirm multiple farms atomically and blank cells preser
     $file = ($this->downloadWorkbook)();
     $book = (new Reader)->load($file->getPathname());
     $sheet = $book->getSheet(0);
-    expect($book->getSheetCount())->toBe(1)
-        ->and($sheet->getCell('A2')->getValue())->toContain($this->firstFarm->name)
-        ->and($sheet->getCell('B1')->getValue())->toContain($this->product->brand)
+    expect($book->getSheetCount())->toBe(3)
+        ->and($book->getSheet(2)->getCell('B2')->getValue())->toContain($this->firstFarm->name)
+        ->and($book->getSheet(1)->getCell('A2')->getValue())->toContain($this->product->brand)
         ->and($sheet->getProtection()->getSheet())->toBeTrue()
         ->and($sheet->getStyle('B2')->getProtection()->getLocked())->toBe(Protection::PROTECTION_UNPROTECTED);
     $book->disconnectWorksheets();
-    ($this->editWorkbook)($file, ['B2' => 42, 'B3' => 0]);
+    ($this->editWorkbook)($file, ($this->line)(2, '001', 42) + ($this->line)(3, '002', 0));
     $preview = route('production.upload.preview', [$this->organization, 'actual']);
     $response = $this->post($preview, ['week' => $this->week, 'workbook' => $file])->assertSessionHasNoErrors()->assertRedirect();
     $review = $response->headers->get('Location');
@@ -69,7 +84,7 @@ test('staff preview and confirm multiple farms atomically and blank cells preser
     $this->post($confirm)->assertNotFound();
 
     $revision = ($this->downloadWorkbook)();
-    ($this->editWorkbook)($revision, ['B3' => 10]);
+    ($this->editWorkbook)($revision, ($this->line)(2, '002', 10, '27-00002', '2027-01-01'));
     $response = $this->post($preview, ['week' => $this->week, 'workbook' => $revision])->assertSessionHasNoErrors()->assertRedirect();
     parse_str(parse_url($response->headers->get('Location'), PHP_URL_QUERY), $query);
     $this->post(route('production.upload.confirm', [$this->organization, 'actual', $query['preview']]))->assertRedirect();
@@ -90,27 +105,24 @@ test('demo samples are prefilled and locked and uploads check workbook cells and
     $sheet = $book->getSheet(0);
     expect($sheet->getProtection()->getSheet())->toBeTrue()
         ->and($sheet->getStyle('B2')->getProtection()->getLocked())->not->toBe(Protection::PROTECTION_UNPROTECTED)
-        ->and($sheet->getCell('B2')->getValue())->toBeInt();
+        ->and($sheet->getCell('F2')->getValue())->toBeInt();
     $book->disconnectWorksheets();
     $preview = route('production.upload.preview', [$this->organization, 'actual']);
     $this->post($preview, ['week' => '2026-W52', 'workbook' => $file])->assertSessionHasErrors('week');
     $this->post($preview, ['week' => '2027-W01', 'workbook' => $file])->assertSessionHasErrors('workbook');
-    ($this->editWorkbook)($file, ['B2' => '=1+2', 'B3' => -1]);
-    $this->post($preview, ['week' => $this->week, 'workbook' => $file])->assertSessionHasErrors([
-        'workbook.0' => 'B2: Enter a non-negative whole number of boxes or leave the cell blank.',
-        'workbook.1' => 'B3: Enter a non-negative whole number of boxes or leave the cell blank.',
-    ]);
+    ($this->editWorkbook)($file, ['F2' => '=1+2', 'F3' => -1]);
+    $this->post($preview, ['week' => $this->week, 'workbook' => $file])->assertSessionHasErrors('workbook');
     $this->assertDatabaseCount('weekly_production_records', 0);
 
     $administrator = User::factory()->withTwoFactor()->create();
     DB::table('system_administrators')->insert(['user_id' => $administrator->id]);
     $this->actingAs($administrator)->put(route('organizations.activate', $this->organization))->assertRedirect();
     $this->get(route('production.upload.download', ['organizationId' => $this->organization->id, 'kind' => 'actual', 'week' => '2026-W52']))->assertNotFound();
-    $this->get(route('production.upload.download', ['organizationId' => $this->organization->id, 'kind' => 'actual', 'week' => '2026-W52', 'sample' => 1]))->assertDownload();
+    $this->get(route('production.upload.download', ['organizationId' => $this->organization->id, 'kind' => 'actual', 'week' => '2026-W52', 'sample' => 1]))->assertSessionHasErrors('week');
     $this->get(route('production.upload.download', ['organizationId' => $this->organization->id, 'kind' => 'actual', 'week' => '2027-W02', 'sample' => 1]))->assertSessionHasErrors('week');
 });
 
-test('actual uploads retain all prior reporting years from 2026 for system administrators only', function () {
+test('actual uploads enforce the same window for administrators', function () {
     $this->travelTo(new DateTimeImmutable('2028-01-02 16:00:00 UTC'));
     $show = route('production.upload.show', [$this->organization, 'actual']);
     $download = route('production.upload.download', [$this->organization, 'actual']);
@@ -121,14 +133,13 @@ test('actual uploads retain all prior reporting years from 2026 for system admin
     DB::table('system_administrators')->insert(['user_id' => $administrator->id]);
     $this->actingAs($administrator)->put(route('organizations.activate', $this->organization))->assertRedirect();
     $this->get($show)->assertInertia(fn (AssertableInertia $page) => $page
-        ->has('weeks', 106)->where('weeks.0', '2028-W01')->where('weeks.1', '2027-W52')
-        ->where('weeks.52', '2027-W01')->where('weeks.53', '2026-W53')->where('weeks.105', '2026-W01'));
-    $this->get($download.'?week=2027-W01')->assertDownload();
+        ->where('weeks', ['2028-W01', '2027-W52']));
+    $this->get($download.'?week=2027-W01')->assertSessionHasErrors('week');
     $this->get($download.'?week=2025-W52')->assertSessionHasErrors('week');
     $this->get($download.'?week=2028-W02')->assertSessionHasErrors('week');
 });
 
-test('demo actual samples skip confirmed cells while current week estimate samples remain available', function () {
+test('demo actual samples prioritize missing farms and allow new receipts while current week estimate samples remain available', function () {
     $this->week = '2027-W01';
     $this->organization->forceFill(['demo_key' => Organization::PUBLIC_DEMO])->save();
     $commodityId = DB::table('commodities')->where('code', 'banana')->soleValue('id');
@@ -145,16 +156,10 @@ test('demo actual samples skip confirmed cells while current week estimate sampl
 
     $file = ($this->downloadWorkbook)(['sample' => 1]);
     $book = (new Reader)->load($file->getPathname());
-    expect($book->getActiveSheet()->getCell('B2')->getValue())->toBeNull()
-        ->and($book->getActiveSheet()->getCell('B3')->getValue())->toBeInt();
+    expect($book->getActiveSheet()->getCell('C2')->getValue())->toBe('002');
     $book->disconnectWorksheets();
-
     DB::table('weekly_production_records')->insert($record + ['farm_id' => $this->secondFarm->id]);
-    $message = 'Every farm and product already has confirmed actual production for 2027-W01. Choose another week to download a sample workbook.';
-    $this->get(route('production.upload.download', [$this->organization, 'actual', 'week' => $this->week, 'sample' => 1]))
-        ->assertRedirect(route('production.upload.show', [$this->organization, 'actual', 'week' => $this->week]));
-    $this->get(route('production.upload.show', [$this->organization, 'actual', 'week' => $this->week]))
-        ->assertInertia(fn (AssertableInertia $page) => $page->where('downloadError', $message)->where('selectedWeek', $this->week));
+    $this->get(route('production.upload.download', [$this->organization, 'actual', 'week' => $this->week, 'sample' => 1]))->assertDownload();
 
     $file = ($this->downloadWorkbook)(['kind' => 'estimate', 'sample' => 1]);
     $book = (new Reader)->load($file->getPathname());
@@ -205,7 +210,7 @@ test('public production uploads reject modified and wrong-workflow samples befor
 
 test('confirmation rolls back all farms when a later farm changed and expires when the upload window closes', function () {
     $file = ($this->downloadWorkbook)();
-    ($this->editWorkbook)($file, ['B2' => 12, 'B3' => 22]);
+    ($this->editWorkbook)($file, ($this->line)(2, '001', 12) + ($this->line)(3, '002', 22));
     $response = $this->post(route('production.upload.preview', [$this->organization, 'actual']), ['week' => $this->week, 'workbook' => $file])
         ->assertSessionHasNoErrors()->assertRedirect();
     parse_str(parse_url($response->headers->get('Location'), PHP_URL_QUERY), $query);
@@ -217,7 +222,9 @@ test('confirmation rolls back all farms when a later farm changed and expires wh
         'iso_year' => 2026, 'iso_week' => 53, 'product_specification_id' => $this->product->id,
         'grade' => $this->product->grade, 'produced_boxes' => 30,
     ]);
-    $this->post($confirm)->assertSessionHasErrors('entries');
+    DB::table('production_batches')->insert(['organization_id' => $this->organization->id, 'farm_id' => $this->secondFarm->id, 'facility_id' => $this->facility->id, 'production_date' => '2026-12-28', 'batch_delivery_receipt_number' => '26-00001', 'created_by' => $this->actor->id]);
+    $this->post($confirm)->assertSessionHasErrors('workbook.0');
+    $this->assertDatabaseCount('production_batches', 1);
     $this->assertDatabaseCount('weekly_production_records', 1);
     $this->assertDatabaseHas('weekly_production_records', ['farm_id' => $this->secondFarm->id, 'produced_boxes' => 30]);
 
@@ -265,7 +272,7 @@ test('current week estimates can change after matching actuals are confirmed', f
     $this->assertDatabaseHas('workbook_import_runs', ['workflow' => 'estimate', 'status' => 'confirmed']);
 
     $pendingEstimate = $submit($prepare(['B2' => 120], $kind));
-    $this->post($submit($prepare(['B2' => 115]), 'actual'))->assertSessionHasNoErrors()->assertRedirect();
+    $this->post($submit($prepare(($this->line)(2, '001', 115, '27-00001', '2027-01-04')), 'actual'))->assertSessionHasNoErrors()->assertRedirect();
     $this->post($pendingEstimate)->assertSessionHasNoErrors()->assertRedirect();
     $this->post($submit($prepare(['B2' => 130], $kind)))->assertSessionHasNoErrors()->assertRedirect();
 
@@ -295,11 +302,11 @@ test('a current week estimate draft cannot replace an estimate with confirmed ac
 
     $this->travelTo(new DateTimeImmutable('2027-01-11 00:00 Asia/Manila'));
     $this->post(route('production.upload.confirm', [$this->organization, 'estimate', $query['preview']]))
-        ->assertSessionHasErrors('entries');
+        ->assertSessionHasErrors('week');
     $this->assertDatabaseHas('weekly_production_records', ['farm_id' => $this->firstFarm->id, 'estimated_boxes' => 100, 'produced_boxes' => 0]);
 });
 
-test('staff can import estimates for the current and next week while system administrators may use any valid week', function () {
+test('staff can import estimates for the current and next week including system administrators', function () {
     $show = route('production.upload.show', [$this->organization, 'estimate']);
     $download = route('production.upload.download', [$this->organization, 'estimate']);
     $preview = route('production.upload.preview', [$this->organization, 'estimate']);
@@ -313,9 +320,9 @@ test('staff can import estimates for the current and next week while system admi
     $admin = User::factory()->withTwoFactor()->create();
     DB::table('system_administrators')->insert(['user_id' => $admin->id]);
     $this->actingAs($admin)->put(route('organizations.activate', $this->organization))->assertRedirect();
-    $this->get($download.'?week=2025-W01')->assertDownload();
-    $this->get($download.'?week=2027-W03')->assertDownload();
-    $this->get($show.'?week=2025-W01')->assertInertia(fn (AssertableInertia $page) => $page->where('selectedWeek', '2025-W01'));
+    $this->get($download.'?week=2025-W01')->assertSessionHasErrors('week');
+    $this->get($download.'?week=2027-W03')->assertSessionHasErrors('week');
+    $this->get($show.'?week=2025-W01')->assertInertia(fn (AssertableInertia $page) => $page->where('selectedWeek', null));
 
     $this->organization->forceFill(['demo_key' => Organization::PUBLIC_DEMO])->save();
     $this->get($download.'?week=2027-W02')->assertNotFound();
@@ -334,5 +341,97 @@ test('estimate upload windows follow the Manila week across the year boundary an
 
     $this->travelTo(new DateTimeImmutable('2027-01-04 00:00 Asia/Manila'));
     $this->post(route('production.upload.confirm', [$this->organization, 'estimate', $query['preview']]))->assertSessionHasErrors('week');
+    $this->assertDatabaseCount('weekly_production_records', 0);
+});
+
+test('multiple crews and customers add to one weekly total and edits apply to one receipt line', function () {
+    $this->week = '2027-W01';
+    $file = ($this->downloadWorkbook)();
+    ($this->editWorkbook)($file, ($this->line)(2, '001', 100, '27-00001', '2027-01-04') + ($this->line)(3, '001', 50, '27-00001', '2027-01-04', 1) + ($this->line)(4, '001', 80, '27-00002', '2027-01-04') + ($this->line)(5, '001', 20, '27-00003', '2027-01-05'));
+    $url = route('production.upload.preview', [$this->organization, 'actual']);
+    $payload = ['week' => $this->week, 'workbook' => $file];
+    $response = $this->post($url, $payload)->assertSessionHasNoErrors();
+    parse_str(parse_url($response->headers->get('Location'), PHP_URL_QUERY), $query);
+    $this->post(route('production.upload.confirm', [$this->organization, 'actual', $query['preview']]))->assertSessionHasNoErrors();
+    $this->assertDatabaseCount('production_batches', 3);
+    $this->assertDatabaseCount('production_batch_items', 4);
+    $this->assertDatabaseHas('weekly_production_records', ['produced_boxes' => 250]);
+    $this->post($url, $payload)->assertSessionHasErrors('workbook.0');
+    $filter = ['farm_id' => $this->firstFarm->id, 'year' => 2027, 'week' => 1];
+    $this->get(route('production.report.show', [$this->organization] + $filter))->assertInertia(fn (AssertableInertia $page) => $page->has('report.batches', 4));
+    $patch = route('production.report.quantity.update', $this->organization);
+    $fields = $filter + ['product_id' => $this->product->id, 'grade' => 'A', 'actual' => '110', 'before_actual' => '100', 'before_estimate' => null];
+    $this->patch($patch, $fields)->assertSessionHasErrors('actual');
+    $fields['batch_item_id'] = DB::table('production_batch_items')->where('quantity', 100)->soleValue('id');
+    $this->patch($patch, ['farm_id' => $this->secondFarm->id] + $fields)->assertNotFound();
+    $this->patch($patch, ['actual' => 201] + $fields)->assertSessionHasErrors('actual');
+    $this->patch($patch, $fields)->assertSessionHasNoErrors();
+    $this->assertDatabaseHas('weekly_production_records', ['produced_boxes' => 260]);
+    $this->assertDatabaseHas('production_batch_items', ['id' => $fields['batch_item_id'], 'quantity' => 110]);
+    $this->patch($patch, $fields)->assertSessionHasErrors('entries');
+});
+
+test('a malformed receipt line blocks every row and identifies the problem', function () {
+    $file = ($this->downloadWorkbook)();
+    $line = $this->line;
+    ($this->editWorkbook)($file, $line(2, '001', 12) + $line(3, '001', 25) + $line(4, '001', 20, '26-00001', '2026-12-29', 1) + $line(5, '001', 1, '27-00002') + ['D6' => 'UNASSIGNED'] + $line(6, '002', 20) + ['E7' => 'Foreign option'] + $line(7, '002', 12) + $line(8, '002', -1));
+    $this->post(route('production.upload.preview', [$this->organization, 'actual']), ['week' => $this->week, 'workbook' => $file])
+        ->assertSessionHasErrors(['workbook.0', 'workbook.1', 'workbook.2', 'workbook.3', 'workbook.4', 'workbook.5']);
+    expect(session('errors')->first('workbook.0'))->toContain('Row 3', 'Consolidate');
+    $this->assertDatabaseCount('production_batches', 0);
+});
+
+test('two encoders can confirm distinct receipts in reverse order without losing production or estimates', function () {
+    $this->week = '2027-W01';
+    $review = function (string $kind, array $cells): string {
+        $file = ($this->downloadWorkbook)(['kind' => $kind]);
+        ($this->editWorkbook)($file, $cells);
+        $response = $this->post(route('production.upload.preview', [$this->organization, $kind]), [
+            'week' => $this->week, 'workbook' => $file,
+        ])->assertSessionHasNoErrors();
+        parse_str(parse_url($response->headers->get('Location'), PHP_URL_QUERY), $query);
+
+        return route('production.upload.confirm', [$this->organization, $kind, $query['preview']]);
+    };
+    $this->post($review('estimate', ['B2' => 200]))->assertSessionHasNoErrors();
+    $encoders = User::factory()->count(2)->create();
+    setPermissionsTeamId($this->organization->id);
+    foreach ($encoders as $encoder) {
+        $encoder->organizations()->attach($this->organization);
+        $encoder->assignRole('Encoder');
+    }
+    setPermissionsTeamId(null);
+    $this->actingAs($encoders[0])->put(route('organizations.activate', $this->organization))->assertRedirect();
+    $first = $review('actual', ($this->line)(2, '001', 100, '27-01001', '2027-01-04'));
+    $this->actingAs($encoders[1])->put(route('organizations.activate', $this->organization))->assertRedirect();
+    $second = $review('actual', ($this->line)(2, '001', 60, '27-01002', '2027-01-04'));
+    $this->post($first)->assertNotFound();
+    $this->post($second)->assertSessionHasNoErrors();
+    $this->actingAs($encoders[0])->post($first)->assertSessionHasNoErrors()->assertRedirect();
+    $this->assertDatabaseCount('production_batches', 2);
+    $this->assertDatabaseHas('weekly_production_records', ['estimated_boxes' => 200, 'produced_boxes' => 160]);
+    $this->actingAs($this->actor)->get(route('dashboard'))->assertInertia(fn (AssertableInertia $page) => $page
+        ->where('productionSummary.producedBoxes', 160)->where('productionSummary.attainment', '80.0%'));
+});
+
+test('a farm with two facilities requires a selection and rechecks the assignment on confirmation', function () {
+    $facility = OperationalSite::factory()->for($this->organization)->create([
+        'operational_site_type_id' => $this->facility->operational_site_type_id, 'code' => 'P02',
+    ]);
+    DB::table('farm_facility_assignments')->insert([
+        'organization_id' => $this->organization->id, 'farm_id' => $this->firstFarm->id,
+        'facility_id' => $facility->id, 'grower_id' => $this->firstFarm->grower_id,
+    ]);
+    $file = ($this->downloadWorkbook)();
+    ($this->editWorkbook)($file, ($this->line)(2, '001', 30) + ($this->line)(3, '002', 90));
+    $preview = route('production.upload.preview', [$this->organization, 'actual']);
+    $payload = ['week' => $this->week, 'workbook' => $file];
+    $this->post($preview, $payload)->assertSessionHasErrors(['workbook.0' => 'Row 2: Choose a packing facility assigned to this farm.']);
+    ($this->editWorkbook)($file, ['D2' => 'P02']);
+    $response = $this->post($preview, $payload)->assertSessionHasNoErrors();
+    parse_str(parse_url($response->headers->get('Location'), PHP_URL_QUERY), $query);
+    DB::table('farm_facility_assignments')->where('facility_id', $facility->id)->delete();
+    $this->post(route('production.upload.confirm', [$this->organization, 'actual', $query['preview']]))->assertSessionHasErrors('workbook.0');
+    $this->assertDatabaseCount('production_batches', 0);
     $this->assertDatabaseCount('weekly_production_records', 0);
 });

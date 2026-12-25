@@ -19,6 +19,7 @@ type Props = {
     organizationId: number;
     week: string;
     weeks: string[];
+    demo: boolean;
     dates: { start: string; end: string };
     farms: {
         id: number;
@@ -39,7 +40,14 @@ export default function WeeklyInspectionPublication(props: Props) {
     );
 }
 
-function PublicationForm({ organizationId, week, weeks, dates, farms }: Props) {
+function PublicationForm({
+    demo,
+    organizationId,
+    week,
+    weeks,
+    dates,
+    farms,
+}: Props) {
     const form = useForm({ week, farm_ids: [] as number[] });
     const eligible = farms
         .filter((farm) => farm.boxes > 0 && !farm.published)
@@ -58,6 +66,12 @@ function PublicationForm({ organizationId, week, weeks, dates, farms }: Props) {
         <PageLayout>
             <Head title="Weekly Farm Publication" />
             <PageHeader title="Weekly Farm Publication" />
+            {demo && (
+                <p className="text-sm text-muted-foreground">
+                    Demo summaries publish automatically on the Monday after the
+                    late upload week ends. Only finalized weeks appear here.
+                </p>
+            )}
             <div className="flex flex-wrap items-end gap-3">
                 <div className="grid gap-1">
                     <label

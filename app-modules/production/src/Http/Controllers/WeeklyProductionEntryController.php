@@ -24,6 +24,8 @@ class WeeklyProductionEntryController
         Gate::authorize('enterWeeklyProduction', $organization);
         abort_if($request->user()->isPublicDemoParticipant($organization), 403);
 
+        abort_if(DB::table('customer_product_specifications')->where('organization_id', $organization->id)->exists(), 403);
+
         return $organization;
     }
 

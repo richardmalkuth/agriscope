@@ -16,6 +16,7 @@ use Illuminate\Support\Facades\Gate;
 use Illuminate\Validation\ValidationException;
 use Inertia\Inertia;
 use Inertia\Response;
+use Modules\Production\Actions\ProductionBatches;
 use Modules\Production\Actions\ProductionQuantity;
 use Modules\Production\Actions\SaveWeeklyProduction;
 use Modules\Production\Actions\WeeklyProductionQuery;
@@ -123,7 +124,9 @@ class WeeklyFarmReportController
             $total = $rows->first()->total ?? null;
             $estimatedTotal = $rows->first()->estimated_total ?? null;
             $incomplete = $rows->first()->incomplete ?? 0;
-            $report = [
+            $batches = ProductionBatches::items($org, $farm->id, $year, $week)->orderByDesc('b.production_date')->orderBy('b.batch_delivery_receipt_number')->orderBy('i.id')
+                ->get(['i.id', 'a.product_specification_id as product', 'b.production_date as date', 'b.batch_delivery_receipt_number as receipt', 'p.code as facility', 'c.name as customer', 'm.name as market', 'i.quantity']);
+            $report = ['batches' => $batches,
                 'farm' => $farm, 'year' => $year, 'week' => $week, 'rows' => $rows, 'total' => $total,
                 'start' => $range->start->format('Y-m-d'), 'end' => $range->lastDay()->format('Y-m-d'),
             ];
@@ -163,6 +166,7 @@ class WeeklyFarmReportController
         $input = $request->validate([
             'product_id' => ['required', 'integer', 'min:1'],
             'grade' => ['required', 'string', 'max:20'],
+            'batch_item_id' => ['nullable', 'integer', 'min:1'],
             'actual' => $quantityRules,
             'estimate' => $quantityRules,
             'before_actual' => ['present', 'nullable', 'regex:/^\d{1,19}$/D'],
@@ -188,6 +192,17 @@ class WeeklyFarmReportController
                 ->where('s.id', $productId)->where('s.organization_id', $org->id)->where('s.enabled', true)
                 ->where('r.grade', $input['grade'])->whereColumn('r.grade', 's.grade')->exists(), 404);
 
+            if (isset($input['batch_item_id'])) {
+                if (! isset($input['actual'],$input['before_actual']) || isset($input['estimate']) || $input['grade'] !== 'A') {
+                    throw ValidationException::withMessages(['entries' => 'Enter the actual quantity for one batch item.']);
+                }
+                (new ProductionBatches)->edit($org, $actor->id, $farm->id, $year, $week, $productId, (int) $input['batch_item_id'], (int) $input['before_actual'], (int) $input['actual']);
+
+                return;
+            }
+            if (isset($input['actual']) && DB::table('customer_product_specifications')->where('organization_id', $org->id)->exists()) {
+                throw ValidationException::withMessages(['actual' => 'Edit actual boxes on the individual receipt line.']);
+            }
             $updated = false;
             foreach ([ProductionQuantity::Estimate, ProductionQuantity::Actual] as $kind) {
                 $quantity = $input[$kind->value] ?? null;

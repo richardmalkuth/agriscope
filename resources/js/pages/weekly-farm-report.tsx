@@ -26,7 +26,18 @@ import { show, download } from '@/routes/production/report';
 import { update } from '@/routes/production/report/quantity';
 import type { CodedRecord } from '@/types';
 
+type Batch = {
+    id: number;
+    product: number;
+    date: string;
+    receipt: string;
+    facility: string;
+    customer: string;
+    market: string;
+    quantity: number;
+};
 type Report = {
+    batches: Batch[];
     farm: CodedRecord;
     year: number;
     week: number;
@@ -78,6 +89,7 @@ function boxes(value: Quantity) {
     return value === null ? 'Unreported' : BigInt(value).toLocaleString();
 }
 function QuantityEditor({
+    batch,
     organizationId,
     report,
     row,
@@ -85,6 +97,7 @@ function QuantityEditor({
     organizationId: number;
     report: Report;
     row: Report['rows'][number];
+    batch?: Batch;
 }) {
     const [open, setOpen] = useState(false);
 
@@ -95,14 +108,16 @@ function QuantityEditor({
                     type="button"
                     size="sm"
                     variant="outline"
-                    aria-label={`Edit quantity for ${row.brand}, ${row.pack}, grade ${row.grade}`}
+                    aria-label={`Edit ${batch ? 'batch' : 'estimate'} for ${row.brand}, ${row.pack}, grade ${row.grade}`}
                 >
-                    Edit quantity
+                    {batch ? 'Edit batch' : 'Edit estimate'}
                 </Button>
             </DialogTrigger>
             <DialogContent>
                 <DialogHeader>
-                    <DialogTitle>Edit quantity</DialogTitle>
+                    <DialogTitle>
+                        {batch ? 'Edit batch' : 'Edit estimate'}
+                    </DialogTitle>
                     <DialogDescription>
                         {report.farm.name} · {row.brand} · {row.pack} · Grade{' '}
                         {row.grade}
@@ -149,8 +164,21 @@ function QuantityEditor({
                             <input
                                 type="hidden"
                                 name="before_actual"
-                                value={row.boxes ?? ''}
+                                value={batch?.quantity ?? ''}
                             />
+                            {batch && (
+                                <>
+                                    <input
+                                        type="hidden"
+                                        name="batch_item_id"
+                                        value={batch.id}
+                                    />
+                                    <p>
+                                        {batch.receipt} · {batch.customer} ·{' '}
+                                        {batch.date}
+                                    </p>
+                                </>
+                            )}
                             <p className="text-sm text-muted-foreground">
                                 Leave a field blank to keep its saved value.
                                 Enter 0 to record zero boxes.
@@ -162,31 +190,41 @@ function QuantityEditor({
                                         'Estimated boxes',
                                         row.estimate,
                                     ],
-                                    ['actual', 'Actual boxes', row.boxes],
+                                    [
+                                        'actual',
+                                        'Actual boxes',
+                                        batch?.quantity?.toString(),
+                                    ],
                                 ] as const
-                            ).map(([field, label, saved]) => (
-                                <div key={field} className="grid gap-1.5">
-                                    <Label htmlFor={`edit-${field}`}>
-                                        {label}
-                                    </Label>
-                                    <p
-                                        id={`saved-${field}`}
-                                        className="text-sm text-muted-foreground"
-                                    >
-                                        Saved value: {boxes(saved)}
-                                    </p>
-                                    <Input
-                                        id={`edit-${field}`}
-                                        name={field}
-                                        defaultValue={saved ?? ''}
-                                        inputMode="numeric"
-                                        pattern="[0-9]{1,15}"
-                                        maxLength={15}
-                                        aria-describedby={`saved-${field}`}
-                                        disabled={processing}
-                                    />
-                                </div>
-                            ))}
+                            )
+                                .filter(
+                                    ([field]) =>
+                                        field ===
+                                        (batch ? 'actual' : 'estimate'),
+                                )
+                                .map(([field, label, saved]) => (
+                                    <div key={field} className="grid gap-1.5">
+                                        <Label htmlFor={`edit-${field}`}>
+                                            {label}
+                                        </Label>
+                                        <p
+                                            id={`saved-${field}`}
+                                            className="text-sm text-muted-foreground"
+                                        >
+                                            Saved value: {boxes(saved ?? null)}
+                                        </p>
+                                        <Input
+                                            id={`edit-${field}`}
+                                            name={field}
+                                            defaultValue={saved ?? ''}
+                                            inputMode="numeric"
+                                            pattern="[0-9]{1,15}"
+                                            maxLength={15}
+                                            aria-describedby={`saved-${field}`}
+                                            disabled={processing}
+                                        />
+                                    </div>
+                                ))}
                             {Object.entries(errors).map(([field, message]) => (
                                 <InputError key={field} message={message} />
                             ))}
@@ -617,6 +655,67 @@ export default function WeeklyFarmReport({
                             );
                         })}
                     </DirectoryTable>
+                    {report.batches.length > 0 && (
+                        <details className="group rounded-lg border p-4">
+                            <summary className="cursor-pointer text-sm font-medium text-primary">
+                                View batches ({report.batches.length} lines)
+                            </summary>
+                            <div className="mt-4">
+                                <DirectoryTable
+                                    label="Delivery receipt lines"
+                                    columns={[
+                                        'Date',
+                                        'Batch DR No.',
+                                        'Facility',
+                                        'Product',
+                                        'Customer',
+                                        'Market',
+                                        'Boxes',
+                                        ...(canEditQuantities
+                                            ? ['Actions']
+                                            : []),
+                                    ]}
+                                >
+                                    {report.batches.map((batch) => {
+                                        const row = report.rows.find(
+                                            (r) =>
+                                                r.id === batch.product &&
+                                                r.grade === 'A',
+                                        );
+                                        return (
+                                            <tr key={batch.id}>
+                                                <td>{batch.date}</td>
+                                                <td>{batch.receipt}</td>
+                                                <td>{batch.facility}</td>
+                                                <td>
+                                                    {row?.brand} · {row?.pack}
+                                                </td>
+                                                <td>{batch.customer}</td>
+                                                <td>{batch.market}</td>
+                                                <td className="tabular-nums">
+                                                    {boxes(batch.quantity)}
+                                                </td>
+                                                {canEditQuantities && (
+                                                    <td>
+                                                        {row?.editable && (
+                                                            <QuantityEditor
+                                                                organizationId={
+                                                                    organization.id
+                                                                }
+                                                                report={report}
+                                                                row={row}
+                                                                batch={batch}
+                                                            />
+                                                        )}
+                                                    </td>
+                                                )}
+                                            </tr>
+                                        );
+                                    })}
+                                </DirectoryTable>
+                            </div>
+                        </details>
+                    )}
                 </section>
             )}
         </PageLayout>

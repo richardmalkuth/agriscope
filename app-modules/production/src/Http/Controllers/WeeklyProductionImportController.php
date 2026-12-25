@@ -16,6 +16,8 @@ use Illuminate\Support\Str;
 use Illuminate\Validation\ValidationException;
 use Inertia\Inertia;
 use Inertia\Response;
+use Modules\Production\Actions\ActualProductionWorkbook;
+use Modules\Production\Actions\ProductionBatches;
 use Modules\Production\Actions\ProductionQuantity;
 use Modules\Production\Actions\SaveWeeklyProduction;
 use Modules\Production\Actions\WeeklyProductionWorkbook;
@@ -23,6 +25,8 @@ use Symfony\Component\HttpFoundation\StreamedResponse;
 
 final class WeeklyProductionImportController
 {
+    public function __construct(private ActualProductionWorkbook $actual, private ProductionBatches $batches) {}
+
     public function show(Request $request, int $organizationId, string $kind): Response
     {
         $organization = $this->organization($request, $organizationId);
@@ -41,6 +45,8 @@ final class WeeklyProductionImportController
         if ($selectedWeek !== null && ! in_array($selectedWeek, $weeks, true)) {
             $weeks[] = $selectedWeek;
         }
+
+        unset($draft['lines']);
 
         return Inertia::render('weekly-production-import', [
             'organizationId' => $organizationId, 'kind' => $quantity->value,
@@ -65,13 +71,17 @@ final class WeeklyProductionImportController
         try {
             $path = stream_get_meta_data($file)['uri'] ?? null;
             abort_if($path === null, 500, 'Unable to prepare the workbook.');
-            $workbook->write($organization, $week, $sample, $path, $quantity);
+            if ($quantity === ProductionQuantity::Actual) {
+                $this->actual->write($organization, $week, $sample, $path);
+            } else {
+                $workbook->write($organization, $week, $sample, $path);
+            }
             if ($sample) {
                 IssuedDemoWorkbook::record($organization, $request->user(), $quantity->workflow(), $path);
             }
         } catch (ValidationException $exception) {
             fclose($file);
-            $message = $exception->errors()['sample'][0] ?? null;
+            $message = $exception->errors()['sample'][0] ?? $exception->errors()['workbook'][0] ?? null;
             if ($message !== null) {
                 return to_route('production.upload.show', ['organizationId' => $organizationId, 'kind' => $kind, 'week' => $week])
                     ->with('sampleDownloadError', $message);
@@ -112,26 +122,31 @@ final class WeeklyProductionImportController
                 $request->validate(['workbook' => ['required', 'file', 'extensions:xlsx', 'max:5120']]);
                 $file = $request->file('workbook');
                 abort_unless($file instanceof UploadedFile, 422);
-                $quantities = $workbook->read($organization, $weekKey, $file->getPathname(), $quantity);
-                [$year, $week] = array_map('intval', explode('-W', $weekKey));
-                $groups = DB::transaction(function () use ($organization, $production, $quantities, $year, $week, $quantity): array {
-                    $farms = $organization->operationalSites()->whereKey(array_keys($quantities))->pluck('name', 'id');
-                    $groups = [];
-                    foreach ($quantities as $farmId => $boxes) {
-                        $changes = $production->preview($organization, $farmId, $year, $week, $boxes, $quantity);
-                        if ($changes !== []) {
-                            $groups[] = ['farmId' => $farmId, 'farm' => $farms[$farmId], 'changes' => $changes];
+                $lines = [];
+                if ($quantity === ProductionQuantity::Actual) {
+                    $lines = $this->actual->read($organization, $weekKey, $file->getPathname());
+                    $groups = $this->batches->preview($organization, $weekKey, $lines);
+                } else {
+                    $quantities = $workbook->read($organization, $weekKey, $file->getPathname());
+                    [$year, $week] = array_map('intval', explode('-W', $weekKey));
+                    $groups = DB::transaction(function () use ($organization, $production, $quantities, $year, $week, $quantity): array {
+                        $farms = $organization->operationalSites()->whereKey(array_keys($quantities))->pluck('name', 'id');
+                        $groups = [];
+                        foreach ($quantities as $farmId => $boxes) {
+                            $changes = $production->preview($organization, $farmId, $year, $week, $boxes, $quantity);
+                            if ($changes !== []) {
+                                $groups[] = ['farmId' => $farmId, 'farm' => $farms[$farmId], 'changes' => $changes];
+                            }
                         }
+
+                        return $groups;
+                    }, attempts: 3);
+                    if ($groups === []) {
+                        throw ValidationException::withMessages(['workbook' => 'Enter at least one new or changed quantity. Blank quantities preserve recorded values.']);
                     }
-
-                    return $groups;
-                }, attempts: 3);
-                if ($groups === []) {
-                    throw ValidationException::withMessages(['workbook' => 'Enter at least one new or changed quantity. Blank quantities preserve recorded values.']);
                 }
-
                 $token = (string) Str::uuid();
-                $request->session()->put($this->draftKey($request, $organization, $quantity), ['token' => $token, 'week' => $weekKey, 'groups' => $groups, 'runId' => $runId]);
+                $request->session()->put($this->draftKey($request, $organization, $quantity), ['token' => $token, 'week' => $weekKey, 'groups' => $groups, 'lines' => $lines, 'runId' => $runId]);
                 WorkbookImportHistory::finishPreview($runId, $started, $weekKey, array_sum(array_map(fn (array $group): int => count($group['changes']), $groups)));
 
                 return to_route('production.upload.show', ['organizationId' => $organizationId, 'kind' => $quantity->value, 'preview' => $token]);
@@ -152,8 +167,12 @@ final class WeeklyProductionImportController
             [$year, $week] = array_map('intval', explode('-W', $draft['week']));
             $actor = $request->user();
             DB::transaction(function () use ($production, $organization, $draft, $actor, $year, $week, $quantity): void {
-                foreach ($draft['groups'] as $group) {
-                    $production->confirm($organization, $actor->id, $group['farmId'], $year, $week, $group['changes'], $quantity);
+                if ($quantity === ProductionQuantity::Actual) {
+                    $this->batches->confirm($organization, $actor->id, $draft['week'], $draft['lines'], $draft['groups'], $draft['runId']);
+                } else {
+                    foreach ($draft['groups'] as $group) {
+                        $production->confirm($organization, $actor->id, $group['farmId'], $year, $week, $group['changes'], $quantity);
+                    }
                 }
                 WorkbookImportHistory::confirmed($organization, $actor, $quantity->workflow(), $draft['runId'] ?? null);
             }, attempts: 3);
@@ -186,8 +205,7 @@ final class WeeklyProductionImportController
             return false;
         }
 
-        return $request->user()->hasSystemAccess()
-            || in_array($key, WeeklyWorkbookWindow::estimateWeeks($request->user()), true);
+        return in_array($key, WeeklyWorkbookWindow::estimateWeeks($request->user()), true);
     }
 
     private function organization(Request $request, int $organizationId): Organization
@@ -201,7 +219,7 @@ final class WeeklyProductionImportController
 
     private function draftKey(Request $request, Organization $organization, ProductionQuantity $kind): string
     {
-        $prefix = $kind === ProductionQuantity::Estimate ? 'weekly_production_estimate_workbook' : 'weekly_production_workbook';
+        $prefix = $kind === ProductionQuantity::Estimate ? 'weekly_production_estimate_workbook' : 'production_receipts_v1';
 
         return $prefix.'.'.$request->user()->id.'.'.$organization->id;
     }

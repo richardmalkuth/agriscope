@@ -11,9 +11,9 @@ use Illuminate\Validation\ValidationException;
 
 class ConfirmInspectionPreview
 {
-    public function handle(Organization $organization, User $user, int $previewId): int
+    public function handle(Organization $organization, User $user, int $previewId, bool $generated = false): int
     {
-        return DB::transaction(function () use ($organization, $user, $previewId): int {
+        return DB::transaction(function () use ($organization, $user, $previewId, $generated): int {
             Organization::whereKey($organization->id)->lockForUpdate()->firstOrFail();
             $preview = DB::table('inspection_previews')->where('organization_id', $organization->id)
                 ->where('user_id', $user->id)->where('created_at', '>', now()->subDays(90))->where('id', $previewId)->lockForUpdate()->firstOrFail();
@@ -53,18 +53,33 @@ class ConfirmInspectionPreview
             if ($errors) {
                 throw ValidationException::withMessages(['confirmation' => implode(' ', $errors)]);
             }
-            InspectionUploadWindow::ensureOpen($user, $preview->iso_year, $preview->iso_week, 'confirmation');
+            if (! $generated) {
+                InspectionUploadWindow::ensureOpen($user, $preview->iso_year, $preview->iso_week, 'confirmation');
+            } else {
+                abort_unless($organization->isPublicDemo() && app()->runningInConsole() && $user->trashed(), 403);
+            }
+            if ($organization->isPublicDemo() && DB::table('inspection_weekly_publications')->where('organization_id', $organization->id)->where('reporting_week', sprintf('%04d-W%02d', $preview->iso_year, $preview->iso_week))->whereIn('farm_id', array_column($boxes, 'farm_id'))->exists()) {
+                throw ValidationException::withMessages(['confirmation' => 'This farm week has already been published.']);
+            }
             $id = DB::table('inspection_submissions')->insertGetId(['organization_id' => $organization->id, 'user_id' => $user->id,
                 'preview_id' => $previewId, 'filename' => $preview->filename, 'reporting_week' => sprintf('%04d-W%02d', $preview->iso_year, $preview->iso_week), 'created_at' => now()]);
+            $defects = [];
             foreach ($boxes as $box) {
                 $boxId = DB::table('inspection_boxes')->insertGetId(['organization_id' => $organization->id, 'submission_id' => $id,
                     'farm_id' => $box['farm_id'], 'customer_id' => $catalog[$box['selection']]['customer_id'], 'box_code' => $box['code'], 'farm_code' => $box['farm_code'], 'occurrences' => $box['occurrences'],
                     'score' => $box['score'], 'sample' => json_encode($box, JSON_THROW_ON_ERROR)]);
                 foreach ($box['defects'] as $code => $count) {
-                    DB::table('inspection_box_defects')->insert(['box_id' => $boxId, 'code' => $code, 'occurrences' => $count]);
+                    $defects[] = ['box_id' => $boxId, 'code' => $code, 'occurrences' => $count];
+                    if (count($defects) === 300) {
+                        DB::table('inspection_box_defects')->insert($defects);
+                        $defects = [];
+                    }
                 }
             }
 
+            if ($defects) {
+                DB::table('inspection_box_defects')->insert($defects);
+            }
             WorkbookImportHistory::confirmed($organization, $user, 'inspection', $previewId);
 
             return $id;

@@ -125,3 +125,26 @@ test('bulk publication rejects current weeks, empty farms, unauthorized staff an
     $this->actingAs($this->manager)->post($url, $payload)->assertRedirect();
     $this->assertDatabaseCount('inspection_weekly_publications', 2);
 });
+
+test('demo managers wait through the late week and scheduled publication keeps late boxes customer scoped', function () {
+    $this->organization->forceFill(['demo_key' => Organization::PUBLIC_DEMO])->save();
+    publicationSample($this->farm, $this->buyerA, $this->week, '04030120711', 90, 'NB');
+    $visitor = publicationCustomerUser($this->buyerA);
+    $portal = route('customer-inspection-summaries.index', [$this->organization, $this->buyerA]);
+    $this->actingAs($this->manager)->put(route('organizations.activate', $this->organization))->assertRedirect();
+    $this->post(route('inspection-publications.store', $this->organization), [
+        'week' => $this->week, 'farm_ids' => [$this->farm->id],
+    ])->assertSessionHasErrors('week');
+    $this->travelTo(new DateTimeImmutable('2026-12-20 23:59 Asia/Manila'));
+    publicationSample($this->farm, $this->buyerA, $this->week, '04030120712', 70, 'NB');
+    publicationSample($this->farm, $this->buyerB, $this->week, '04030120713', 20, 'UW');
+    $this->actingAs($visitor)->put(route('organizations.activate', $this->organization))->assertRedirect();
+    $this->get($portal)->assertInertia(fn (Page $page) => $page->has('summaries.data', 0));
+    $this->travelTo(new DateTimeImmutable('2026-12-21 00:15 Asia/Manila'));
+    $this->artisan('demo:activity close')->assertSuccessful();
+    $this->artisan('demo:activity close')->assertSuccessful();
+    $this->assertDatabaseCount('inspection_weekly_publications', 1);
+    $this->get($portal)->assertInertia(fn (Page $page) => $page->has('summaries.data', 1)
+        ->where('summaries.data.0.boxes', 2)->where('summaries.data.0.score', 80)
+        ->where('summaries.data.0.defects', [['code' => 'NB', 'name' => 'New Bruise', 'total' => 2]]));
+});

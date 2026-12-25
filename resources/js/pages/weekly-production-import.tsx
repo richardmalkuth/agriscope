@@ -27,7 +27,14 @@ type Change = {
 type Draft = {
     token: string;
     week: string;
-    groups: { farmId: number; farm: string; changes: Change[] }[];
+    groups: {
+        farmId: number;
+        farm: string;
+        receipt?: string;
+        date?: string;
+        facility?: string;
+        changes: Change[];
+    }[];
 };
 
 export default function WeeklyProductionImport({
@@ -69,25 +76,50 @@ export default function WeeklyProductionImport({
                         columns={[
                             'Farm',
                             'Product',
-                            'Grade',
-                            'Current boxes',
-                            'Proposed boxes',
+                            ...(estimate
+                                ? ['Grade', 'Current boxes', 'Proposed boxes']
+                                : [
+                                      'Date',
+                                      'Receipt',
+                                      'Facility',
+                                      'Boxes to add',
+                                  ]),
                         ]}
                     >
-                        {draft.groups.flatMap(({ farmId, farm, changes }) =>
-                            changes.map((change) => (
-                                <tr key={`${farmId}:${change.id}`}>
-                                    <td>{farm}</td>
-                                    <td>{change.specification}</td>
-                                    <td>{change.grade}</td>
-                                    <td className="tabular-nums">
-                                        {change.before ?? '—'}
-                                    </td>
-                                    <td className="font-medium tabular-nums">
-                                        {change.after}
-                                    </td>
-                                </tr>
-                            )),
+                        {draft.groups.flatMap(
+                            ({
+                                farmId,
+                                farm,
+                                changes,
+                                receipt,
+                                date,
+                                facility,
+                            }) =>
+                                changes.map((change) => (
+                                    <tr
+                                        key={`${farmId}:${receipt}:${change.id}`}
+                                    >
+                                        <td>{farm}</td>
+                                        <td>{change.specification}</td>
+                                        {estimate ? (
+                                            <>
+                                                <td>{change.grade}</td>
+                                                <td className="tabular-nums">
+                                                    {change.before ?? '—'}
+                                                </td>
+                                            </>
+                                        ) : (
+                                            <>
+                                                <td>{date}</td>
+                                                <td>{receipt}</td>
+                                                <td>{facility}</td>
+                                            </>
+                                        )}
+                                        <td className="font-medium tabular-nums">
+                                            {change.after}
+                                        </td>
+                                    </tr>
+                                )),
                         )}
                     </DirectoryTable>
                     <Form
@@ -142,13 +174,24 @@ export default function WeeklyProductionImport({
                                 <p className="text-sm text-muted-foreground">
                                     {canDownloadSample
                                         ? 'The locked sample workbook is filled with fictional quantities and ready to upload.'
-                                        : `Enter ${estimate ? 'estimated' : 'produced'} boxes in the quantity cells. Blank cells preserve saved totals. Enter 0 to record zero boxes.`}
+                                        : estimate
+                                          ? 'Enter estimated boxes. Leave cells blank to preserve saved totals or enter 0 for zero boxes.'
+                                          : 'Use one row per product and customer. Enter the production date and full receipt number (for example, 26-00001 for 2026). Select the farm and product. Choose a facility if more than one is assigned.'}
                                 </p>
                                 <p className="text-sm text-muted-foreground">
                                     {estimate
                                         ? 'Staff can submit estimates for this week or the next week (Asia/Manila).'
                                         : 'Staff can submit actual production for this week or the previous week (Asia/Manila).'}
                                 </p>
+                                {!estimate && (
+                                    <p>
+                                        New receipts add to weekly totals. Use
+                                        one date and facility per farm and
+                                        receipt. Combine repeated product lines.
+                                        Correct confirmed quantities in the farm
+                                        report.
+                                    </p>
+                                )}
                                 {estimate && (
                                     <p className="text-sm text-muted-foreground">
                                         You can revise this week’s estimates
