@@ -1,3 +1,4 @@
+import WorkbookDownload from '@/components/workbook-download';
 import { Form, Head, Link } from '@inertiajs/react';
 import { useState } from 'react';
 import { PageContent, PageHeader, PageLayout } from '@/components/page-layout';
@@ -18,6 +19,8 @@ import { confirm, download, preview, show } from '@/routes/production/upload';
 
 type Change = {
     id: number;
+    customerId?: number;
+    productId?: number;
     specification: string;
     grade: string;
     before: string | null;
@@ -56,6 +59,7 @@ export default function WeeklyProductionImport({
     downloadError: string | null;
     draft: Draft | null;
 }) {
+    const lines = draft?.groups.flatMap((group) => group.changes) ?? [];
     const estimate = kind === 'estimate';
     const title = estimate
         ? 'Weekly Estimate Production Import'
@@ -71,6 +75,38 @@ export default function WeeklyProductionImport({
             {draft ? (
                 <section className="grid gap-4">
                     <Heading variant="small" title={`Review ${draft.week}`} />
+                    <dl className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-5">
+                        {Object.entries({
+                            Farms: new Set(draft.groups.map((g) => g.farmId))
+                                .size,
+                            ...(!estimate
+                                ? {
+                                      Receipts: draft.groups.length,
+                                      Customers: new Set(
+                                          lines.map((l) => l.customerId),
+                                      ).size,
+                                  }
+                                : {}),
+                            Specifications: new Set(
+                                lines.map((l) => l.productId ?? l.id),
+                            ).size,
+                            [estimate ? 'Proposed boxes' : 'Added boxes']: lines
+                                .reduce(
+                                    (sum, line) => sum + BigInt(line.after),
+                                    BigInt(0),
+                                )
+                                .toLocaleString(),
+                        }).map(([label, value]) => (
+                            <div key={label} className="rounded-lg border p-3">
+                                <dt className="text-xs text-muted-foreground">
+                                    {label}
+                                </dt>
+                                <dd className="text-xl font-semibold tabular-nums">
+                                    {value}
+                                </dd>
+                            </div>
+                        ))}
+                    </dl>
                     <DirectoryTable
                         label="Proposed production changes"
                         columns={[
@@ -110,8 +146,12 @@ export default function WeeklyProductionImport({
                                             </>
                                         ) : (
                                             <>
-                                                <td>{date}</td>
-                                                <td>{receipt}</td>
+                                                <td className="whitespace-nowrap">
+                                                    {date}
+                                                </td>
+                                                <td className="whitespace-nowrap">
+                                                    {receipt}
+                                                </td>
                                                 <td>{facility}</td>
                                             </>
                                         )}
@@ -164,8 +204,8 @@ export default function WeeklyProductionImport({
                             <>
                                 {hasDailyDemoUploadLimit && (
                                     <p className="text-sm text-muted-foreground">
-                                        Your demo account can submit one
-                                        workbook for preview every 24 hours,
+                                        Rejected files can be retried. You get
+                                        one successful preview every 24 hours,
                                         shared across production and inspection.
                                         Upload an unchanged sample downloaded
                                         from this account.
@@ -246,22 +286,17 @@ export default function WeeklyProductionImport({
                                     <InputError message={errors.week} />
                                 </div>
                                 <div className="flex flex-wrap gap-2">
-                                    <Button asChild variant="outline">
-                                        <a
-                                            href={download.url(
-                                                routeParameters,
-                                                {
-                                                    query: canDownloadSample
-                                                        ? { week, sample: 1 }
-                                                        : { week },
-                                                },
-                                            )}
-                                        >
-                                            {canDownloadSample
-                                                ? 'Download sample workbook'
-                                                : 'Download blank template'}
-                                        </a>
-                                    </Button>
+                                    <WorkbookDownload
+                                        href={download.url(routeParameters, {
+                                            query: canDownloadSample
+                                                ? { week, sample: 1 }
+                                                : { week },
+                                        })}
+                                    >
+                                        {canDownloadSample
+                                            ? 'Download sample workbook'
+                                            : 'Download blank template'}
+                                    </WorkbookDownload>
                                 </div>
                                 {downloadError && (
                                     <p

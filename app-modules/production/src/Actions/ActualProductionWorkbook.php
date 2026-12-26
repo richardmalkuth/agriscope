@@ -2,6 +2,7 @@
 
 namespace Modules\Production\Actions;
 
+use App\Actions\ProductionSample;
 use App\Actions\WeeklyWorkbookWindow;
 use App\Actions\WorkbookArchive;
 use App\Models\Organization;
@@ -98,6 +99,7 @@ final class ActualProductionWorkbook
                 [$year,$number] = array_map('intval', explode('-W', $week));
                 $date = CarbonImmutable::now(WeeklyWorkbookWindow::TIMEZONE)->setISODate($year, $number, 1);
                 $date = $date->addDays(min(4, (int) CarbonImmutable::now(WeeklyWorkbookWindow::TIMEZONE)->format('N') - 1));
+                $saved = ProductionSample::recorded($org, $year, $number);
                 $counts = WeeklyProductionQuery::forYear($org, $year)->where('r.iso_week', $number)->whereNotNull('r.produced_boxes')->groupBy('r.farm_id')->selectRaw('r.farm_id,count(*) as n')->pluck('n', 'farm_id');
                 $codes = collect(array_keys($catalog['farms']))->shuffle()->sortBy(fn ($code) => $counts->get($catalog['farms'][$code]['id'], 0))->values()->all();
                 $row = 2;
@@ -107,6 +109,12 @@ final class ActualProductionWorkbook
                     $receipt = $date->format('y').'-'.random_int(10000000, 99999999);
                     $labels = array_keys($catalog['products']);
                     shuffle($labels);
+                    $records = $saved[$catalog['farms'][$code]['id']] ?? [];
+                    $labels = collect($labels)->sortBy(function ($label) use ($records, $catalog) {
+                        $record = $records[$catalog['products'][$label]['product']] ?? null;
+
+                        return ($record?->estimated_boxes > 0 ? 0 : 2) + (int) ($record?->produced_boxes !== null);
+                    })->values()->all();
                     foreach (array_slice($labels, 0, min(2, 12 - $row)) as $label) {
                         foreach ([$date->toDateString(), $receipt, (string) $code, (string) $facility, $label] as $index => $value) {
                             $main->setCellValueExplicit([$index + 1, $row], $value, DataType::TYPE_STRING);

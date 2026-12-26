@@ -40,7 +40,7 @@ class HandleInertiaRequests extends Middleware
     {
         return [
             ...parent::share($request),
-            'name' => config('app.name'),
+            'name' => config('app.name'), 'notice' => fn () => $request->session()->get('notice'),
             'auth' => [
                 'user' => $request->user(),
             ],

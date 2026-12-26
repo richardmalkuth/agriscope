@@ -1,32 +1,16 @@
 # AgriScope Project Brief
 
-Status: Draft for owner approval
-Product name: AgriScope (confirmed 2026-11-19)
-Prepared: 2026-11-18
-
-Last updated: 2026-11-20
+The banana demo is live. This brief distinguishes the current release from proposed extensions. Updated 26 December 2026.
 
 ## 1. Purpose
 
-AgriScope is a public portfolio application demonstrating a multi-tenant agricultural operations and customer portal. One fictional organization runs the full banana walkthrough and records a cacao harvest using the same production workflow. The internal model must also accommodate future poultry, cattle, and pineapple configurations.
+AgriScope is a public portfolio application demonstrating a multi-tenant agricultural operations and customer portal. One fictional organization runs the full banana walkthrough. The internal model must also accommodate future poultry, cattle, and pineapple configurations.
 
 Manufacturing workflows are outside the product boundary.
 
 ## 2. Repository Baseline
 
-The current repository is a lightly customized starter rather than an existing agricultural product:
-
-- Laravel 13.43 on PHP 8.4 locally, with a Composer requirement of PHP 8.3 or later
-- Inertia Laravel 3.7 and Inertia React 3 with TypeScript
-- React 19, Tailwind CSS 4, Wayfinder, and Vite+
-- Fortify authentication with registration, password reset, email verification, login throttling, and two-factor authentication
-- Pest 5, Larastan, and Pint
-- SQLite, database queues, database cache, and local private storage are the current development defaults
-- PostgreSQL, Redis, and S3-compatible configuration stubs exist, but the requested production infrastructure and Docker setup are not yet implemented
-- The database currently contains only framework/authentication, passkey, session, cache, and queue tables
-- Git has been initialized; the initial repository commit has not yet been created
-
-No agricultural features have been implemented in this repository.
+AgriScope runs on Laravel 13, PHP 8.4, PostgreSQL and Redis-compatible cache infrastructure. The React 19 interface uses Inertia 3, TypeScript, Tailwind CSS 4 and Wayfinder. Workflow modules share organization and access controls. Local development uses Herd and Docker Compose. Pest runs on SQLite with a dedicated PostgreSQL CI pass for imports and publication.
 
 ## 3. Legacy Reference Review
 
@@ -70,22 +54,24 @@ These are domain observations, not code or schema to copy.
 
 The application uses a shared sign-in and an active organization selected in the server-side session. Revalidate membership or verified System Administrator authority on every request.
 
-| Role                       | Responsibilities                                                                                                                     |
-| -------------------------- | ------------------------------------------------------------------------------------------------------------------------------------ |
-| Encoder                    | Enter production, upload and confirm inspection data, and view operational reports.                                                  |
-| Manager                    | Encoder permissions plus operational review, corrective tasks, report publication, and exports.                                      |
-| Organization Administrator | Manager permissions plus organization catalog and directory administration.                                                          |
-| Customer                   | Access the assigned customer’s published records and submit feedback within the enabled workflows.                                   |
-| System Administrator       | Select any organization after email verification and confirmed 2FA. Manage membership, invitations, roles, and resource assignments. |
+| Role                       | Responsibilities                                                                                                                                    |
+| -------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Encoder                    | Enter production, upload and confirm inspection data, and view operational reports.                                                                 |
+| Manager                    | Encoder permissions plus operational review, corrective tasks, report publication, and exports.                                                     |
+| Organization Administrator | Manager permissions plus organization catalog and directory administration.                                                                         |
+| Customer                   | Access the assigned customer’s published records and submit feedback within the enabled workflows.                                                  |
+| System Administrator       | Select any organization after email verification and any configured 2FA challenge. Manage membership, invitations, roles, and resource assignments. |
 
 Public registrants choose Encoder, Manager, or Customer in AgriScope Demo. Verification activates enrollment. A Customer enters a company name for reference and receives one randomly selected active demo customer account. In live organizations the System Administrator assigns access through verified-email invitations.
 
 ### Weekly inspection publication
 
-- All three organizations use Asia/Manila. Staff can confirm uploads for the current week or the immediately previous week. System Administrators may also upload older 2026 weeks. The inspection dates and box codes determine the reporting week. Any invalid row or repeated box code blocks the workbook.
+- In Asia/Manila, actual receipts and inspections accept this week and last week. Estimates accept this week and next week. The same window applies to administrators. Historical demo generation is a console operation.
+
 - Packing is open within each organization. Reserve the customer–grower assignment table for a future restricted mode. Customer-facing inspection results are scoped by actual consignee on confirmed boxes.
 - On one page, Managers, Organization Administrators, and System Administrators can select one or more closed farm-weeks with confirmed data and publish them. The page lists one farm per row for the chosen week and supports selecting all unpublished farms with data.
-- Publication is one-time and requires no review gate. Customer summaries update when historical boxes are added. Show farm, three-digit code, ISO week and dates, sample count, mean box score, and top five defects. Scope every aggregate to the signed-in customer. Box detail and withdrawal are outside the MVP.
+- In the public demo, Monday closure publishes eligible farm summaries after the late week expires. A published farm-week rejects additional demo boxes. Customers see summaries of their own confirmed boxes only. No withdrawal or separate approval step is required.
+
 - Staff with Manager permissions can raise multiple internal issues for a closed farm-week starting the following Monday. Prefill the farm and week, allow optional selection of recorded defects, and keep issue creation independent of publication. Issue categories are Product Quality, Personnel Handling, Equipment Issues, Process Compliance, and Other with a custom title. Severity is Minor, Major, or Critical.
 
 ## 5. Functional Requirements
@@ -101,53 +87,22 @@ Public registrants choose Encoder, Manager, or Customer in AgriScope Demo. Verif
 
 ### Operational structure
 
-- Each Organization manages Growers. Each Operational Site belongs to one Grower within its Organization. Farm and Packing Facility are distinct Operational Site Types.
+- Each Organization manages Growers. Farm and Packing Facility are distinct Operational Site Types.
 - Each Farm belongs to one Grower and can use several Packing Facilities. A Packing Facility belongs to its Organization, has an optional operating Grower, and may serve zero or more Farms across Growers in that Organization. Assignments link site IDs and identify the Farm’s Grower. Farm codes are unique within their Grower and Packing Facility codes are unique within their Organization.
-- Track workbook codes O and Q on each farm–facility assignment. Keep the site IDs distinct for inspection, tasks and publication.
+- Store the three-digit box farm code as text and enforce uniqueness within the organization. Keep the site IDs distinct for inspection, tasks and publication.
 - Record production for each Farm and Commodity.
 
 ### Production
 
-- Record weekly quantities using the ISO week-year and week number. Weeks run Monday through Sunday. Within each ISO week-year, Period 1 covers weeks 1–4, Period 2 covers weeks 5–8, and Period 13 covers weeks 49–52 in a 52-week year and weeks 49–53 in a 53-week year. Group periods into reporting quarters within the same ISO week-year: Q1 covers P1–P3, Q2 covers P4–P6, Q3 covers P7–P9, and Q4 covers P10–P13. Derive period and quarter totals from weekly records.
-- Each weekly banana production row identifies both a product specification and a grade. Within an organization, one row holds quantities for one Farm, Commodity, ISO week-year and week number, specification, and grade.
-- The encoder downloads a single-sheet banana production workbook for the active organization and one ISO reporting week. Column A lists eligible farms starting at row 2, and row 1 lists enabled product specifications and grades starting at column B. Each quantity cell records the total Produced Boxes for its farm and product. Each upload goes through preview and confirmation. An encoder can submit a revision within the same upload window. Ordered Boxes are deferred.
-- AgriScope Demo offers only a fully protected sample workbook with randomly generated fictional quantities. Other organizations can download a blank workbook with editable quantity cells. Both workbooks go through the same validation, preview, and confirmation. The server verifies organization, reporting week, and catalog identifiers.
-- Use the inspection upload window in Asia/Manila for production imports. Staff with upload permission can preview and confirm the current or immediately previous week. System Administrators can also backfill older 2026 weeks. Future reporting weeks are closed.
-- Weekly Production Estimate Import uses a separate workbook with the same farm and product layout. Staff can upload estimates for the current or future reporting weeks in Asia/Manila. System Administrators can upload estimates for any valid reporting week. An estimate is locked once the matching actual is confirmed, including an actual of zero. Reuploading replaces the supplied quantities and leaves blank cells unchanged. The Farm Production Report compares estimated and actual boxes and shows variance and attainment for complete comparisons.
-- For Produced Boxes, a blank cell leaves an unreported quantity unset and preserves any previously recorded value. An explicit numeric `0` records zero boxes after confirmation. The preview applies these same rules when showing changes.
-- A controlled Excel import workflow for weekly production
-- Stable units of measure and reporting-period semantics
-
-### Proposed source workbook mapping
-
-| Source                                        | Import grain                                                                                | Mapping to confirm                                                                                                                                                                                                                                                        |
-| --------------------------------------------- | ------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Weekly banana production                      | One quantity per farm and product specification for the workbook’s reporting week           | Read the farm from column A and the product and grade from row 1. Validate the workbook context and show errors at the affected cells before confirmation.                                                                                                                |
-| Pre-departure inspection at the packing house | One sampled box within the farm’s weekly inspection for the farm identified by its box code | Use both historical inspection workbooks as layout references for one sampling template. Preserve the inspection date, box code, facility, box measurements, hand-level observations, and defect counts. Map defect codes, market, and recipient within the organization. |
-
-Product specifications store brand, grade, pack type, packs per box, nominal weight and availability. The MVP inspection catalog uses Class A and a nominal weight of 13 kg. A missing pack count excludes the specification. Customer product assignments link one specification, customer (consignee) and market in the same organization. The inspection sheet offers one selection in column A and derives hand code, brand, consignee and market in columns M–P. A confirmed box retains its selection and the values resolved by the server. Portal access requires separate publication.
-
-Load a reviewed private CSV using `php artisan catalog:import path/to/catalog.csv --organization=ID --apply`. The header is `brand,pack_type,packs_per_box,consignee,market`. Omitting `--apply` validates the file. Repeat for each intended organization.
-
-Each weekly production workbook has one cell per farm and product specification. Duplicate farm rows or product columns are workbook errors. Identify the affected cells so the encoder can correct the workbook before confirmation.
-
-Compare weekly production with inspection coverage by authorized grower, facility and ISO reporting week. A receipt line needs a confirmed traceability reference before linking it to an individual box sample. Sample counts measure inspection coverage and must never increment production quantities.
-
-The historical workbooks are layout references. Weekly Production and Pre-departure Inspection have dedicated upload pages. The production encoder downloads and submits the production workbook on the Weekly Production page. The inspection uploader downloads and submits the sampling workbook on the Pre-departure Inspection page. Both uploads use one ISO reporting week. A production or inspection workbook can cover multiple farms in the active organization. Grant the two upload permissions independently and enforce the relevant permission and resource scope on template downloads, uploads, previews, confirmations, and import history. Each endpoint validates its own workbook format. **Download empty template** supplies a fresh, versioned Excel file with one data-entry worksheet and no operational rows. The inspection template includes a protected Growers reference worksheet with the active organization’s farm box codes and grower names. Column E looks up the grower from column D. The server validates the box against its own catalog. Validate the submitted workbook against that context, and reject unexpected worksheets before processing.
-
-For MVP planning, each farm has one harvest, one packing operation, one inspection, and one shipment per ISO week. The pre-departure inspection takes place at a Packing Facility assigned to the farm. Its single weekly upload may contain multiple sampled boxes, hands, and defects. Reports group these observations by source farm and ISO week. Resolve the box’s packing month and day using the application’s current calendar year at upload, once per workbook. Confirmation must preserve that year even if processing crosses New Year.
-
-The demo organization uses the same inspection ownership and validation rules as live organizations. A preview is private to its uploader for 90 days. Confirmation makes the entire submission final and available to authorized organization members. A box code may be confirmed once per organization across all uploaders and weeks. Corrections are deferred. In the demo, both protected templates have ten prepared input rows. The sample download fills three rows for the selected ISO week using fictional measurements and available farm box codes. Only the blank template is offered in other organizations. Enable the public demo deployment explicitly with `php artisan db:seed --class=PublicDemoOrganizationSeeder` after migration. The owner supplies the initial inspection records through the standard upload workflow.
-
-The inspection dashboard defaults to the current ISO week and all farms. The week filter includes all weeks and the farm filter uses the box farm code. Average the unrounded column K scores with equal weight per confirmed box. Rank the five most frequent defects by occurrence count. The farm report lists sampled boxes, boxes with at least one defect, and total defect occurrences, with drill-down to saved submissions.
-
-Read hand groups and defect/count pairs using the versioned template headers, preserve leading zeros in codes, and flag disagreement between a row date and the selected week. For inspection imports, show all errors and ambiguous samples with row numbers, affected fields and reasons. Require a clean preview and explicit confirmation before saving the entire inspection batch atomically. Track source row and revisions for audit. Retrying a confirmed submission must return the saved submission. Recompute sample scores from validated observations using a versioned scoring rule; confirm how overlapping defects on one finger are counted before adopting a pass/fail threshold.
+- The actual workbook records production date, full year-prefixed batch delivery receipt number, three-digit farm code, packing facility, product selection and whole boxes. Product and farm reference sheets support lookup. The receipt is unique per organization and farm. A receipt has one production date and one assigned facility. The same number can occur at another farm. Consolidate repeated customer-product selections within each receipt.
+- Distinct receipts accumulate into the weekly farm and product total. Reconfirming a receipt fails the workbook. Current-week corrections apply the change to one receipt line and retain its previous quantity, new quantity, editor and time.
+- Estimates use farms down the rows and products across the columns. A blank leaves a target unchanged. A number replaces that target. Public sample files select up to ten farms and three missing targets per farm. When a farm has every target, the sample proposes one adjustment.
+- Reporting follows ISO week-years. Week 53 belongs to period 13 and quarter 4. Period ranges for quarters are 1–3, 4–6, 7–9 and 10–13. Weekly reports compare estimates and actuals in banana boxes.
 
 ### Inspections and follow-up
 
-- Configurable, versioned inspection templates with sections, questions, response types, scoring, and finding rules
-- Score each applicable question on a 0–100 scale, then calculate a weighted average using only applicable scored questions; exclude “not applicable” answers and their weights. A final score of at least 80 passes unless any critical finding forces a fail. Keep the numeric score visible when a critical finding overrides the pass result.
-- Inspections tied to an Operational Site and optional customer context
+- A pre-departure workbook can cover several farms. The box code identifies the farm, packing date, hour and packer. The workbook supports up to twelve sampled hands per box. Report the average score with equal weight for each box. Configurable scoring templates remain future work.
+
 - Findings or operational issues with category, severity, status, evidence, and ownership
 - Each corrective task has an assignee, due date, and status history. Tasks progress from Open to In Progress to Pending Verification to Closed. The assignee submits completion evidence for verification. A Manager or Organization Administrator with access to the Operational Site verifies the evidence and closes the task. A closed task can be Reopened.
 - Documents and photographs attached through authorized application services
@@ -161,19 +116,7 @@ The banana MVP includes delivery feedback. An authorized customer user selects a
 
 ### Imports and integration monitoring
 
-Retain import processing history in the Integration Monitor for 90 days, including status, row counts, rejection reasons, and retry history. This window applies only to processing history.
-
-Keep the original Excel workbook in private storage for 30 days after processing finishes so authorized staff can investigate rejected rows. At expiry, delete the workbook and preserve the imported production records. Processing history follows its own 90-day window.
-
-- Downloadable, versioned templates
-- For every MVP production workbook, show proposed additions, current and proposed values for changes, and rejection reasons. An authorized encoder must explicitly confirm the preview before any production records change.
-- Every file import is all-or-nothing. A workbook error or even one invalid or ambiguous row blocks confirmation for the entire file. Show all detected errors with worksheet row, field, value, and reason where applicable. A rejected run records zero applied rows. The uploader corrects the problem and submits the whole file for a fresh preview and confirmation.
-- If a farm or product appears more than once, show the affected cell addresses and quantities. Block the workbook until the duplicate is resolved.
-- For inspections, match the three-digit `Phcode` derived from each box code to the parent Farm’s box code within the active organization. A three-digit site code is the fallback for farms without a separate box code. Reserve each box code across active and archived farms. Named sub-farms belong to their parent Farm and can have an optional locally assigned code. Inspection samples resolve only to the parent Farm. Preserve leading zeros and require a unique farm match on every row, including when farms share a packing facility. List each unrecognized code and its affected rows. Show “Add grower” and “Add operational site” links only to users authorized for the corresponding action.
-- Idempotency and duplicate prevention at file, import-run, and business-record levels
-- Import statuses including queued, processing, completed, rejected, failed, and cancelled
-- Progress, validated row counts, rows with errors, applied row counts, per-row reasons, duration, attempt history, and safe retry actions
-- Audit history linking imported records to their source run and row
+Validate small workbooks synchronously and save only after explicit confirmation. A rejected or failed preview leaves the daily allowance available. Public participants share one successful preview per rolling 24 hours across workflows and may upload only eligible samples issued to their account. The monitor retains validation and confirmation history for 90 days. Demo administrators can review recent scheduled command outcomes and upcoming runs. Scheduled results are cached separately for 30 days.
 
 ### Dashboards and reports
 
@@ -185,7 +128,7 @@ Keep the original Excel workbook in private storage for 30 days after processing
 - Clicking Export on the weekly report for one Operational Site generates a fresh file and returns it in the same request. Each request applies the same visibility rules as the report screen.
 - Authorized staff may publish a report to a specific customer only when every record and file included is already visible to that customer. The report screen and export reapply customer and Operational Site scope, including to generated artifacts.
 
-### Documents and photographs
+### Documents and photographs (future public-demo scope)
 
 - Private storage by default on local or S3/R2-compatible disks
 - Metadata in the database, tenant-prefixed object keys, MIME/size validation, and audit history
@@ -226,7 +169,7 @@ Controllers should coordinate requests, Form Requests should validate and author
 Confirmed MVP strategy: a shared PostgreSQL schema with strict organization keys and application-enforced scoping, reinforced by database constraints. The active organization is selected through an authenticated server-side session.
 
 - Every tenant-owned table carries a non-null `organization_id`, including child and join tables where this duplicates a parent relationship.
-- Requests resolve the active organization from a validated membership or verified System Administrator access with confirmed two-factor authentication.
+- Requests resolve the active organization from a validated membership or verified System Administrator access with any configured two-factor challenge.
 - A tenant context service is established by middleware and propagated into logs and queued jobs.
 - Organization-aware query builders are mandatory at repository/query boundaries. A global scope may provide defense in depth, but must not be the only protection because bypasses, joins, raw queries, and background work still require explicit constraints.
 - Composite unique/foreign-key constraints should prevent a child in one organization from referencing a parent in another where PostgreSQL and the relationship design allow it.
@@ -278,13 +221,11 @@ The names below are conceptual and may be refined before migrations.
 
 #### Operations
 
-- `production_metric_definitions`
-- `production_records` (Farm Operational Site, Commodity, ISO week-year and week number, source, status, and, for banana production, product specification and grade)
-- `production_record_values` (metric, numeric value, unit of measure)
+- `weekly_production_records` stores weekly estimated and actual boxes by farm and product.
+- `production_batches`, `production_batch_items` and `production_batch_edits` preserve receipt identity, quantities and correction history.
+- `customer_product_specifications` links a product, customer and market within one organization.
 
-The demo records produced boxes for Banana and harvested kilograms for Cacao.
-
-#### Inspections and work management
+#### Inspections and work management (target schema for configurable templates)
 
 - `inspection_templates`
 - `inspection_template_versions` (published versions immutable)
@@ -297,9 +238,9 @@ The demo records produced boxes for Banana and harvested kilograms for Cacao.
 - `task_activity`
 - `customer_feedback` (organization, customer, operational site, submitting user, delivery feedback, review status, and staff response)
 
-An inspection always references the exact published template version used, so later template edits do not rewrite history.
+A configurable inspection will reference the exact published template version used, so later template edits do not rewrite history.
 
-#### Files, imports, reports, and audit
+#### Files, imports, reports, and audit (future extensions)
 
 - `media_assets` (private object metadata and organization ownership)
 - `attachments` (allow-listed target type/id, validated to the same organization)
@@ -324,19 +265,7 @@ All tenant-owned rows include `organization_id`. Global help content uses an exp
 
 ### Import pipeline
 
-1. Authorize the import type and requested Operational Site scope.
-2. Store the original file privately and create an `import_run` with organization, uploader, definition/template version, checksum, byte size, and idempotency key.
-3. Reject or link an exact replay according to a database uniqueness rule; a retry continues the same run instead of creating a second logical import.
-4. Queue workbook validation and parsing. Validate file signature, size, sheet/schema version, required columns, protected identifiers, row limits, and formulas/macros policy.
-5. Normalize each row into a stable canonical representation and compute a row fingerprint/business key.
-   For banana imports, match on organization, Farm, Commodity, ISO week-year, week number, specification, and grade. A changed quantity for an existing combination appears in the preview as an update.
-6. Resolve every referenced Operational Site, Commodity, metric, and customer through organization-scoped queries.
-7. Stage normalized rows in bounded chunks and persist validation results and checkpoints. Expose the complete preview or rejection report. Only a fully validated run can proceed to confirmation.
-8. On authorized confirmation, use the server-stored preview and recheck scope, references, and proposed changes before applying them. Apply all business writes and mark the run completed in one database transaction. Roll back the entire transaction if any write fails.
-9. Record attempts, validation errors, applied counts, duration, and source linkage. Preserve rejected runs and their row-level feedback when the uploader submits a corrected file.
-10. Retry transient processing failures with backoff and idempotency checks. A corrected workbook receives a fresh preview and requires its own confirmation.
-
-Laravel job batches can coordinate progress, but batch uniqueness is not an idempotency guarantee. Redis locks, database constraints, row fingerprints, and idempotent write actions remain necessary.
+Authorize the active organization and workflow, validate the workbook and preview the proposed changes. Recheck permissions, date window and current records during confirmation. Commit the entire valid workbook in one transaction and retain the import outcome. Larger queued imports, resumable processing and private original-file retention require a separate design.
 
 ### AI retrieval and response design (post-MVP)
 
@@ -362,22 +291,11 @@ The assistant receives no general SQL tool, no write tools, and no ability to di
 
 ## 7. Focused MVP
 
-The portfolio MVP should demonstrate one complete banana/tropical-fruit operating loop:
-
-1. A visitor registers and verifies an email to enter AgriScope Demo with their chosen demo role.
-2. A verified user accepts their invitation. As a member, they describe the work they need to do and an administrator reviews the change within that organization.
-3. The organization configures customers, Farms, and Commodities. It records one weekly cacao harvest in kilograms for a Farm.
-4. A data encoder downloads and uploads one versioned weekly-production workbook.
-5. The Integration Monitor shows validation, preview, confirmation, progress, rejected rows, completion, and safe retry history.
-6. An inspector performs one configurable quality/operations inspection, records findings, and attaches fictional photos.
-7. A manager assigns and closes a corrective task with an audit trail.
-8. Internal users view a tenant dashboard and a farm report that groups quantities by commodity and unit, showing banana boxes and cacao kilograms separately.
-9. A customer administrator sees only explicitly customer-visible records for associated operational sites; an operational-site user sees only assigned operational sites.
-10. A customer reports bruising on a fictional banana delivery and reads the staff response. Another customer served by the same Operational Site can see only their own customer’s feedback.
-11. Users can read published help guides available to their role.
-12. Feature tests prove the critical cross-tenant, customer, operational-site, file, export, dashboard, and import boundaries.
-
-This is deliberately a narrow demonstration dataset and workflow, not a complete farm-management suite.
+1. Verify an email and join the fictional demo as Encoder, Manager or Customer.
+2. Preview and confirm a generated workbook. Check the resulting farm report and inspect receipt history.
+3. Compare production against targets, review inspection trends, and raise an issue for a closed farm-week.
+4. Assign and follow up on a corrective task. Review customer feedback.
+5. Publish eligible inspection summaries and verify customer isolation across shared farms.
 
 ## 8. MVP Non-goals
 
@@ -392,13 +310,12 @@ This is deliberately a narrow demonstration dataset and workflow, not a complete
 - Public marketplace, subscriptions, billing, automatic organization activation, or self-granted tenant membership
 - Arbitrary tenant-defined database schemas or no-code workflow builders
 - A general-purpose report builder or enterprise BI replacement
-- Unrestricted spreadsheet formats; the MVP supports one governed weekly-production template
 - Automatic AI actions, SQL generation, record changes, dashboard narration, or cross-record operational analysis
 - External ERP/CRM integrations or a public API unless separately approved
 - PostgreSQL row-level security in the initial implementation unless explicitly selected after a proof of concept
 - Production-scale multi-region/high-availability infrastructure
 
-## 9. Decisions Requiring Owner Confirmation
+## 9. Decisions and future options
 
 Confirmed foundation decisions:
 
@@ -408,12 +325,9 @@ Confirmed foundation decisions:
 
 - **Organization selection**: use a session-based organization switcher for multi-organization users. The session identifies the active organization but never grants access; membership or System Administrator eligibility and resource scope are revalidated on every request.
 - **Onboarding and portfolio access.** Verified public registrants explore the application as Encoders, Managers, or Customers in AgriScope Demo. Real organizations admit new members by verified-email invitation. Existing members request changes in plain language within their active organization.
-- **Customer–Grower assignments.** Assign each customer to its supplying growers. Farms and packing facilities remain Operational Sites under each grower.
 - **Box origin lookup (post-MVP).** A customer can enter the text code printed on a banana or cacao box to find published source-farm details. Resolve the code in the active organization, for an assigned grower, within the user’s site scope. If multiple authorized growers use the code, require the customer to select the grower. Preserve leading zeros. The shared site code identifies the farm and its paired packing facility. Shipment or lot identification would require a separate reference.
 
 - **Customer-visible production** stays internal until an authorized user publishes a record or report to a specific customer. Customer dashboards, totals, reports, and exports include only production published to that customer within the viewer’s authorized Operational Sites.
-
-- **Customer-visible inspections** stay internal until authorized staff publish an inspection to a specific customer. The published view includes its date, score, and approved summary within the customer's authorized Operational Sites. Related findings, files, and corrective tasks require separate visibility decisions.
 
 - **Customer-visible findings** require individual publication to a specific customer. A published finding shows its approved description, severity, and status within the customer's authorized Operational Sites. Its sibling findings remain internal unless separately published.
 
@@ -423,15 +337,9 @@ Confirmed foundation decisions:
 
 - **Customer-visible reports** require authorized staff to publish the report to a specific customer. Every included record and file must already be visible to that customer. Both the report screen and export enforce customer and Operational Site scope.
 
-- **Inspection scoring** uses a 0–100 weighted average of applicable scored questions. “Not applicable” answers and their weights are excluded. A score of at least 80 passes, but any critical finding makes the result fail while retaining the calculated score.
-
 - **Role-based access control** will use Spatie Laravel Permission 8.x (`spatie/laravel-permission`) in Phase 1. Its teams feature uses `organization_id` for the active, validated organization membership. AgriScope policies and queries enforce customer, Operational Site, and publication boundaries.
 
-- **Cacao demo scope.** The banana demo organization also records one farm-level weekly cacao harvest in kilograms.
-
 - **Module layout.** Use `internachi/modular` for workflow packages and per-organization settings for feature access.
-
-- **Weekly production imports** require preview and explicit confirmation for every workbook in the MVP.
 
 - **AI interaction history.** Retain each help-assistant interaction log, including its source references and associated feedback, for 90 days from the interaction date.
 
@@ -441,16 +349,8 @@ Confirmed foundation decisions:
 
 - **Private file storage.** Each deployment configures its own S3-compatible storage provider. Choose the public demo’s provider when selecting its host.
 
-- **Help article publishing.** The MVP uses one shared library for AgriScope workflows. Organization-specific procedures are deferred. Managers, Organization Administrators, and System Administrators can draft articles. Only System Administrators can approve and publish them.
+- **Help article publishing.** The MVP uses one shared library for AgriScope workflows. Organization-specific procedures are deferred. Organization Administrators and System Administrators can draft articles. Only System Administrators can approve and publish them.
 
 - **AI provider selection** takes place in Phase 6 once approved help articles, the import-error guide, and source-access rules are ready. Compare candidates on answer accuracy, citations, access boundaries, and cost using the same AgriScope questions.
 
-Decisions still requiring confirmation:
-
-Recommended defaults are shown first.
-
-1. **Excel upload limits.** Reuse the Excel stack already installed for inspections. Set production workbook limits after testing realistic combinations of farm rows, product columns, and populated quantity cells.
-2. **Phase 6 evaluation inputs.** Confirm provider region and provider-side data-retention requirements, monthly budget, and embedding needs.
-3. **Portfolio deployment**: target platform, private storage provider for the demo, expected public demo access, and whether reviewers receive pre-created role-specific fictional accounts.
-
-No application feature scaffolding should begin until this brief, `PLANS.md`, and the decisions that affect the foundation are approved.
+The remaining decisions concern the region, provider data retention, monthly budget and embedding needs for future AI features. Revisit private media storage before enabling public uploads of photos.

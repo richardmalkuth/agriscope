@@ -1,3 +1,4 @@
+import WorkbookDownload from '@/components/workbook-download';
 import { Head, Link, useHttp } from '@inertiajs/react';
 import { useState } from 'react';
 import { PageContent, PageHeader, PageLayout } from '@/components/page-layout';
@@ -26,6 +27,9 @@ type Result = {
     previewId: number;
     ready: boolean;
     samples: number;
+    farms: number;
+    customers: number;
+    products: number;
     errors: {
         row: number;
         field: string;
@@ -66,9 +70,10 @@ export default function InspectionUpload({
             <PageContent>
                 {hasDailyDemoUploadLimit && (
                     <p className="text-sm text-muted-foreground">
-                        Your demo account can submit one workbook for preview
-                        every 24 hours, shared across inspection and production.
-                        Upload an unchanged sample downloaded from this account.
+                        Rejected files can be retried. You get one successful
+                        preview every 24 hours, shared across inspection and
+                        production. Upload an unchanged sample downloaded from
+                        this account.
                     </p>
                 )}
                 <p className="text-sm text-muted-foreground">
@@ -127,26 +132,22 @@ export default function InspectionUpload({
                 )}
                 <div className="flex flex-wrap gap-2">
                     {!demo && (
-                        <Button asChild variant="outline">
-                            <a
-                                href={template.url(organization.id, {
-                                    query: { year, week },
-                                })}
-                            >
-                                Download blank template
-                            </a>
-                        </Button>
+                        <WorkbookDownload
+                            href={template.url(organization.id, {
+                                query: { year, week },
+                            })}
+                        >
+                            Download blank template
+                        </WorkbookDownload>
                     )}
                     {canDownloadSample && (
-                        <Button asChild variant="outline">
-                            <a
-                                href={sample.url(organization.id, {
-                                    query: { year, week },
-                                })}
-                            >
-                                Download sample workbook
-                            </a>
-                        </Button>
+                        <WorkbookDownload
+                            href={sample.url(organization.id, {
+                                query: { year, week },
+                            })}
+                        >
+                            Download sample workbook
+                        </WorkbookDownload>
                     )}
                     <Button asChild variant="outline">
                         <Link href={history(organization.id)}>
@@ -221,6 +222,13 @@ export default function InspectionUpload({
                         <p>
                             {result.reportingWeek} · {result.samples} sampled
                             boxes reviewed. Preview only. Zero samples saved.
+                            {result.ready && (
+                                <strong className="mt-2 block">
+                                    {result.farms} farms · {result.customers}{' '}
+                                    customers · {result.products} product
+                                    selections
+                                </strong>
+                            )}
                         </p>
                         <Link
                             className="underline"

@@ -33,14 +33,11 @@ final class ProductionDashboardSummary
             ->where('r.organization_id', $organization->id)
             ->where('c.code', 'banana');
         $selectedRecords = (clone $records)->where('r.iso_year', $year)->where('r.iso_week', $weekNumber);
-        $totals = (clone $selectedRecords)
-            ->selectRaw('sum(r.estimated_boxes) as estimated_boxes, sum(r.produced_boxes) as produced_boxes')
-            ->selectRaw('sum(case when (r.estimated_boxes is null) <> (r.produced_boxes is null) then 1 else 0 end) as incomplete_rows')
-            ->first();
-
-        $estimatedBoxes = $totals?->estimated_boxes === null ? null : (int) $totals->estimated_boxes;
-        $producedBoxes = $totals?->produced_boxes === null ? null : (int) $totals->produced_boxes;
-        $incomplete = (int) ($totals->incomplete_rows ?? 0) > 0;
+        $trend = $this->weeklyTrend(clone $records, $year, $weekNumber);
+        $selected = $trend[array_key_last($trend)];
+        $estimatedBoxes = $selected['estimatedBoxes'];
+        $producedBoxes = $selected['producedBoxes'];
+        $incomplete = $selected['incomplete'];
         $attainment = null;
         if ($estimatedBoxes !== null || $producedBoxes !== null) {
             $attainment = $incomplete || $estimatedBoxes === null || $producedBoxes === null
@@ -61,12 +58,12 @@ final class ProductionDashboardSummary
             'variance' => ! $incomplete && $estimatedBoxes !== null && $producedBoxes !== null ? $producedBoxes - $estimatedBoxes : null,
             'attainment' => $attainment,
             'incomplete' => $incomplete,
-            'weeklyTrend' => $this->weeklyTrend(clone $records, $year, $weekNumber),
+            'weeklyTrend' => $trend,
             'farmRankings' => $this->farmRankings($selectedRecords, $organization),
         ];
     }
 
-    /** @return list<array{week:string,estimatedBoxes:int|null,producedBoxes:int|null,incomplete:bool}> */
+    /** @return non-empty-list<array{week:string,estimatedBoxes:int|null,producedBoxes:int|null,incomplete:bool}> */
     private function weeklyTrend(Builder $records, int $year, int $week): array
     {
         $end = CarbonImmutable::now(WeeklyWorkbookWindow::TIMEZONE)->setISODate($year, $week);

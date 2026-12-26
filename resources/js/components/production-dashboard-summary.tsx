@@ -1,3 +1,4 @@
+import { SearchableSelect } from '@/components/ui/searchable-select';
 import { Link, router } from '@inertiajs/react';
 import {
     ArrowRight,
@@ -79,26 +80,38 @@ export default function ProductionDashboardSummary({
                         </div>
                         <div className="grid gap-1">
                             <span className="text-xs font-medium text-muted-foreground">
-                                Reporting week
+                                Week
                             </span>
-                            <Select
-                                value={production.week}
-                                onValueChange={selectWeek}
-                            >
-                                <SelectTrigger
-                                    aria-label="Production reporting week"
-                                    className="min-w-36"
+                            {production.weeks.length > 12 ? (
+                                <SearchableSelect
+                                    label="Production reporting week"
+                                    value={production.week}
+                                    onValueChange={selectWeek}
+                                    options={production.weeks.map((value) => ({
+                                        value,
+                                        label: value,
+                                    }))}
+                                />
+                            ) : (
+                                <Select
+                                    value={production.week}
+                                    onValueChange={selectWeek}
                                 >
-                                    <SelectValue />
-                                </SelectTrigger>
-                                <SelectContent>
-                                    {production.weeks.map((week) => (
-                                        <SelectItem key={week} value={week}>
-                                            {week}
-                                        </SelectItem>
-                                    ))}
-                                </SelectContent>
-                            </Select>
+                                    <SelectTrigger
+                                        aria-label="Production reporting week"
+                                        className="min-w-32"
+                                    >
+                                        <SelectValue />
+                                    </SelectTrigger>
+                                    <SelectContent>
+                                        {production.weeks.map((week) => (
+                                            <SelectItem key={week} value={week}>
+                                                {week}
+                                            </SelectItem>
+                                        ))}
+                                    </SelectContent>
+                                </Select>
+                            )}
                         </div>
                     </header>
                     <div className="grid gap-3 p-4 sm:grid-cols-3 sm:p-5">
@@ -129,7 +142,8 @@ export default function ProductionDashboardSummary({
                                 Target attainment
                             </span>
                             <span className="font-semibold tabular-nums">
-                                {production.attainment ?? 'No production data'}
+                                {production.attainment ??
+                                    'No entries yet. Try a previous week.'}
                             </span>
                         </div>
                         <div

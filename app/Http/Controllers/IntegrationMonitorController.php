@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers;
 
+use App\Actions\DemoSchedule;
 use App\Actions\WorkbookImportHistory;
 use App\Models\Organization;
 use Illuminate\Http\Request;
@@ -60,7 +61,7 @@ final class IntegrationMonitorController
         }, $runs->items());
 
         return Inertia::render('integration-monitor', [
-            'organizationId' => $organizationId, 'teamView' => $teamView, 'workflows' => $workflows,
+            'organizationId' => $organizationId, 'schedule' => $teamView ? DemoSchedule::rows($organization) : [], 'teamView' => $teamView, 'workflows' => $workflows,
             'filters' => $filters, 'runs' => [
                 'data' => $rows, 'prev_page_url' => $runs->previousPageUrl(), 'next_page_url' => $runs->nextPageUrl(),
             ],

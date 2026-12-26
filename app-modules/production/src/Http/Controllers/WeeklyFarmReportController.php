@@ -124,9 +124,26 @@ class WeeklyFarmReportController
             $total = $rows->first()->total ?? null;
             $estimatedTotal = $rows->first()->estimated_total ?? null;
             $incomplete = $rows->first()->incomplete ?? 0;
-            $batches = ProductionBatches::items($org, $farm->id, $year, $week)->orderByDesc('b.production_date')->orderBy('b.batch_delivery_receipt_number')->orderBy('i.id')
-                ->get(['i.id', 'a.product_specification_id as product', 'b.production_date as date', 'b.batch_delivery_receipt_number as receipt', 'p.code as facility', 'c.name as customer', 'm.name as market', 'i.quantity']);
-            $report = ['batches' => $batches,
+            $batches = ProductionBatches::items($org, $farm->id, $year, $week)->join('users as uploader', 'uploader.id', '=', 'b.created_by')->orderByDesc('b.production_date')->orderBy('b.batch_delivery_receipt_number')->orderBy('i.id')
+                ->simplePaginate(50, ['i.id', 'b.created_at as uploaded', 'uploader.name as uploader', 'uploader.id as actor', 'a.product_specification_id as product', 'b.production_date as date', 'b.batch_delivery_receipt_number as receipt', 'p.code as facility', 'c.name as customer', 'm.name as market', 'i.quantity'], 'batch_page')->withQueryString();
+            $edits = DB::table('production_batch_edits as e')->join('users as editor', 'editor.id', '=', 'e.user_id')
+                ->where('e.organization_id', $org->id)->whereIn('e.item_id', array_column($batches->items(), 'id'))->orderByDesc('e.id')
+                ->get(['e.item_id', 'editor.name as editor', 'e.user_id as actor', 'e.previous_boxes', 'e.new_boxes', 'e.created_at'])->groupBy('item_id');
+            $private = $request->user()->isPublicDemoParticipant($org);
+            foreach ($batches->items() as $batch) {
+                if ($private) {
+                    $batch->uploader = $batch->actor === $request->user()->id ? 'You' : 'Demo team';
+                }
+                unset($batch->actor);
+                $batch->history = $edits->get($batch->id, collect())->values();
+                foreach ($batch->history as $edit) {
+                    if ($private) {
+                        $edit->editor = $edit->actor === $request->user()->id ? 'You' : 'Demo team';
+                    }
+                    unset($edit->actor);
+                }
+            }
+            $report = ['batches' => $batches->items(), 'previousBatchPage' => $batches->previousPageUrl(), 'nextBatchPage' => $batches->nextPageUrl(),
                 'farm' => $farm, 'year' => $year, 'week' => $week, 'rows' => $rows, 'total' => $total,
                 'start' => $range->start->format('Y-m-d'), 'end' => $range->lastDay()->format('Y-m-d'),
             ];
@@ -235,7 +252,7 @@ class WeeklyFarmReportController
             }
         }, attempts: 3);
 
-        return to_route('production.report.show', ['organizationId' => $organizationId, 'farm_id' => $farm->id, 'year' => $year, 'week' => $week]);
+        return to_route('production.report.show', ['organizationId' => $organizationId, 'farm_id' => $farm->id, 'year' => $year, 'week' => $week])->with('notice', 'Production quantity saved. The weekly total is up to date.');
     }
 
     public function download(Request $request, int $organizationId, VerifySensitiveActionCode $verification): RedirectResponse|StreamedResponse

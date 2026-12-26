@@ -29,7 +29,12 @@ export default function WeeklyChart({
             <div className="mb-6 flex flex-wrap items-center gap-x-4 gap-y-2 text-xs text-muted-foreground">
                 {legend}
             </div>
-            <div className="overflow-x-auto">
+            <div
+                tabIndex={0}
+                role="region"
+                aria-label="Weekly chart"
+                className="max-w-full overflow-x-auto"
+            >
                 <div className="relative min-w-max pt-2 pb-1 pl-12 text-[10px] leading-4 tracking-tight tabular-nums @lg:pl-14 @lg:text-xs">
                     <div
                         aria-hidden="true"

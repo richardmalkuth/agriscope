@@ -1,8 +1,22 @@
 # AgriScope
 
+[![Tests](https://github.com/richardmalkuth/agriscope/actions/workflows/tests.yml/badge.svg?branch=main)](https://github.com/richardmalkuth/agriscope/actions/workflows/tests.yml) ![Laravel 13](https://img.shields.io/badge/Laravel-13-c83d35) ![PostgreSQL 17](https://img.shields.io/badge/PostgreSQL-17-326690)
+
 AgriScope is a multi-tenant agricultural operations and customer reporting application. It demonstrates how producers can manage weekly production, inspect packed fruit, follow up on quality issues, and share authorized operational summaries with customers.
 
 The initial demonstration focuses on banana operations and uses fictional organizations, growers, customers, product specifications, and operational records.
+
+![Weekly production targets and inspection scores for fictional farms](public/demo-dashboard.jpg)
+
+## Try the demo
+
+Register and verify your email. The public organization uses shared fictional data. The screenshots show an administrator’s view. Navigation varies by role.
+
+1. **Encoder** — Open Actual Production Upload, download a sample and upload it unchanged. Check the dates, receipts and quantities before confirming. Open a farm in the report to see its receipt lines.
+2. **Manager** — Compare estimated and produced boxes, then choose a completed week in the inspection report. Review the leading defects and raise an operational issue for a farm.
+3. **Customer** — Open published summaries for the assigned customer. The current week may still be collecting samples.
+
+![Preview of a fictional delivery receipt workbook](public/demo-preview.jpg)
 
 ## Features
 
@@ -31,6 +45,22 @@ Agricultural reporting follows ISO week-years, with four-week reporting periods 
 
 ## Architecture
 
+```mermaid
+flowchart TD
+    Browser[React and Inertia] --> Laravel[Laravel session and active organization]
+    Laravel --> Policy[Role, workflow and resource checks]
+    Policy --> Production[Production receipts and estimates]
+    Policy --> Inspection[Inspections and corrective tasks]
+    Policy --> Portal[Customer summaries and feedback]
+    Production --> DB[(PostgreSQL)]
+    Inspection --> DB
+    Portal --> DB
+    Laravel --> Cache[(Redis-compatible cache and locks)]
+    Schedule[Demo scheduler] --> Demo[Designated fictional organization]
+    Demo --> Production
+    Demo --> Inspection
+```
+
 AgriScope is a modular monolith with shared identity, tenant, and directory models. Organizations can enable workflow modules independently.
 
 ```text
@@ -54,6 +84,8 @@ Customer visibility is further restricted by customer-specific records and publi
 Production and inspection imports use dedicated Excel templates. The application validates submitted workbooks, presents a preview, and requires explicit confirmation before saving records. A workbook with validation errors is rejected as a whole.
 
 The public demo provides generated fictional sample workbooks so visitors can explore these workflows without preparing operational data of their own. Verified public registrants can join the demo organization as an Encoder, Manager, or Customer.
+
+The shared public allowance is one successful workbook preview every 24 hours. A rejected preview can be retried immediately. Estimates replace the supplied farm targets for this week or next week. Actuals and inspections accept this week and the previous week in Asia/Manila. Each distinct farm receipt adds boxes. Repeating a receipt for the same farm rejects the entire workbook.
 
 ## Local development
 
@@ -106,9 +138,15 @@ For a focused test run:
 php artisan test --compact tests/Feature/WeeklyProductionImportTest.php
 ```
 
+### Browser and database checks
+
+After building assets, run `node tests/demo-browser.cjs` with Chrome and Playwright available to Node. The optional runner uses a fresh SQLite database, a simulated date, an in-memory mailer and intercepted Laravel requests. It checks registration up to verification, then signs in as a separate verified fictional administrator and exercises workbook confirmation, a mobile report and customer publication. Set `CAPTURE_DEMO=1` only to regenerate the two public screenshots. It does not test live mail, Turnstile or network infrastructure.
+
+CI also creates an isolated PostgreSQL database for production imports, publication, demo generation and simultaneous confirmations. The race test requires `CI_RECEIPT_RACE=1` and the disposable `agriscope_test` database.
+
 ## Public demo deployment
 
-The planned public deployment uses Laravel Cloud with environment-specific configuration, managed PostgreSQL and cache resources, Brevo, and Cloudflare Turnstile.
+The public deployment uses Laravel Cloud with environment-specific configuration, managed PostgreSQL and cache resources, Brevo, and Cloudflare Turnstile.
 
 Configure the deployment's secrets through the hosting platform. Select `MAIL_MAILER=brevo`, set `BREVO_SMTP_LOGIN` and `BREVO_SMTP_KEY`, and configure `MAIL_FROM_ADDRESS` using a verified Brevo sender. Resend remains available by selecting `MAIL_MAILER=resend` and configuring `RESEND_API_KEY` and a valid sender address.
 
@@ -121,6 +159,10 @@ php artisan db:seed --class=PublicDemoUserSeeder --force
 ```
 
 The seeder preserves existing accounts on subsequent runs. Public demo visitors register their own accounts.
+
+After migrations and initial seeding, run `php artisan demo:check` in the deployed environment to validate application settings, mail and Turnstile configuration, demo database access and schedule registration. The optional `--send-test` flag sends one message to the configured owner. Verify receipt separately.
+
+Enable the scheduler and check Integration Monitor for actual execution. Manila schedules generate next week’s estimates on Friday at 16:00, receipts on weekdays at 17:00 and inspections at 18:00. Monday at 00:15 fills missing production and publishes eligible summaries after the late week. Cached outcomes cover the latest 30 days. A missing outcome can mean the cache was cleared or no scheduled run has finished.
 
 ## Roadmap
 

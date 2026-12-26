@@ -2,7 +2,7 @@
 
 namespace Modules\Production\Actions;
 
-use App\Actions\WeeklyWorkbookWindow;
+use App\Actions\ProductionSample;
 use App\Actions\WorkbookArchive;
 use App\Models\OperationalSite;
 use App\Models\Organization;
@@ -31,16 +31,11 @@ final class WeeklyProductionWorkbook
     public function write(Organization $organization, string $week, bool $sample, string $destination): void
     {
         $catalog = $this->catalog($organization);
-        $confirmedActuals = [];
-        [$year, $weekNumber] = array_map('intval', explode('-W', $week));
-        if ($sample && ! WeeklyWorkbookWindow::isCurrentWeek($year, $weekNumber)) {
-            $records = WeeklyProductionQuery::forYear($organization, $year)
-                ->where('r.iso_week', $weekNumber)->whereNotNull('r.produced_boxes')->whereColumn('r.grade', 's.grade')
-                ->get(['r.farm_id', 'r.product_specification_id']);
-            foreach ($records as $record) {
-                $confirmedActuals[$record->farm_id][$record->product_specification_id] = true;
-            }
-        }
+        [$year,$weekNumber] = array_map('intval', explode('-W', $week));
+        $saved = $sample ? ProductionSample::recorded($organization, $year, $weekNumber) : [];
+        $productIds = array_column($catalog['products'], 'id');
+        $remaining = 10;
+        $priority = collect($catalog['farms'])->shuffle()->sortBy(fn ($farm) => count(array_filter($saved[$farm['id']] ?? [], fn ($row) => $row->estimated_boxes !== null)))->pluck('id')->take($remaining)->flip();
         $book = new Spreadsheet;
         try {
             $book->getProperties()->setCustomProperty(self::PROPERTY, Crypt::encryptString($this->context($organization, $week, $catalog)));
@@ -52,18 +47,30 @@ final class WeeklyProductionWorkbook
             $availableCells = 0;
             foreach ($catalog['farms'] as $index => $farm) {
                 $sheet->setCellValueExplicit([1, $index + 2], $farm['label'], DataType::TYPE_STRING);
-                if ($sample) {
-                    foreach ($catalog['products'] as $column => $product) {
-                        if (isset($confirmedActuals[$farm['id']][$product['id']])) {
-                            continue;
-                        }
+                if (! $sample || ! $priority->has($farm['id'])) {
+                    continue;
+                }
+                $recorded = $saved[$farm['id']] ?? [];
+                $candidates = array_values(array_diff($productIds, array_keys(array_filter($recorded, fn ($row) => $row->estimated_boxes !== null))));
+                $targets = ProductionSample::estimates($candidates);
+                if (! $targets) {
+                    $eligible = array_values(array_intersect($productIds, array_keys($recorded)));
+                    if (! $eligible) {
+                        continue;
+                    }
+                    $id = $eligible[array_rand($eligible)];
+                    $before = (int) $recorded[$id]->estimated_boxes;
+                    $targets[$id] = (string) ($before >= 1000 ? $before - 10 : $before + 10);
+                }
+                foreach ($catalog['products'] as $column => $product) {
+                    if (isset($targets[$product['id']])) {
+                        $sheet->setCellValue([$column + 2, $index + 2], (int) $targets[$product['id']]);
                         $availableCells++;
-                        $sheet->setCellValue([$column + 2, $index + 2], random_int(0, 500));
                     }
                 }
             }
             if ($sample && $availableCells === 0) {
-                throw ValidationException::withMessages(['sample' => "Every farm and product already has confirmed actual production for {$week}. Choose another week to download a sample workbook."]);
+                throw ValidationException::withMessages(['sample' => "There are no eligible estimates for {$week}."]);
             }
             $lastColumn = Coordinate::stringFromColumnIndex(count($catalog['products']) + 1);
             $lastRow = count($catalog['farms']) + 1;

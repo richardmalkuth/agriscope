@@ -12,6 +12,7 @@ use Illuminate\Http\UploadedFile;
 use Illuminate\Routing\Middleware\ThrottleRequests;
 use Illuminate\Support\Facades\DB;
 use Inertia\Testing\AssertableInertia;
+use Modules\Production\Actions\WeeklyProductionWorkbook;
 use PhpOffice\PhpSpreadsheet\Reader\Xlsx as Reader;
 use PhpOffice\PhpSpreadsheet\Style\Protection;
 use PhpOffice\PhpSpreadsheet\Writer\Xlsx;
@@ -199,13 +200,13 @@ test('public production uploads reject modified and wrong-workflow samples befor
     $message = 'Upload an unchanged sample workbook downloaded from this account for this workflow within the past seven days.';
     $this->post(route('production.upload.preview', [$this->organization, 'estimate']), ['week' => $this->week, 'workbook' => $file])
         ->assertSessionHasErrors(['workbook' => $message]);
-    $this->travel(24)->hours();
     $altered = ($this->downloadWorkbook)(['sample' => 1]);
     ($this->editWorkbook)($altered, ['B2' => 501]);
     $this->post(route('production.upload.preview', [$this->organization, 'actual']), ['week' => $this->week, 'workbook' => $altered])
         ->assertSessionHasErrors(['workbook' => $message]);
     $this->assertDatabaseCount('weekly_production_records', 0);
     $this->assertDatabaseCount('workbook_import_runs', 2);
+    $this->post(route('production.upload.preview', [$this->organization, 'actual']), ['week' => $this->week, 'workbook' => $file])->assertSessionHasNoErrors();
 });
 
 test('confirmation rolls back all farms when a later farm changed and expires when the upload window closes', function () {
@@ -366,8 +367,15 @@ test('multiple crews and customers add to one weekly total and edits apply to on
     $this->patch($patch, ['farm_id' => $this->secondFarm->id] + $fields)->assertNotFound();
     $this->patch($patch, ['actual' => 201] + $fields)->assertSessionHasErrors('actual');
     $this->patch($patch, $fields)->assertSessionHasNoErrors();
+    $this->assertDatabaseHas('production_batch_edits', ['item_id' => $fields['batch_item_id'], 'previous_boxes' => 100, 'new_boxes' => 110]);
     $this->assertDatabaseHas('weekly_production_records', ['produced_boxes' => 260]);
     $this->assertDatabaseHas('production_batch_items', ['id' => $fields['batch_item_id'], 'quantity' => 110]);
+    $this->get(route('production.report.show', [$this->organization] + $filter))->assertInertia(fn (AssertableInertia $page) => $page
+        ->where('report.batches', function ($batches) use ($fields) {
+            $line = collect($batches)->firstWhere('id', $fields['batch_item_id']);
+
+            return $line['uploader'] === $this->actor->name && $line['history'][0]['editor'] === $this->actor->name && $line['history'][0]['new_boxes'] === 110;
+        }));
     $this->patch($patch, $fields)->assertSessionHasErrors('entries');
 });
 
@@ -434,4 +442,18 @@ test('a farm with two facilities requires a selection and rechecks the assignmen
     $this->post(route('production.upload.confirm', [$this->organization, 'actual', $query['preview']]))->assertSessionHasErrors('workbook.0');
     $this->assertDatabaseCount('production_batches', 0);
     $this->assertDatabaseCount('weekly_production_records', 0);
+});
+
+test('a sample estimate retains the full catalog but proposes three targets for at most ten farms', function () {
+    $this->week = '2027-W01';
+    $this->organization->forceFill(['demo_key' => Organization::PUBLIC_DEMO])->save();
+    OperationalSite::factory()->count(10)->for($this->organization)->create();
+    ProductSpecification::factory()->count(4)->for($this->organization)->create(['grade' => 'A']);
+    $file = ($this->downloadWorkbook)(['kind' => 'estimate', 'sample' => 1]);
+    $values = app(WeeklyProductionWorkbook::class)->read($this->organization, $this->week, $file->getPathname());
+
+    expect($values)->toHaveCount(10);
+    foreach ($values as $targets) {
+        expect($targets)->toHaveCount(3);
+    }
 });

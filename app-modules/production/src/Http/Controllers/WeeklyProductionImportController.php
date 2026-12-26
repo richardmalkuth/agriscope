@@ -82,7 +82,7 @@ final class WeeklyProductionImportController
         } catch (ValidationException $exception) {
             fclose($file);
             $message = $exception->errors()['sample'][0] ?? $exception->errors()['workbook'][0] ?? null;
-            if ($message !== null) {
+            if ($message !== null && ! $request->wantsJson()) {
                 return to_route('production.upload.show', ['organizationId' => $organizationId, 'kind' => $kind, 'week' => $week])
                     ->with('sampleDownloadError', $message);
             }
@@ -182,7 +182,7 @@ final class WeeklyProductionImportController
         }
         $request->session()->forget($key);
 
-        return to_route('production.report.show', ['organizationId' => $organizationId, 'year' => $year, 'week' => $week]);
+        return to_route('production.report.show', ['organizationId' => $organizationId, 'year' => $year, 'week' => $week])->with('notice', ($quantity === ProductionQuantity::Actual ? count($draft['groups']).' production batches' : 'Weekly estimates').' confirmed for '.$draft['week'].'.');
     }
 
     private function week(Request $request, ProductionQuantity $kind): string

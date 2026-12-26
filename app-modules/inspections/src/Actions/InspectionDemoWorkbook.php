@@ -43,6 +43,8 @@ final class InspectionDemoWorkbook
             ->get(['box_farm_code', 'code'])->map(fn ($farm) => $farm->box_farm_code ?? $farm->code)
             ->filter(fn ($code) => preg_match('/^[0-9]{3}$/D', $code) === 1)->unique()->shuffle()
             ->sortBy(fn (string $code): int => (int) $weeklyCounts->get($code, 0));
+        $used = DB::table('inspection_boxes')->where('organization_id', $organization->id)
+            ->whereIn(DB::raw('substr(box_code, 6, 5)'), $dates)->pluck('box_code')->flip();
         $pools = [];
         $counts = [];
         foreach ($farms as $farm) {
@@ -50,13 +52,13 @@ final class InspectionDemoWorkbook
             foreach ($dates as $date) {
                 for ($hour = 4; $hour <= 11; $hour++) {
                     foreach (range(1, 9) as $packer) {
-                        $available[] = sprintf('%02d%s%s%s', $hour, $farm, $date, $packer);
+                        $candidate = sprintf('%02d%s%s%s', $hour, $farm, $date, $packer);
+                        if (! $used->has($candidate)) {
+                            $available[] = $candidate;
+                        }
                     }
                 }
             }
-            $used = DB::table('inspection_boxes')->where('organization_id', $organization->id)
-                ->whereIn('box_code', $available)->pluck('box_code')->all();
-            $available = array_values(array_diff($available, $used));
             if ($available !== []) {
                 shuffle($available);
                 $pools[$farm] = array_slice($available, 0, $count);

@@ -30,33 +30,47 @@ final class WorkbookImportHistory
         if (! $file instanceof UploadedFile) {
             return $preview(null, $started);
         }
-        if ($user->isPublicDemoParticipant($organization)
-            && ! Cache::add('demo-workbook-upload:'.$user->id, true, now()->addDay())) {
-            throw ValidationException::withMessages(['workbook' => 'Demo accounts can upload one workbook every 24 hours across production and inspections.']);
+        $limited = $user->isPublicDemoParticipant($organization);
+        $key = 'demo-workbook-upload:'.$user->id;
+        $lock = $limited ? Cache::lock($key.':preview', 120) : null;
+        if ($lock && ! $lock->get()) {
+            throw ValidationException::withMessages(['workbook' => 'A workbook is already being checked. Wait for that preview to finish.']);
         }
-
-        $id = DB::table('workbook_import_runs')->insertGetId([
-            'organization_id' => $organization->id,
-            'user_id' => $user->id,
-            'workflow' => $workflow,
-            'filename' => mb_substr($file->getClientOriginalName(), 0, 255),
-            'week' => $week,
-            'status' => 'processing',
-            'created_at' => now(),
-        ]);
         try {
-            IssuedDemoWorkbook::verify($organization, $user, $workflow, $file);
+            if ($limited && Cache::has($key)) {
+                throw ValidationException::withMessages(['workbook' => 'Demo accounts can upload one workbook every 24 hours across production and inspections.']);
+            }
 
-            return $preview($id, $started);
-        } catch (ValidationException $exception) {
-            self::finishPreview($id, $started, errors: self::validationErrors($exception));
-            throw $exception;
-        } catch (Throwable $exception) {
-            DB::table('workbook_import_runs')->where('id', $id)->where('status', 'processing')->update([
-                'status' => 'failed',
-                'validation_ms' => self::elapsed($started),
+            $id = DB::table('workbook_import_runs')->insertGetId([
+                'organization_id' => $organization->id,
+                'user_id' => $user->id,
+                'workflow' => $workflow,
+                'filename' => mb_substr($file->getClientOriginalName(), 0, 255),
+                'week' => $week,
+                'status' => 'processing',
+                'created_at' => now(),
             ]);
-            throw $exception;
+            try {
+                IssuedDemoWorkbook::verify($organization, $user, $workflow, $file);
+
+                $result = $preview($id, $started);
+                if ($limited && DB::table('workbook_import_runs')->where('id', $id)->where('status', 'ready')->exists()) {
+                    Cache::put($key, true, now()->addDay());
+                }
+
+                return $result;
+            } catch (ValidationException $exception) {
+                self::finishPreview($id, $started, errors: self::validationErrors($exception));
+                throw $exception;
+            } catch (Throwable $exception) {
+                DB::table('workbook_import_runs')->where('id', $id)->where('status', 'processing')->update([
+                    'status' => 'failed',
+                    'validation_ms' => self::elapsed($started),
+                ]);
+                throw $exception;
+            }
+        } finally {
+            $lock?->release();
         }
     }
 

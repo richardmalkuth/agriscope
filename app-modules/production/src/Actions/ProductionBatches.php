@@ -12,7 +12,7 @@ use Illuminate\Validation\ValidationException;
 
 /**
  * @phpstan-type Line array{date:string,receipt:string,farm:string,facility:string,product:string,quantity:string}
- * @phpstan-type Catalog array{farms:array<int|string,array{id:int,name:string,facilities:array<int|string,int>}>,products:array<string,array{id:int,product:int}>}
+ * @phpstan-type Catalog array{farms:array<int|string,array{id:int,name:string,facilities:array<int|string,int>}>,products:array<string,array{id:int,product:int,customer:int}>}
  */
 final class ProductionBatches
 {
@@ -36,7 +36,7 @@ final class ProductionBatches
         $products = [];
         $ids = DB::table('customer_product_specifications')->where('organization_id', $org->id)->pluck('product_specification_id', 'id');
         foreach (InspectionCatalog::options($org, $lock) as $label => $option) {
-            $products[$label] = ['id' => $option['id'], 'product' => $ids[$option['id']]];
+            $products[$label] = ['id' => $option['id'], 'product' => $ids[$option['id']], 'customer' => $option['customer_id']];
         }
         if (! $farms || ! $products) {
             throw ValidationException::withMessages(['workbook' => 'An active farm with a box code and packing facility and an enabled customer product are required.']);
@@ -89,7 +89,7 @@ final class ProductionBatches
                 continue;
             }
             $groups[$key] ??= ['farmId' => $farm['id'], 'farm' => $line['farm'].' · '.$farm['name'], 'date' => $line['date'], 'facility' => $facility, 'facilityId' => $farm['facilities'][$facility], 'receipt' => $receipt];
-            $groups[$key]['changes'][$product['id']] = ['id' => $product['id'], 'productId' => $product['product'], 'specification' => $line['product'], 'after' => (string) (int) $line['quantity']];
+            $groups[$key]['changes'][$product['id']] = ['id' => $product['id'], 'customerId' => $product['customer'], 'productId' => $product['product'], 'specification' => $line['product'], 'after' => (string) (int) $line['quantity']];
         }
         if ($errors || ! $groups) {
             throw ValidationException::withMessages($errors ?: ['workbook' => 'Enter at least one receipt line.']);
@@ -167,6 +167,7 @@ final class ProductionBatches
         if (abs($after - $before) > $limit) {
             throw ValidationException::withMessages(['actual' => "Actual boxes can change by up to {$limit} boxes from the saved value."]);
         }
+        DB::table('production_batch_edits')->insert(['organization_id' => $org->id, 'item_id' => $item, 'user_id' => $actor, 'previous_boxes' => $before, 'new_boxes' => $after, 'created_at' => now()]);
         DB::table('production_batch_items')->where('organization_id', $org->id)->where('id', $item)->update(['quantity' => $after, 'updated_at' => now()]);
         $this->apply($org, $actor, $farm, $year, $week, [$product => $after - $before], $item);
     }

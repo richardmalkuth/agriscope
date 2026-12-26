@@ -39,10 +39,7 @@ final class GenerateDemoProduction
                 if ($targets || $actuals) {
                     continue;
                 }
-                $values = [];
-                foreach (collect(array_keys($products))->shuffle()->take(3) as $product) {
-                    $values[$product] = (string) random_int(300, 1200);
-                }
+                $values = ProductionSample::estimates(array_keys($products));
                 $changes = $this->save->preview($org, $id, $year, $week, $values, ProductionQuantity::Estimate);
                 $this->save->confirm($org, $actor->id, $id, $year, $week, $changes, ProductionQuantity::Estimate);
                 $entries += count($changes);

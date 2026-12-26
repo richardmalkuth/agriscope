@@ -46,12 +46,19 @@ const selectClass =
 
 export default function IntegrationMonitor({
     organizationId,
+    schedule,
     teamView,
     workflows,
     filters,
     runs,
 }: {
     organizationId: number;
+    schedule: {
+        activity: string;
+        success: string | null;
+        failure: string | null;
+        next: string;
+    }[];
     teamView: boolean;
     workflows: Workflow[];
     filters: { workflow?: Workflow; status?: Status };
@@ -68,6 +75,42 @@ export default function IntegrationMonitor({
                         : 'Your workbook imports'
                 }
             />
+            {schedule.length > 0 && (
+                <section className="space-y-2">
+                    <h2 className="font-semibold">Demo automation</h2>
+                    <p className="text-sm text-muted-foreground">
+                        Scheduled runs in Manila time. Results are cached for 30
+                        days. A dash means no result is available.
+                    </p>
+                    <DirectoryTable
+                        label="Demo automation"
+                        columns={[
+                            'Activity',
+                            'Last success',
+                            'Last failure',
+                            'Next scheduled run',
+                        ]}
+                    >
+                        {schedule.map((row) => (
+                            <tr key={row.activity}>
+                                <td className="capitalize">{row.activity}</td>
+                                <td>{row.success ?? '—'}</td>
+                                <td
+                                    className={
+                                        row.failure &&
+                                        row.failure > (row.success ?? '')
+                                            ? 'text-destructive'
+                                            : ''
+                                    }
+                                >
+                                    {row.failure ?? '—'}
+                                </td>
+                                <td>{row.next}</td>
+                            </tr>
+                        ))}
+                    </DirectoryTable>
+                </section>
+            )}
             <Form
                 key={`${filters.workflow ?? ''}:${filters.status ?? ''}`}
                 {...index.form(organizationId)}

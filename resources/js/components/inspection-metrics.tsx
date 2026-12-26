@@ -112,7 +112,8 @@ export default function InspectionMetrics({
             </header>
             {data.score === null ? (
                 <p className="p-5 text-sm text-muted-foreground">
-                    No confirmed inspections for this selection.
+                    No confirmed inspections for this selection. Try all farms
+                    or choose a previous week.
                 </p>
             ) : (
                 <div className="grid sm:grid-cols-[minmax(12rem,1fr)_2fr]">

@@ -48,6 +48,19 @@ jobs:
       - name: Run CI Checks
         run: composer ci:check
 
+      - name: Exercise PostgreSQL imports and simultaneous confirmations
+        env:
+          APP_ENV: testing
+          DB_CONNECTION: pgsql
+          CI_RECEIPT_RACE: '1'
+          CACHE_STORE: array
+        run: |
+          docker compose exec -T postgres createdb -U agriscope agriscope_test
+          export DB_DATABASE=agriscope_test
+          php artisan migrate --force
+          php artisan test --compact tests/Feature/WeeklyProductionImportTest.php tests/Feature/WeeklyInspectionPublicationTest.php tests/Feature/DemoActivityTest.php
+          php artisan test --compact tests/Unit/ProductionConcurrencyTest.php
+
   deploy:
     name: Deploy to Laravel Cloud
     needs: ci

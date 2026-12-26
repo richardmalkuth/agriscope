@@ -118,7 +118,7 @@ class InspectionPreviewController
             throw $exception;
         }
 
-        return to_route('inspection-upload.submission', [$organizationId, $id]);
+        return to_route('inspection-upload.submission', [$organizationId, $id])->with('notice', 'Inspection confirmed. The sampled boxes are now included in the farm report.');
     }
 
     public function report(Request $request, int $organizationId, InspectionReport $report): Response
@@ -211,6 +211,9 @@ class InspectionPreviewController
                     throw $fileError;
                 }
 
+                $result['farms'] = count(array_unique(array_column($result['boxes'], 'farm_id')));
+                $result['customers'] = count(array_unique(array_column($result['boxes'], 'consignee')));
+                $result['products'] = count(array_unique(array_column($result['boxes'], 'selection')));
                 unset($result['boxes']);
 
                 return response()->json($result + ['previewId' => $id, 'reportingWeek' => $reportingWeek, 'canManageCatalog' => $result['unknownCode'] && Gate::allows('manageOperationalSites', $org)])

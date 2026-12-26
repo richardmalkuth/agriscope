@@ -1,3 +1,4 @@
+import { roleDescriptions } from '@/components/demo-guide';
 import { Form, Head } from '@inertiajs/react';
 import { useState } from 'react';
 import InputError from '@/components/input-error';
@@ -113,6 +114,12 @@ export default function Register({ passwordRules, demoAvailable }: Props) {
                                             ),
                                         )}
                                     </select>
+                                    <p
+                                        aria-live="polite"
+                                        className="text-sm text-muted-foreground"
+                                    >
+                                        {roleDescriptions[role]}
+                                    </p>
                                     <InputError message={errors.demo_role} />
                                     {role === 'Customer' && (
                                         <>

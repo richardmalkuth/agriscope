@@ -27,6 +27,14 @@ import { update } from '@/routes/production/report/quantity';
 import type { CodedRecord } from '@/types';
 
 type Batch = {
+    uploaded: string;
+    uploader: string;
+    history: {
+        previous_boxes: number;
+        new_boxes: number;
+        editor: string;
+        created_at: string;
+    }[];
     id: number;
     product: number;
     date: string;
@@ -38,6 +46,8 @@ type Batch = {
 };
 type Report = {
     batches: Batch[];
+    previousBatchPage: string | null;
+    nextBatchPage: string | null;
     farm: CodedRecord;
     year: number;
     week: number;
@@ -545,7 +555,7 @@ export default function WeeklyFarmReport({
                         empty={
                             summary.data.length
                                 ? undefined
-                                : 'No recorded production for these filters.'
+                                : 'No production for this selection. Choose another week or clear the farm filter.'
                         }
                     >
                         {summary.data.map((row) => {
@@ -616,7 +626,7 @@ export default function WeeklyFarmReport({
                         empty={
                             report.rows.length
                                 ? undefined
-                                : 'No production recorded for this farm and week.'
+                                : 'No production for this farm and week. Try another week or return to all farms.'
                         }
                     >
                         {report.rows.map((row) => {
@@ -656,9 +666,12 @@ export default function WeeklyFarmReport({
                         })}
                     </DirectoryTable>
                     {report.batches.length > 0 && (
-                        <details className="group rounded-lg border p-4">
+                        <details
+                            open={Boolean(report.previousBatchPage)}
+                            className="group rounded-lg border p-4"
+                        >
                             <summary className="cursor-pointer text-sm font-medium text-primary">
-                                View batches ({report.batches.length} lines)
+                                Delivery receipt history
                             </summary>
                             <div className="mt-4">
                                 <DirectoryTable
@@ -671,6 +684,7 @@ export default function WeeklyFarmReport({
                                         'Customer',
                                         'Market',
                                         'Boxes',
+                                        'History',
                                         ...(canEditQuantities
                                             ? ['Actions']
                                             : []),
@@ -695,6 +709,58 @@ export default function WeeklyFarmReport({
                                                 <td className="tabular-nums">
                                                     {boxes(batch.quantity)}
                                                 </td>
+                                                <td>
+                                                    <details>
+                                                        <summary className="cursor-pointer whitespace-nowrap">
+                                                            {batch.history
+                                                                .length
+                                                                ? batch.history
+                                                                      .length ===
+                                                                  1
+                                                                    ? '1 edit'
+                                                                    : batch
+                                                                          .history
+                                                                          .length +
+                                                                      ' edits'
+                                                                : 'Original'}
+                                                        </summary>
+                                                        <div className="min-w-48 space-y-2 py-2 text-xs">
+                                                            <p>
+                                                                Uploaded by{' '}
+                                                                {batch.uploader}{' '}
+                                                                ·{' '}
+                                                                {batch.uploaded}{' '}
+                                                                UTC
+                                                            </p>
+                                                            {batch.history.map(
+                                                                (e, index) => (
+                                                                    <p
+                                                                        key={
+                                                                            index
+                                                                        }
+                                                                    >
+                                                                        {
+                                                                            e.previous_boxes
+                                                                        }{' '}
+                                                                        →{' '}
+                                                                        {
+                                                                            e.new_boxes
+                                                                        }{' '}
+                                                                        boxes ·{' '}
+                                                                        {
+                                                                            e.editor
+                                                                        }{' '}
+                                                                        ·{' '}
+                                                                        {
+                                                                            e.created_at
+                                                                        }{' '}
+                                                                        UTC
+                                                                    </p>
+                                                                ),
+                                                            )}
+                                                        </div>
+                                                    </details>
+                                                </td>
                                                 {canEditQuantities && (
                                                     <td>
                                                         {row?.editable && (
@@ -713,6 +779,10 @@ export default function WeeklyFarmReport({
                                         );
                                     })}
                                 </DirectoryTable>
+                                <DirectoryPagination
+                                    prev_page_url={report.previousBatchPage}
+                                    next_page_url={report.nextBatchPage}
+                                />
                             </div>
                         </details>
                     )}

@@ -1,3 +1,4 @@
+import { DemoGuide } from '@/components/demo-guide';
 import { Head, Link, usePage } from '@inertiajs/react';
 import { ArrowRight } from 'lucide-react';
 import Heading from '@/components/heading';
@@ -67,6 +68,12 @@ export default function Dashboard({
         <PageLayout>
             <Head title="Dashboard" />
             <PageHeader title="Dashboard" description={organization?.name} />
+            {organization && (
+                <DemoGuide
+                    key={organization.id}
+                    organizationId={organization.id}
+                />
+            )}
             {administration.systemAccess === 'enroll' && (
                 <Button asChild className="w-fit">
                     <Link href={security()}>
@@ -125,7 +132,7 @@ export default function Dashboard({
                         <FarmRanking
                             title="Production attainment rankings"
                             description={`${productionSummary.week} · Top 10 farms with complete quantities and a positive estimate`}
-                            empty="No comparable farm production totals for this week."
+                            empty="No farms have complete totals for this week. Rankings need both estimates and actuals."
                             rows={productionSummary.farmRankings.map(
                                 (farm) => ({
                                     id: farm.farmId,
@@ -160,7 +167,7 @@ export default function Dashboard({
                         <FarmRanking
                             title="Inspection score rankings"
                             description={`${inspectionMetrics.week === 'all' ? 'All weeks' : inspectionMetrics.week} · Top 10 farms by average sampled-box score`}
-                            empty="No confirmed inspections for this selection."
+                            empty="No confirmed inspections. Choose all farms or a previous week."
                             rows={inspectionMetrics.farmRankings.map(
                                 (farm) => ({
                                     id: farm.farmId,
